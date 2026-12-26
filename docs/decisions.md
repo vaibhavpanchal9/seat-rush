@@ -202,3 +202,21 @@ script (3.9) reports two holds at the same moment that never were.
   whose row does not agree with `holds` and `bookings`. Tried: with the confirming of the first
   plan, the check for two holds at the same moment found nothing, because the first hold had already
   ended. The new checks found it.
+
+## 9. How stage 1 is built (26 December 2026)
+
+For the tasks 1.2 and 1.4 to 1.8. "Tried" means the same as in entry 6: in a container that was
+thrown away, and not a number for the README.
+
+| Decided | Why | Not chosen |
+|---|---|---|
+| `render.yaml` describes the live service. Only a commit on main with a green CI run is deployed, and only if it changes something that goes into the live image. | The settings of the host stand in the repository, where everybody can read them. | Setting it up by hand. Later nobody could see what was set. |
+| Queries are written out with the tables of SQLAlchemy, without its classes for rows (the ORM). | In this project the statement itself decides who gets a seat. So one has to see what it says and when it is sent. | The ORM. It sends statements at moments that one does not see in the code. |
+| The Alembic step is plain SQL. A test compares its tables with those in the code. | It shows exactly what the database gets. | Making the tables from the code. That cannot change a table later. |
+| An Alembic step has no way back. | The way back from the first step would delete every booking. A wrong step is repaired by a new one. | A `downgrade` that nobody ever tries. |
+| A request takes its database connection inside the function that answers, and gives it back there. | Tried with 100 requests at the same moment, 15 connections and 40 threads. This way all were answered. With `Depends`, 31 to 40 of 100 ended in an error, after waiting 8 seconds. There another thread has to give the connection back, and all threads were waiting for one. | `Depends`, the usual way in FastAPI. |
+| The seed for the big hall compares the whole address of the database, before it connects. | The name of the host is not enough. An address can name another host behind a question mark, and that one wins. | Comparing only the host. |
+| CI starts the image from the build step with `docker compose up --no-build`. | Compose brings the Postgres. In entry 7 it was not chosen, because it would build an image of its own. With `--no-build` it does not. | `docker run` in the network of Compose. The network has another name in every folder. |
+| Every test run builds the tables from nothing. | So each run shows that the steps work on an empty database. | Keeping the tables of the last run. |
+
+Not shown yet: a start on Render, and the Alembic step on Neon.

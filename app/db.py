@@ -9,6 +9,9 @@ from sqlalchemy import create_engine
 # DATABASE_URL is the address, just as Neon gives it. The engine keeps a few connections open and
 # lends them out. With pool_pre_ping it tests a connection before it lends it: Neon closes idle ones
 # after five quiet minutes, and without the test the next request would fail.
+#
+# A request borrows a connection inside its own function, "with engine.connect()", and never through
+# Depends. Entry 9 of the log says why.
 engine = create_engine(
     os.environ["DATABASE_URL"], pool_pre_ping=True, connect_args={"connect_timeout": 5}
 )

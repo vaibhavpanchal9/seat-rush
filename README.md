@@ -1,7 +1,7 @@
 # seat-rush
 
-**Only the skeleton is built.** There is a service that answers `GET /health` and says that the
-process runs. It cannot show, hold or book a seat yet.
+**It can show seats, but not sell them yet.** The service lists the coming evenings and shows every
+seat of an evening as free, held or booked. Nobody can hold or book one, so for now all are free.
 
 ## What this will be
 
@@ -16,20 +16,39 @@ The project wants to show two things, with tests and with measurements:
 Neither is shown yet. A claim comes into this file only together with its proof: a test that a reader
 can run, or a file that a script in this repository wrote.
 
+One part of the first claim is there: the database itself refuses a second booking of a seat. The
+proof is `test_second_booking_of_a_seat_is_refused` in [tests/test_tables.py](tests/test_tables.py).
+
 ## Run it
 
 You need Docker with Compose, and the ports 8010, 5434 and 6380 free.
 
     docker compose up
 
-Then open <http://127.0.0.1:8010/health>. The answer is `{"status":"up"}`. Postgres and Redis start as
-well, but so far only the tests talk to them.
+When it starts, the service makes its tables and adds an evening for every day of the next six
+months. Then it answers:
+
+| Address | Answer |
+|---|---|
+| <http://127.0.0.1:8010/shows> | the next 14 evenings, with the number of free seats |
+| <http://127.0.0.1:8010/shows/1> | one evening |
+| <http://127.0.0.1:8010/shows/1/seats> | its 200 seats |
+| <http://127.0.0.1:8010/health> | `{"status":"up"}`: the process runs, and nothing more |
+
+Redis starts as well, but so far only the tests talk to it.
 
 Lint and all tests, inside the image:
 
     docker compose run --rm test
 
 Stop everything with `docker compose down`.
+
+## What does not work yet
+
+- There are no accounts, and nobody can hold or book a seat.
+- There is no page. The answers are plain JSON.
+- It is not live. `render.yaml` describes the service for the host, but it is not connected yet.
+- How it behaves when many buyers come at once has not been tested or measured.
 
 ## What it will not do
 
