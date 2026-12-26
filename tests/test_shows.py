@@ -76,6 +76,20 @@ def test_no_answer_names_a_buyer_or_a_hold():
     ]
 
 
+def test_seat_map_is_compressed_if_the_client_accepts_it():
+    with engine.begin() as connection:
+        show, _ = add_show(connection, seat_count=200)
+
+    path = f"/shows/{show}/seats"
+    plain = client.get(path, headers={"Accept-Encoding": "identity"})
+    compressed = client.get(path, headers={"Accept-Encoding": "gzip"})
+
+    assert "Content-Encoding" not in plain.headers
+    assert compressed.headers["Content-Encoding"] == "gzip"
+    assert compressed.json() == plain.json()  # the test client has unpacked it
+    assert int(compressed.headers["Content-Length"]) < int(plain.headers["Content-Length"]) / 5
+
+
 @pytest.mark.parametrize("show_id", [0, -1, 999, 2**63, -(2**63) - 1])
 @pytest.mark.parametrize("path", ["/shows/{}", "/shows/{}/seats"])
 def test_unknown_show_answers_404(path, show_id):
