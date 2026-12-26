@@ -149,3 +149,56 @@ red. Its log said `uvicorn: not found`.
 
 What the step does not see: `/health` asks neither Postgres nor Redis. And from task 1.8 on, the
 service runs the Alembic steps when it starts. Then this step needs a database as well.
+
+## 8. The design of the tables (26 December 2026)
+
+For the tasks 1.3 and 3.3. It was tried on this day in a Postgres 16.16 that was thrown away, with
+many buyers at the same moment, and checked against the tasks up to 3.9. No script in this
+repository repeats it yet.
+
+**Five rules**
+
+| Rule | Why | Not chosen |
+|---|---|---|
+| a) One row decides. The seat's own row says whether the seat is free: `booked`, `hold_id`, `held_until`. The statement that decides reads and writes only this row. | Postgres locks rows. If all that decides lies in one row, one lock is enough. | A word like "held" in the row. A hold ends by the clock, and nobody would change the word. |
+| b) One clock decides: the clock of Postgres. The service never compares a time with its own clock. | The service and the database run on two computers, and two clocks are never quite the same. | The clock of the service. |
+| c) Every hold is a row of its own in `holds`, with owner, start and end. No hold overwrites another one. Letting a hold go only moves its end to now. | Confirming has to name one certain hold, and the checking script needs all of them, also the ended ones. | Deleting a hold that is let go. Nobody could check later what had happened. |
+| d) The database guards with UNIQUE rules, whatever the code does. | Code can be wrong. A second booking of a seat has to be impossible also then. | A check in the code alone. |
+| e) An evening is a day in India (Asia/Kolkata). It is for sale until it begins. | Render's clock runs on UTC. Between midnight and 5:30 in India it still shows the day before. | The date of the host. |
+
+**Two additions to these rules.** The trial showed that both are needed. Without them the checking
+script (3.9) reports two holds at the same moment that never were.
+
+- To b: Postgres can tell the time in two ways. `now()` stands still during a transaction, also
+  while it waits for a lock. So a statement that decides about a seat takes `clock_timestamp()`, the
+  real time. Statements that only read take `now()`.
+- To c: Only a hold that is still alive can be let go. For one that has ended, "now" is later than
+  its end. It would become longer, and lie over the hold of the next buyer.
+
+**The tables.** All times are stored with their time zone.
+
+| Table | Columns | UNIQUE |
+|---|---|---|
+| `buyers` | id, name, password_hash, created_at | name |
+| `shows` | id, hall, title, starts_at | hall with starts_at |
+| `seats` | id, show_id, row_name, number, booked, hold_id, held_until | show_id with row_name and number |
+| `holds` | id (a UUID that the service makes), seat_id, buyer_id, started_at, ends_at | |
+| `bookings` | id, seat_id, hold_id, buyer_id, booked_at | seat_id, and also hold_id |
+| `idempotency_keys` | buyer_id, key, hold_id, booking_id, status, created_at | buyer_id with key |
+
+- `seats.hold_id` has no foreign key, a rule that says "this row must exist over there". `holds`
+  already points to `seats`. Two tables that point to each other are harder to fill and to empty,
+  and the checking script (3.9) looks at this pair anyway.
+- `status` is the number of the answer, for example 201. Which answers are stored under a key is
+  decided with 3.7. Until then `booking_id` may be empty, because a refusal has no booking.
+- Every UNIQUE rule is also an index. More indexes come only if a measurement asks for them (4.5).
+
+**Two additions to the plan**
+
+- 3.6: a seat of an evening that has begun cannot be held. Otherwise a page that stayed open over
+  night could still sell yesterday's seats. The start stands in `shows`, not in the seat's row. That
+  does not break rule a, because the start of an evening never changes.
+- 3.9: the checking script also reports a hold that began after the hold that was booked, and a seat
+  whose row does not agree with `holds` and `bookings`. Tried: with the confirming of the first
+  plan, the check for two holds at the same moment found nothing, because the first hold had already
+  ended. The new checks found it.
