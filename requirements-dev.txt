@@ -1,0 +1,20 @@
+# The tools for lint and tests. They go into the test image only, never into the live one.
+
+# Ours. The test client of FastAPI needs httpx2.
+httpx2==2.18.2
+pytest==9.2.0
+ruff==0.17.8
+
+# So far only the tests talk to Postgres and Redis. When the service does, these three move to
+# requirements.txt.
+psycopg==3.3.11
+psycopg-binary==3.3.11
+redis==8.2.1
+
+# Needed by the ones above
+httpcore2==2.18.2
+iniconfig==2.3.1
+packaging==26.4
+pluggy==1.7.0
+Pygments==2.21.1
+truststore==0.10.5

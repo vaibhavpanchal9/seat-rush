@@ -1,0 +1,15 @@
+# Settings for the two tools. Their versions are in requirements-dev.txt.
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# E, W: style. F: real mistakes, like an unused name. I: the order of imports. B: common traps.
+# UP: old ways of writing something.
+select = ["E", "W", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = ["-v", "--strict-markers"]

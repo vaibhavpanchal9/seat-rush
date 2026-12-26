@@ -1,0 +1,31 @@
+# Three stages:
+#   base  Python and the packages of the service
+#   test  base, plus the tools for lint and tests
+#   live  base, plus the service. It is last, so a plain "docker build ." makes this one.
+
+FROM python:3.12.16-slim-trixie AS base
+WORKDIR /srv
+COPY requirements.txt .
+# --no-deps installs only what the file lists. "pip check" fails the build if one of these needs a
+# package that is not there. It cannot see that one of our own, like uvicorn, is missing.
+RUN pip install --no-cache-dir --no-deps -r requirements.txt && pip check
+
+
+FROM base AS test
+COPY requirements-dev.txt .
+RUN pip install --no-cache-dir --no-deps -r requirements-dev.txt && pip check
+COPY pyproject.toml .
+COPY app ./app
+COPY tests ./tests
+# Lint, then all tests. If lint finds something, the run is red and the tests do not start.
+CMD ["sh", "-c", "ruff check . && pytest"]
+
+
+FROM base AS live
+COPY app ./app
+# A user without rights. Whoever breaks into the service is not root.
+RUN useradd --system --no-create-home seatrush
+USER seatrush
+# The host says in $PORT where to listen. Without it, the port is 8000. With "exec" the service gets
+# the stop signal itself and can end cleanly.
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

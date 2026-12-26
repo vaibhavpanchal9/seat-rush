@@ -51,3 +51,22 @@ already holds the corrections.
 | 8 | At the end of "the rush" the winner lets the seat go (6.6). | The winner's hold blocks the seat for 2 minutes. A second rush in that time would have no winner. | Waiting until the hold runs out. |
 | 9 | Lint and tests run inside the image, by the same command everywhere (part 4). | The laptop has another Python version than the image. | Running the tests with the laptop's Python. |
 | 10 | Three sentences now say what is true: an internet address is kept for a short time, the counters of `/metrics` live in the process, and the small live check (4.10) uses the free Redis (parts 3, 4, 10 and 12). | The first wording promised too much. | "No personal data is stored", "nothing keeps state inside the process", "load tests never touch the free Redis". |
+
+## 3. The skeleton in Docker (26 December 2026)
+
+| Decided | Why | Not chosen |
+|---|---|---|
+| Every Python package has an exact version, also the ones that only another package needs. The image installs only what is listed, and the build fails if a listed package needs one that is not there. | Two builds a month apart hold the same Python packages. | Naming only our own packages and letting pip choose the rest. |
+| The images have exact versions: Python 3.12.16, Postgres 16.16, Redis 8.4.10. Redis is not the newest one, 8.12. | Upstash, the free host, supports Redis up to 8.4, and not all of it (upstash.com/docs/redis/overall/compatibility, read today). A newer one here could know commands that the live one does not. | Naming an image by its fingerprint. That is stricter, but security fixes for the same version would not arrive. |
+| Postgres in Compose has no password. | Only this computer can reach it, and it holds no real data. A password in a public file would protect nothing. The live database gets a real one, kept in the settings of the host. | A password in the Compose file. |
+| The tests use the database `seatrush_test`, and number 1 in Redis. They check that themselves. The service will use `seatrush` and number 0, the only number that Upstash has. | Later tests will empty their tables. They must not empty those of the running service. | A second Postgres container only for the tests. It would add one more part to start. |
+| Compose builds the images again at every start. | Otherwise it would take the old image after a change, and the tests would be green for old code. | Remembering to add `--build`. |
+| A skipped test makes the run red. | It has checked nothing, but the run would look green. | The usual way of pytest, where such a run is green. |
+
+## 4. Correction to entry 1 (26 December 2026)
+
+Entry 1 says that everything that is out would add nothing to the two things that the project wants to
+show. That is wrong for several copies of the service: they would test both things harder. They stay
+out, but for another reason. A free web service at Render cannot have more than one copy
+(render.com/docs/free, read today). How the service behaves with several copies is not built and not
+tested.

@@ -6,13 +6,13 @@ and the order of cutting (part 9). Every decision is in `docs/decisions.md`.
 
 ## Where the work stands
 
-Stage 0 of 7, 26 December 2026. The plan and the rules are in. The skeleton in Docker and the CI come
-next. Nothing runs yet, and nothing has been pushed.
+Stage 0 of 7, 26 December 2026. Built: the skeleton. The service answers `GET /health` and runs in
+Docker with Postgres and Redis beside it. One command runs lint and three tests. CI comes next. Nothing
+has been pushed.
 
 ## Commands
 
-They work from the next commit on, the skeleton. Everything runs in Docker. Nothing uses the Python of
-the computer.
+Everything runs in Docker. Nothing uses the Python of the computer.
 
 | What for | Command |
 |---|---|
@@ -25,6 +25,9 @@ the computer.
 
 Ports on this Mac: the service has 8010, Postgres 5434, Redis 6380. Other programs use 5432, 5433,
 8000 and 8001.
+
+Compose names the database volume after the folder. So a fresh copy for a check gets a folder with
+another name, and ends with `docker compose down --volumes`.
 
 ## Habits
 

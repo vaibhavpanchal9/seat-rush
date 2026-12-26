@@ -1,0 +1,13 @@
+# Nothing gets into an image unless it is named here. The folders app and tests go in whole, except
+# for the names at the end. So a file with secrets must never lie in those two.
+*
+!app
+!tests
+!pyproject.toml
+!requirements.txt
+!requirements-dev.txt
+
+# Never these, wherever they are
+**/.env*
+**/__pycache__
+**/.DS_Store
