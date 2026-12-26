@@ -1,8 +1,11 @@
-"""The web service. So far it answers GET /health."""
+"""The web service. It answers GET /health and shows the evenings with their seats."""
 
 from fastapi import FastAPI
 
+from app import shows
+
 app = FastAPI(title="seat-rush")
+app.include_router(shows.router)
 
 
 @app.get("/health")
