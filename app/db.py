@@ -1,0 +1,26 @@
+"""The connection to Postgres, and the Alembic steps that build its tables."""
+
+import os
+
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import create_engine
+
+# DATABASE_URL is the address, just as Neon gives it. The engine keeps a few connections open and
+# lends them out. With pool_pre_ping it tests a connection before it lends it: Neon closes idle ones
+# after five quiet minutes, and without the test the next request would fail.
+engine = create_engine(
+    os.environ["DATABASE_URL"], pool_pre_ping=True, connect_args={"connect_timeout": 5}
+)
+
+
+def alembic_config() -> Config:
+    """Usually this is a file, alembic.ini. We need one setting only: the folder with the steps."""
+    config = Config()
+    config.set_main_option("script_location", "app:migrations")
+    return config
+
+
+def upgrade_tables() -> None:
+    """Run every Alembic step that this database has not done yet."""
+    command.upgrade(alembic_config(), "head")

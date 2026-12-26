@@ -5,10 +5,7 @@ httpx2==2.18.2
 pytest==9.2.0
 ruff==0.17.8
 
-# So far only the tests talk to Postgres and Redis. When the service does, these three move to
-# requirements.txt.
-psycopg==3.3.11
-psycopg-binary==3.3.11
+# So far only the tests talk to Redis. When the service does, this one moves to requirements.txt.
 redis==8.2.1
 
 # Needed by the ones above
