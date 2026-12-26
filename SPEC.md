@@ -1,7 +1,7 @@
 # Seat booking under load: the plan
 
 Repository: `seat-rush`.
-Agreed on Saturday 26 December 2026, before the first line of code. When the plan changes, the change and its reason go into `docs/decisions.md`, and this file is brought up to date.
+Agreed on Saturday 26 December 2026, before the first line of code. When the plan changes, the change and its reason go into `docs/decisions.md`, and this file is brought up to date. The first changes came on the evening of the same day, after a review: entry 6 of the log.
 
 ---
 
@@ -24,7 +24,7 @@ Every claim in the README comes from this table. A claim without its proof is no
 
 | # | Claim | How it is proven |
 |---|---|---|
-| 1 | A seat is never sold twice. | A rule inside the database makes a second booking of the same seat impossible. A checking script reads the tables after every test and every load run. |
+| 1 | A seat is never sold twice. | A rule inside the database makes a second booking of the same seat impossible. A checking script reads the tables after every test and every load run. It also reports two holds of one seat at the same moment, because with the rule on, the number of double bookings is always zero. |
 | 2 | When many buyers want one seat at the same moment, exactly one gets it. | A test sends 200 buyers at one seat at the same moment, many times over. Its result file also says how many of them were inside the database at the same time. |
 | 3 | A request that is sent twice books once. | Tests repeat the same "confirm" with the same key. |
 | 4 | The effect of each change on the speed is measured and shown, also when it is small or bad. | Load runs before and after, saved as files. The README's table is built from those files by a script. |
@@ -45,8 +45,8 @@ Numbers are never estimated and never rounded in our favour. Before a test decid
 | F2 | Make an account and log in. An account is a name and a password. No e-mail address is asked for. | 2 |
 | F3 | Hold a free seat. A hold lasts 2 minutes. | 3 |
 | F4 | Confirm the hold with a pretend payment. The seat is then booked. | 3 |
-| F5 | Let a hold go, or let it run out. The seat is free again, by the clock. | 3 |
-| F6 | See my bookings. | 3 |
+| F5 | Let a hold go, or let it run out. The seat is free again, by the clock. | 3, 5 |
+| F6 | See my bookings. | 5 |
 | F7 | Get a clear answer when something does not work: seat taken, hold ended, evening sold out, slow down. | 3, 4, 6 |
 | F8 | On the page: watch "the rush". 50 pretend buyers go for one seat at the same moment, and one wins. | 6 |
 
@@ -54,7 +54,7 @@ Numbers are never estimated and never rounded in our favour. Before a test decid
 
 | # | Part | Stage |
 |---|---|---|
-| B1 | The guard in the database (claim 1). | 3 |
+| B1 | The guard in the database (claim 1). | 1 |
 | B2 | The fix for the race between two buyers (claim 2). | 3 |
 | B3 | Keys that make a repeated request harmless (claim 3). | 3 |
 | B4 | The seat map kept in Redis for a short time, so that reading it is cheap. | 4 |
@@ -103,8 +103,12 @@ The README will say each of these plainly.
 1. The page asks for the seat map of one evening. The service reads it from Redis, or from Postgres when Redis has no fresh copy.
 2. The buyer clicks a free seat. The service tries to hold it in Postgres. Of all buyers who try at that moment, one gets "held" and the others get "taken".
 3. The page shows a countdown of 2 minutes.
-4. The buyer confirms. The service checks that the hold is still alive, takes the pretend payment and writes the booking, all in one transaction.
+4. The buyer confirms. In one transaction the service locks the seat's row, checks that the hold belongs to this buyer and is still alive, takes the pretend payment, writes the booking, and writes "booked" into the seat's row.
 5. If the buyer does nothing, the hold runs out by the clock and the seat counts as free again.
+
+Step 4 needs both, the lock and the "booked" in the seat's row. A hold can end while its payment runs. Without both, another buyer is then told "held", and the first one is still told "booked".
+
+With a real payment, step 4 would have to be different: no row may stay locked while a bank answers. There the hold would first be made longer. This is not built.
 
 ### Five choices that are fixed from the start
 
@@ -123,11 +127,11 @@ Sundays are off: 27 December and 3 January.
 | Stage | Date | What | Done when |
 |---|---|---|---|
 | 0 | Sat 26 Dec, evening | The plan is agreed. Repository, skeleton, CI. | CI is green on the first push. |
-| 1 | Mon 28 Dec | Accounts at the hosts. Tables, seed, reading. | The live service returns the seat map of the next evening: 200 free seats. |
-| 2 | Tue 29 Dec | Accounts for buyers. The simple hold, and the bug it has. | A result file shows two winners for one seat. |
-| 3 | Wed 30 Dec | One seat, one winner. Confirm, expiry, the checking script. | Every check holds over repeated runs, and it is live. |
-| 4 | Thu 31 Dec, Fri 1 Jan | Load: measure, then indexes, cache, limits. | Four measured rows from files, zero double bookings. |
-| 5 | Sat 2 Jan | Running it: logs, health, metrics, deploy gate, runbook. | A failing test on main does not deploy. |
+| 1 | Mon 28 Dec | Accounts at the hosts. Tables with the guard against a second booking, seed, reading. | The live service returns the seat map of the next evening: 200 free seats. |
+| 2 | Tue 29 Dec | Accounts for buyers. The checking script. The simple hold, and the bug it has. | A result file shows two winners for one seat. |
+| 3 | Wed 30 Dec | One seat, one winner. Holding and confirming. | Every check holds over repeated runs, and it is live. |
+| 4 | Thu 31 Dec, Fri 1 Jan | Load: measure, then connections, cache, limits. | Four measured rows from files, zero double bookings. |
+| 5 | Sat 2 Jan | Letting a hold go, my bookings. Running it: logs, health, deploy gate, runbook, metrics. | A failing test on main does not deploy. |
 | 6 | Mon 4 Jan, Tue 5 Jan until noon | The page. | A stranger books a seat from a phone. |
 | 7 | Tue 5 Jan, afternoon | Write-up and the tag v1.0. | Every number in the README traces to a file. |
 
@@ -136,6 +140,8 @@ There is no spare day. Part 9 says what is cut first when a stage runs over.
 ---
 
 ## 6. The stages in full
+
+A task that moves to another day keeps its number. So 3.3 is done on Monday, 3.9 on Tuesday, 3.5 and 3.8 on Saturday. The rows of a table stand in the order of the work.
 
 ### Stage 0. Agree and set up (Sat 26 Dec, evening)
 
@@ -161,14 +167,15 @@ There is no spare day. Part 9 says what is cut first when a stage runs over.
 
 | No. | Task | When |
 |---|---|---|
-| 1.1 | Accounts and wiring: a Neon project, an Upstash database, a Render web service. Secrets go into `.env` and into Render's settings, nowhere else. | morning |
+| 1.1 | Accounts and wiring: a Neon project, an Upstash database, a Render web service. Before that, a look into Render's settings: no payment card may be linked to the account (part 12). All three are made in Singapore, and Neon gets Postgres 16, not the 18 that it takes by itself. Render and Neon cannot change this later. Secrets go into `.env` and into Render's settings, nowhere else. | morning |
 | 1.2 | The skeleton is live: `/health` answers at Render's address. Render's setting "After CI Checks Pass" is on from this first deploy. | morning |
-| 1.3 | The table design, written in the log first: which tables, which rules inside the database, where the state of a seat lives, and why. | morning |
-| 1.4 | The tables as code, and the first Alembic step: buyers, shows (one row for each evening), seats, bookings, keys. | afternoon |
-| 1.5 | A seed script. For the page: a small hall of 200 seats, for every evening of the next six months. For load tests: a big hall of 5,000 seats. Started again, the script adds only what is missing. | afternoon |
-| 1.6 | Reading: `GET /shows` (the coming evenings, with the number of free seats), `GET /shows/{id}`, `GET /shows/{id}/seats`. | afternoon |
+| 1.3 | The table design, written in the log first: which tables, which rules inside the database, where the state of a seat lives, and why. Two things are already fixed. A table `holds` gives every hold an id, an owner and an end, because 3.5, 3.7 and 3.9 need them. And the seat's own row can say "booked", because confirming writes it there (3.7). | morning |
+| 1.4 | The tables as code, and the first Alembic step: buyers, shows (one row for each evening), seats, holds, bookings, keys. The setting `pool_pre_ping` is on from the start: it tests a connection before it is used. Neon closes idle connections after 5 quiet minutes, and without the setting the next request fails. | afternoon |
+| 3.3 | The last guard, always on: a UNIQUE rule, so that a second booking of a seat cannot be stored, whatever the code does. | afternoon, with 1.4 |
+| 1.5 | A seed script. For the page: a small hall of 200 seats, for every evening of the next six months, counted from the day on which the script runs. For load tests: a big hall of 5,000 seats. Started again, the script adds only what is missing. | afternoon |
+| 1.6 | Reading: `GET /shows` (the coming evenings, with the number of free seats), `GET /shows/{id}`, `GET /shows/{id}/seats`. A seat whose hold has ended counts as free. | afternoon |
 | 1.7 | Tests against a real Postgres. Each test starts from clean tables. | afternoon |
-| 1.8 | The Alembic steps run when the service starts. Deploy. | evening |
+| 1.8 | When the service starts, it runs the Alembic steps and then the seed script for the small hall. So the live database gets its evenings, and every later start adds the missing ones. Deploy. | evening |
 
 **Done when:** the live address returns 200 seats for the next evening, all free, and CI is green.
 
@@ -180,15 +187,16 @@ There is no spare day. Part 9 says what is cut first when a stage runs over.
 
 | No. | Task | When |
 |---|---|---|
-| 2.1 | Sign up and log in: `POST /auth/signup`, `POST /auth/login`, `GET /me`. The password is stored only as a hash. Logging in gives a signed token that ends after an hour. | morning |
+| 2.1 | Sign up and log in: `POST /auth/signup`, `POST /auth/login`, `GET /me`. The password is stored only as a hash. The settings of the hash are chosen for the free server and written into the log: with those of FastAPI's own example, about eight logins at once would fill its memory. Logging in gives a signed token that ends after an hour. | morning |
 | 2.2 | Tests for accounts: a wrong password, a taken name, an ended token. | morning |
 | 2.3 | The rule, in the log, before any run: "correct" means that of the buyers who ask for one seat at the same moment, exactly one gets it, and the tables show one hold. | noon |
-| 2.4 | The simple hold: read the seat, then write it. This is the textbook mistake, built on purpose. It can only be chosen in tests. It never runs on the live service. | afternoon |
+| 2.4 | The simple hold: read the seat, then write it. This is the textbook mistake, built on purpose. It can only be chosen in tests. It never runs on the live service. Every hold gets its end here, and an ended hold counts as free, so that the later fixes are built and compared in their final form. | afternoon |
+| 3.9 | The checking script: it reads the tables and reports any seat sold twice, any booking without a hold, more seats sold than exist, and two holds of one seat at the same moment. After the race with the simple hold it must turn red. This shows that it can fail. | afternoon, before 2.5 |
 | 2.5 | The race test: 200 buyers, one seat, the same moment, a real Postgres, repeated many times. The number of threads and of database connections is set on purpose, and the test counts how many buyers were inside the database at the same time. | afternoon |
 | 2.6 | The result goes into `results/race_simple.txt`: in how many runs more than one buyer won, and how many buyers were inside the database together. | evening |
 | 2.7 | Deploy the accounts. | evening |
 
-**Done when:** the result file shows that the simple way gives one seat to more than one buyer, logging in works live, and CI is green.
+**Done when:** the result file shows that the simple way gives one seat to more than one buyer, the checking script turns red after that race, logging in works live, and CI is green.
 
 ---
 
@@ -198,16 +206,12 @@ There is no spare day. Part 9 says what is cut first when a stage runs over.
 
 | No. | Task | When |
 |---|---|---|
+| 3.2 | Fix B, built first: one statement that changes the seat only while it is still free, and says whether it did. An ended hold counts as free in the same statement. | morning |
 | 3.1 | Fix A: lock the seat's row while one buyer decides (`SELECT ... FOR UPDATE`). | morning |
-| 3.2 | Fix B: one statement that changes the seat only while it is still free, and says whether it did. | morning |
-| 3.3 | The last guard, always on: a UNIQUE rule, so that a second booking of a seat cannot be stored, whatever the code does. | morning |
-| 3.4 | The rule first, then the comparison of A and B: both must be correct, and their speed is measured. Result in `results/race_fixes.txt`. One is chosen, with the reason in the log. | noon |
-| 3.5 | A hold ends by the clock. An ended hold counts as free in the same statement. `DELETE /holds/{id}` lets a hold go. | afternoon |
+| 3.4 | The rule first, then the comparison of A and B: both must be correct, and their speed is measured. Result in `results/race_fixes.txt`. One is chosen, with the reason in the log. If the comparison is not finished at noon, fix A is dropped. | until noon |
 | 3.6 | `POST /seats/{id}/hold` with clear answers: 201 held, 409 taken. | afternoon |
-| 3.7 | `POST /holds/{id}/confirm` with an `Idempotency-Key`. One transaction writes the booking. The same key again returns the same booking. An ended hold answers 410. The pretend payment can be made to fail in tests. | afternoon |
-| 3.8 | `GET /me/bookings`. | afternoon |
-| 3.9 | The checking script: it reads the tables and reports any seat sold twice, any booking without a hold, more seats sold than exist. | evening |
-| 3.10 | Tests: 200 buyers and 1 seat, repeated. 1,000 buyers and 200 seats: 200 bookings, none double. The same key twice. Confirm after the end. Two confirms at the same moment. | evening |
+| 3.7 | `POST /holds/{id}/confirm` with an `Idempotency-Key`. One transaction locks the seat's row, checks the hold, takes the pretend payment, writes the booking, and writes "booked" into the seat's row. This lock stays, also when fix A is dropped. Only the buyer who has the hold may confirm it. The same key again returns the same booking. An ended hold answers 410. The pretend payment can be made to fail in tests. The tests are written with it: the same key twice, confirm after the end, two confirms at the same moment, another buyer's hold, and a hold that ends while its payment runs and another buyer asks for the seat. | afternoon |
+| 3.10 | Tests, the big runs: 200 buyers and 1 seat, repeated. 1,000 buyers and 200 seats: 200 bookings, none double. | evening |
 | 3.11 | Deploy. The checking script runs once against the live tables. | evening |
 
 **Done when:** every check holds over repeated runs, the result files are written, the choice is in the log, and holding and confirming work live.
@@ -221,36 +225,38 @@ There is no spare day. Part 9 says what is cut first when a stage runs over.
 | No. | Task | When |
 |---|---|---|
 | 4.1 | k6 on the Mac. | Thu morning |
-| 4.2 | Three scripts in `load/`: the rush (many buyers, one seat), the sale (buyers across the big hall: seat map, hold, confirm), browsing (seat map only). The buyers log in before the measuring starts. Logging in is measured on its own. | Thu morning |
-| 4.3 | The method, in the log, before any run: the machine, the settings, three runs each and the middle one counts, the charger in, nothing else running, and a pause between runs, because a hot laptop is slower. A run with a change is compared with a run without it from the same day. What is measured: requests per second, the time of the middle request and of the slowest 5% and 1%, errors, double bookings. | Thu noon |
+| 4.2 | Three scripts in `load/`: the rush (many buyers, one seat), the sale (buyers across the big hall: seat map, hold, confirm), browsing (seat map only). The buyers log in before the measuring starts. Logging in is measured on its own. A fourth script sets the tables back before every run: all seats free, no holds, no bookings, no keys. It refuses every database except the one in Docker, and a test shows it. | Thu morning |
+| 4.3 | The method, in the log, before any run: the machine, the settings, the tables set back before every run (4.2), three runs each and the middle one counts, the charger in, nothing else running, and a pause between runs, because a hot laptop is slower. A run with a change is compared with a run without it from the same day. What is measured: requests per second, the time of the middle request and of the slowest 5% and 1%, errors, double bookings. | Thu noon |
 | 4.4 | Run 1, as built. The result file and the checking script's output are saved. | Thu afternoon |
-| 4.5 | Find the slow statements with `EXPLAIN ANALYZE`. Add the indexes they need. Set the number of database connections on purpose. Run 2. | Thu evening |
-| 4.6 | Friday starts with run 2 once more, for the comparison within one day. Then the seat map in Redis: kept for a short time and thrown away when a seat changes. Run 3, with the share of reads that Redis answered. | Fri morning |
+| 4.5 | Set the number of database connections on purpose, and change nothing else. Run 2. Then look at the slow statements with `EXPLAIN ANALYZE`. If an index is missing, it gets a run of its own. If none is missing, the load report (7.2) says so. | Thu evening |
+| 4.6 | Friday starts with Thursday's last run once more, for the comparison within one day. Then the seat map in Redis: kept for a short time and thrown away when a seat changes. Every call to Redis gets a short time limit: with the default settings a request waits for seconds when Redis is stopped, and longer when it hangs. Run 3, with the share of reads that Redis answered. | Fri morning |
 | 4.7 | Limits in Redis: per buyer and per internet address, on logging in, holding and confirming. Too many requests get 429 and the time to wait. The service reads a visitor's address from a header only when a setting says so, and only the part that a visitor cannot fake. In the load test every buyer has an address of its own. Run 4: a greedy client is slowed, the others are not. | Fri afternoon |
-| 4.8 | Redis down: decide what happens (the map comes from Postgres, the limits are open, a line in the log), then test it. The drill: stop Redis during a run. Bookings stay correct. | Fri afternoon |
+| 4.8 | Redis down: decide what happens (the map comes from Postgres, the limits are open, a line in the log), then test it. The drill: stop Redis during a run, and let it hang during another one. Bookings stay correct, and the time limit (4.6) holds. | Fri afternoon |
 | 4.9 | A script builds the README's table from the result files. A test holds the README to those files. | Fri evening |
 | 4.10 | A small check against the live free service, on a demo show: about 10 buyers for a minute, labelled as such. First to be cut. | Fri evening |
 
-**Done when:** the table has four measured rows from files, every run ended with zero double bookings, and the Redis drill is written down with what was seen.
+**Done when:** the table has four measured rows from files (five if an index was missing), the checking script found nothing after any run, and the Redis drill is written down with what was seen.
 
 ---
 
 ### Stage 5. Running it (Sat 2 Jan)
 
-**Goal:** what a service needs besides its features.
+**Goal:** the last two features for the page, and what a service needs besides its features.
 
 | No. | Task | When |
 |---|---|---|
+| 3.5 | `DELETE /holds/{id}` lets a hold go. Only the buyer who has the hold may do this, and a test shows that another buyer cannot. It locks the seat's row first, like confirming, and throws the copy of the seat map in Redis away (4.6). | morning |
+| 3.8 | `GET /me/bookings`. | morning |
 | 5.1 | Logs as one JSON line per request, with a request number and the time it took. No password, no token and no full address of a visitor in any log. | morning |
 | 5.2 | `/health` says the process is up. `/ready` says the database and Redis answer. | morning |
-| 5.3 | `/metrics`: counts and times by route, holds won and lost, bookings, refusals by the limits. Plain text. No dashboard. | morning |
 | 5.4 | One shape for every error. A time limit on database statements. All settings from the environment. `.env.example` with names only. | afternoon |
-| 5.5 | The deploy gate, on since the first deploy (1.2), is checked and written down. The Alembic steps run at the start. The way back is written and tried once. | afternoon |
-| 5.6 | Proof of claim 6: a commit with a failing test is pushed on purpose and does not go live. Then it is taken back. | afternoon |
-| 5.7 | Safety basics, checked and written down: hashing, the token's end, which page may call the service, checked inputs, the limit on logging in. | evening |
-| 5.8 | `docs/runbook.md`: what to do when the service sleeps, the database cannot be reached, Redis is down, a deploy is bad, a free limit is hit. | evening |
+| 5.6 | Proof of claim 6, before 5.5: a commit with a failing test is pushed to main on purpose and does not go live. Then it is taken back by a normal commit, and that one goes live. This is the only exception from the rule that main moves only when CI is green. It is in the log. | afternoon |
+| 5.5 | The deploy gate, on since the first deploy (1.2), is checked and written down. The Alembic steps run at the start. The way back is written and tried once. Render's rollback switches automatic deploys off, so "After CI Checks Pass" is switched on again after it. | afternoon |
+| 5.7 | Safety basics, checked and written down: hashing, the token's end, which page may call the service, checked inputs, the limit on logging in, and that a buyer reaches only their own holds and bookings. | evening |
+| 5.8 | `docs/runbook.md`: what to do when the service sleeps, the database cannot be reached, Redis is down, a deploy is bad, a free limit is hit, or Upstash has deleted the free Redis (part 12). | evening |
+| 5.3 | `/metrics`: counts and times by route, holds won and lost, bookings, refusals by the limits. Plain text. No dashboard. | evening, last |
 
-**Done when:** `/ready` and `/metrics` answer live, the failing commit did not deploy, and the runbook holds each drill with what was seen.
+**Done when:** letting a hold go and my bookings work live, `/ready` and `/metrics` answer live, the failing commit did not deploy, and the runbook holds each drill with what was seen.
 
 ---
 
@@ -327,7 +333,7 @@ The order of cutting, first to last:
 1. The small load check against the live free service (4.10).
 2. "The rush" on the page (6.6). The race test and the k6 run still prove the point.
 3. `/metrics` (5.3). The logs stay.
-4. The comparison of fix A and fix B (3.1, 3.4). Fix B and the guard in the database stay.
+4. The comparison of fix A and fix B (3.1, 3.4). Fix B, the guard in the database and the lock in confirming (3.7) stay. This cut does not wait for its turn: it is made on Wednesday if the comparison is not finished at noon.
 5. The polish of the page. A plain page that works stays.
 6. Sign up and log in (2.1). Pretend buyers stay.
 
@@ -342,9 +348,10 @@ A cut is written into the log with its reason, and the README says what is missi
 | The accounts at the hosts take longer than planned. | They come first on Monday, and the skeleton goes live before any feature. |
 | A free tier behaves differently than expected. | Part 12 holds what was checked. The live service is tried at every stage, not at the end. |
 | The service sleeps on the free tier. | The page says "waking" in plain words. Nothing keeps the service awake on purpose, because that would use up the free hours. |
-| Load numbers from a laptop vary. | A fixed method, three runs, the middle one counts, comparisons within one day, and the machine is named next to the numbers. |
+| Load numbers from a laptop vary. | A fixed method, the same start for every run, three runs, the middle one counts, comparisons within one day, and the machine is named next to the numbers. |
 | The free Redis has a monthly limit on commands. | The big load tests use the Redis in Docker. Only the small live check (4.10) uses the free one. The page stops asking when it is not in front. |
 | The work of a day takes longer than planned. | Part 9 decides what is cut. |
+| After v1.0 nobody opens the page for weeks. | The next start of the service adds the missing evenings (1.8). If Upstash has deleted the free Redis by then, the service works without it, but also without its limits. The runbook says how to make a new one (5.8). |
 
 ---
 
@@ -365,12 +372,12 @@ A cut is written into the log with its reason, and the README says what is missi
 
 | Host | What the free tier gives | What it means for us |
 |---|---|---|
-| Render (the service) | A free web service sleeps after 15 minutes without a request and needs about a minute to wake. 750 free hours a month for the whole account, shared with another live service. No free background workers. | No worker in the design. No keep-awake. The big load tests run on the laptop. |
-| Neon (Postgres) | 100 projects. Each has 100 compute hours a month and 1 GB. The database goes to sleep after 5 idle minutes. | A project of its own. The first request after a pause is slower. |
-| Upstash (Redis) | One free database, 500,000 commands a month, about 256 MB, no card needed. | The big load tests never touch it. |
+| Render (the service) | A free web service sleeps after 15 minutes without a request and needs about a minute to wake. 750 free hours and 5 GB of outgoing traffic a month for the whole account, shared with another live service, the API of Pune-AQI. 512 MB of memory and a tenth of a processor. No free background workers. | No worker in the design. No keep-awake. The big load tests run on the laptop. The password hash must fit into this memory (2.1). No payment card may be linked to the account (checked in 1.1): with one, Render bills for what goes over the 5 GB. Without one it sends no bill, but it stops all free services for the rest of the month, so Pune-AQI's API too. |
+| Neon (Postgres) | 100 projects. Each has 100 compute hours a month and 1 GB. The database goes to sleep after 5 idle minutes and closes the open connections. | A project of its own, with Postgres 16 (1.1). `pool_pre_ping` replaces the closed connections (1.4), so the first request after a pause is slower, but does not fail. |
+| Upstash (Redis) | One free database, 500,000 commands a month, about 256 MB, no card needed. A database without requests is deleted after about 30 days. | The big load tests never touch it. The runbook says how to make a new one (5.8). |
 | GitHub | Actions and Pages are free for a public repository. | CI and the page cost nothing. |
 
-Sources: render.com/docs/free, neon.com/docs/introduction/plans, upstash.com/pricing/redis. The deploy setting: render.com/docs/deploys.
+Sources: render.com/docs/free, neon.com/docs/introduction/plans, upstash.com/pricing/redis. The deploy setting: render.com/docs/deploys. Render's regions, traffic, memory and rollback: render.com/docs/regions, /outbound-bandwidth, /compute-plans and /rollbacks. Neon's regions, versions and idle connections: neon.com/docs/introduction/regions, neon.com/docs/postgresql/postgres-version-policy and neon.com/guides/building-resilient-applications-with-postgres. The 30 days at Upstash: upstash.com/docs/redis/help/faq.
 These limits can change. They are checked again on the day the accounts are made.
 
 ---
@@ -404,7 +411,8 @@ Decided on 26 December:
 1. **The name** is `seat-rush`.
 2. **Accounts** are a name and a password, without e-mail.
 3. **The sizes:** 200 seats for every evening on the page, 5,000 seats for load tests, a hold of 2 minutes.
+4. **The show** plays every evening. Confirmed after the review.
 
 Still open:
 
-4. **The look of the page.** It is decided on 4 January, from pictures.
+5. **The look of the page.** It is decided on 4 January, from pictures.

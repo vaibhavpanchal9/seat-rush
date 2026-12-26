@@ -83,3 +83,55 @@ tested.
 
 What CI does not see: it builds the live image, but it does not start it. In a copy without `uvicorn`
 both steps were green, and the live image could not start.
+
+## 6. What a review of the plan changed (26 December 2026)
+
+After the skeleton was built, the plan was reviewed once more. SPEC.md already holds the changes. A
+task that moves to another day keeps its number, so the older entries of this log still point to the
+right task.
+
+"Tried" means: on this day, in a container that was thrown away. No script in this repository
+repeats it, so none of these numbers may go into the README. What stands here about the hosts comes
+from their own pages, read on this day. Nothing was tried at the hosts themselves.
+
+**Wednesday 30 December.** It held 11 tasks, which are about 15 small steps, and five hard topics
+for one day. Nothing is cut, but some of the work moves:
+
+| Decided | Why |
+|---|---|
+| The UNIQUE rule (3.3) is made on Monday, with 1.4. | The bookings table is made there. |
+| The end of a hold, the first half of 3.5, comes on Monday (1.4, 1.6) and Tuesday (2.4). | Everything after it then has its final form. Otherwise fix A and fix B would be compared before an ended hold counts as free. |
+| The checking script (3.9) is built on Tuesday, before 2.5. | The race test needs it. |
+| Letting a hold go, the second half of 3.5, and "my bookings" (3.8) come on Saturday 2 January. | The page first needs them on 4 January. |
+| Fix B (3.2) is built before fix A (3.1). If the comparison (3.4) is not finished at noon, fix A is dropped. | Of all cuts in part 9, this is the only one that saves time on Wednesday. Fix B is the one that stays in that case, so it comes first. |
+| `/metrics` (5.3) is the last task on Saturday. | That day grows from 8 to 10 tasks, and `/metrics` is the first of them that may be cut (part 9). |
+
+**The other changes**
+
+| Decided | Why | Not chosen |
+|---|---|---|
+| Confirming locks the seat's row, and it writes "booked" into that row (part 4, 3.7). One test lets a hold end while its payment runs. | Tried with Postgres 16.16: a hold ended while its payment ran. One buyer was told "booked" and another one "held", for the same seat. The UNIQUE rule did not help, because only one booking was stored. | Checking the hold and writing the booking in one transaction, as the plan said before. Also not enough: only locking the row. Both were tried, and both times two buyers were told yes. |
+| There is a table `holds`. Every hold has an id, an owner and an end (1.3, 1.4). | Confirming, letting go and the checking script all have to name one certain hold. | Only two columns in the seat's row. The next hold would overwrite the one before. |
+| Only the buyer who has a hold may confirm it or let it go, with one test for each (3.7, 3.5, 5.7). | The plan did not say it. Any buyer who is logged in could try the numbers of other holds. | Trusting the number in the address. |
+| The checking script also reports two holds of one seat at the same moment. It must turn red after the race with the simple hold (3.9). | With the UNIQUE rule on, a second booking is never stored. The number of double bookings is then always zero, also when the code is wrong. | Counting only double bookings. |
+| A script sets the tables back before every load run. It refuses every database except the one in Docker (4.2, 4.3). | A booking is final. Every run would start with a fuller hall than the one before, and the runs could not be compared. | Throwing the whole database away before every run. The buyers would have to be made again every time as well. |
+| Run 2 changes only the number of database connections. If `EXPLAIN ANALYZE` shows that an index is missing, the index gets a run of its own. If none is missing, the load report says so (4.5). Friday starts with Thursday's last run (4.6). | With two changes in one run, nobody can say which one had the effect. | Indexes and connections in one run. |
+| The proof of claim 6 comes before the way back is tried (5.6, then 5.5). | Render's rollback switches automatic deploys off. After it, the red commit would stay away for the wrong reason. | The proof on another branch. Render deploys only main, so it would show nothing. |
+| Render, Neon and Upstash are all in Singapore, and Neon gets Postgres 16 (1.1). | The service will ask both stores several times for one booking, so they should be close to it. The tests run on Postgres 16, but Neon takes 18 by itself. Render and Neon cannot change this later. | Mumbai for Upstash. It is closer to India, but Render has no region there, and the way from the service to Redis would be longer. |
+| At every start the service also runs the seed script for the small hall (1.5, 1.8). | No task brought the evenings into the live database, and after six months they would have run out. Now every start adds the missing ones. | Running the script from the Mac. It would need the address of the live database there, and somebody would have to remember it. |
+| No payment card may be linked to the Render account (1.1, part 12). | Render includes 5 GB of outgoing traffic a month for the whole account. With a card it bills for more. Without a card it sends no bill, but it stops all free services for the rest of the month, so Pune-AQI's API too. | Paying for more traffic. The budget is zero. |
+| The settings of the password hash are chosen for the free server (2.1). | With the settings of FastAPI's own example, checking one password takes 64 MB. Eight at once take 512 MB, all the memory that the server has (calculated, not tried). | The settings of the example. |
+| The setting `pool_pre_ping` is on (1.4). | Neon closes idle connections after 5 quiet minutes, and without the setting the next request fails. Postgres in Docker does not do this, so the usual tests would not show it. | A request every few minutes that keeps the database awake. It would use up the free hours. |
+| Every call to Redis gets a short time limit, and the drill also lets Redis hang (4.6, 4.8). | Tried with the default settings of the Python package: one request waited 5 seconds for a stopped Redis. For one that hangs there was no answer after 12 seconds. | The default settings. |
+| The runbook says what to do when Upstash has deleted the free Redis (5.8, part 12). | Upstash does so after about 30 days without requests. | A job that asks it regularly. It would be one more part to look after. |
+
+**Nothing changes** about the show. It plays every evening, as decided in entry 2. This is confirmed
+now, because Monday's tables are built on it.
+
+**With a real payment** confirming would have to be different: no row may stay locked while a bank
+answers. There the hold would first be made longer, so that it cannot end in that time. We do not
+build that. Here the lock is allowed only because the payment is pretended and answers at once.
+
+**One exception from a rule.** Main moves only when CI is green. For 5.6, on Saturday 2 January, one
+commit with a failing test is pushed to main on purpose. It is taken back by a normal commit, not by
+a force push. It is the only exception.
