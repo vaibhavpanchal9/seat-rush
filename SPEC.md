@@ -154,7 +154,7 @@ A task that moves to another day keeps its number. So 3.3 is done on Monday, 3.9
 | 0.3 | The git repository, with `SPEC.md` (this plan), `CLAUDE.md` (the rules for this project), `docs/decisions.md` with its first entries (why this project, the stack, what is out, what was corrected), and a README that claims nothing yet. |
 | 0.4 | The skeleton: one package with a FastAPI service and `GET /health`, the first tests, pinned dependencies, lint. |
 | 0.5 | `Dockerfile` and `docker-compose.yml` with three parts: the service, Postgres, Redis. |
-| 0.6 | CI: lint, tests with Postgres and Redis beside them, the image build. A run with a skipped test fails. |
+| 0.6 | CI: lint, tests with Postgres and Redis beside them, the build of the live image, and one start of it, which must answer `/health`. A run with a skipped test fails. |
 | 0.7 | The public repository on GitHub. First push. |
 
 **Done when:** CI is green on the first push, and `docker compose up` answers `/health` on the Mac.

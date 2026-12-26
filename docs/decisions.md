@@ -135,3 +135,17 @@ build that. Here the lock is allowed only because the payment is pretended and a
 **One exception from a rule.** Main moves only when CI is green. For 5.6, on Saturday 2 January, one
 commit with a failing test is pushed to main on purpose. It is taken back by a normal commit, not by
 a force push. It is the only exception.
+
+## 7. CI starts the live image (26 December 2026)
+
+Entry 5 ends with a gap: CI built the live image, but did not start it. This gap is closed.
+
+| Decided | Why | Not chosen |
+|---|---|---|
+| After the build, CI starts the live image and asks `/health`. The service has about 20 seconds to answer. If it does not, the run is red and shows the log of the container. | An image that can be built may still not start. Without this step, only a deploy would show it. | Starting it with `docker compose up --wait`. That is shorter, but Compose would build an image of its own. This step starts exactly the image from the step before. |
+
+Shown in a copy without `uvicorn`: lint, the tests and the build were green, and the new step was
+red. Its log said `uvicorn: not found`.
+
+What the step does not see: `/health` asks neither Postgres nor Redis. And from task 1.8 on, the
+service runs the Alembic steps when it starts. Then this step needs a database as well.
