@@ -1,6 +1,14 @@
-"""The evenings and their seats. Nobody types them in: the service adds them itself."""
+"""The shows and their seats. Nobody types them in.
+
+The small hall is for the page. The service adds its evenings itself, at every start.
+The big hall is for the load tests. It is made by hand, and only in Docker:
+
+    docker compose run --rm app python -m app.seed
+"""
 
 from sqlalchemy import Engine, text
+
+from app import db
 
 # One statement, so an evening never exists without its seats. It adds only the evenings that are
 # missing, and seats only for these.
@@ -32,7 +40,40 @@ SMALL_HALL = text("""
 """)
 
 
+# The date is fixed and far away. So a second run finds this show again, and it never begins.
+BIG_HALL = text("""
+    WITH new_show AS (
+        INSERT INTO shows (hall, title, starts_at)
+        VALUES ('big', 'The Load Test', '2030-01-01 19:30 Asia/Kolkata')
+        ON CONFLICT DO NOTHING
+        RETURNING id
+    )
+    INSERT INTO seats (show_id, row_name, number)
+    SELECT id, 'R' || to_char(row_number, 'FM00'), number  -- R01 to R50
+    FROM new_show, generate_series(1, 50) AS row_number, generate_series(1, 100) AS number
+    ORDER BY row_number, number
+""")
+
+# The two databases that docker-compose.yml starts. Only these may get the big hall.
+IN_DOCKER = (
+    "postgresql://seatrush@postgres:5432/seatrush",
+    "postgresql://seatrush@postgres:5432/seatrush_test",
+)
+
+
 def seed_small_hall(engine: Engine) -> int:
     """Add the evenings that are missing. Gives back the number of new seats."""
     with engine.begin() as connection:
         return connection.execute(SMALL_HALL).rowcount
+
+
+def seed_big_hall(engine: Engine) -> int:
+    """One show with 5,000 seats. It compares the whole address, before it connects."""
+    if str(engine.url) not in IN_DOCKER:
+        raise SystemExit("The big hall is only for the database in Docker. This is another one.")
+    with engine.begin() as connection:
+        return connection.execute(BIG_HALL).rowcount
+
+
+if __name__ == "__main__":
+    print("New seats in the big hall:", seed_big_hall(db.engine))

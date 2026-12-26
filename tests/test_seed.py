@@ -5,10 +5,11 @@ from datetime import time, timedelta
 from time import sleep
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import delete, func, select, text, update
+import pytest
+from sqlalchemy import create_engine, delete, func, select, text, update
 
 from app.db import engine
-from app.seed import SMALL_HALL, seed_small_hall
+from app.seed import SMALL_HALL, seed_big_hall, seed_small_hall
 from app.tables import seats, shows
 
 INDIA = ZoneInfo("Asia/Kolkata")
@@ -84,3 +85,29 @@ def test_two_services_that_start_at_the_same_moment():
 
     with engine.connect() as connection:
         assert connection.scalar(select(func.count()).select_from(seats)) == new_seats
+
+
+def test_big_hall_has_50_rows_with_100_seats():
+    assert seed_big_hall(engine) == 5000
+    assert seed_big_hall(engine) == 0  # started again, it adds nothing
+
+    with engine.connect() as connection:
+        rows = connection.execute(
+            select(seats.c.row_name, func.count()).group_by(seats.c.row_name).order_by("row_name")
+        ).all()
+        assert connection.scalar(select(func.count()).select_from(shows)) == 1
+    assert rows == [(f"R{n:02}", 100) for n in range(1, 51)]
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "postgresql://owner:secret@cloud.invalid/neondb?sslmode=require",
+        "postgresql://seatrush@cloud.invalid:5432/seatrush",
+        "postgresql://seatrush@postgres:5432/seatrush?host=cloud.invalid",  # this host would win
+        "postgresql://seatrush@postgres:5432/postgres",
+    ],
+)
+def test_big_hall_refuses_every_other_database(address):
+    with pytest.raises(SystemExit, match="only for the database in Docker"):
+        seed_big_hall(create_engine(address))
