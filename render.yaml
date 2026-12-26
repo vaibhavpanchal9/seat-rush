@@ -1,0 +1,32 @@
+# Render Blueprint: the service as a free Docker web service.
+#
+# Dashboard: New > Blueprint > pick this repository. Render asks once for DATABASE_URL (from Neon)
+# and for REDIS_URL (from Upstash). It keeps them itself. They never appear in this repository.
+#
+# Free plan: a tenth of a processor, 512 MB, sleeps after 15 minutes without a request and takes
+# about a minute to wake.
+
+services:
+  - type: web
+    name: seat-rush
+    runtime: docker
+    plan: free
+    region: singapore # the same region as Neon and Upstash
+    branch: main
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health # asks no database, so an outage there does not restart the service
+    autoDeployTrigger: checksPass # a commit on main goes live only after its CI run was green
+    buildFilter: # what goes into the live image. A commit with only documents does not deploy.
+      paths:
+        - render.yaml
+        - Dockerfile
+        - .dockerignore
+        - requirements.txt
+        - app/**
+    envVars:
+      - key: DATABASE_URL
+        sync: false # Render asks for it in the dashboard, it is not kept in this file
+      - key: REDIS_URL
+        sync: false
+      - key: TOKEN_KEY # signs the notes that say who is logged in (task 2.1)
+        generateValue: true # Render makes a random one itself, so nobody has to type or copy it

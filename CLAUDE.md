@@ -6,10 +6,12 @@ and the order of cutting (part 9). Every decision is in `docs/decisions.md`.
 
 ## Where the work stands
 
-Stage 0 of 7, 26 December 2026. Built: the skeleton. The service answers `GET /health` and runs in
-Docker with Postgres and Redis beside it. One command runs lint and three tests. CI is set
-up to run the same command on every push of every branch. Stage 0 is done when CI is green on the first
-push.
+Stage 0 is done: CI was green on the first push, on 26 December 2026. Stage 1 of 7 has begun, the
+tables and reading.
+
+Built so far: the skeleton. The service answers `GET /health` and runs in Docker with Postgres and
+Redis beside it. One command runs lint and three tests. CI runs the same command on every push of
+every branch, and then starts the live image. `render.yaml` describes the live service for Render.
 
 ## Commands
 
