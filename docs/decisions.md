@@ -70,3 +70,16 @@ show. That is wrong for several copies of the service: they would test both thin
 out, but for another reason. A free web service at Render cannot have more than one copy
 (render.com/docs/free, read today). How the service behaves with several copies is not built and not
 tested.
+
+## 5. CI on GitHub Actions (26 December 2026)
+
+| Decided | Why | Not chosen |
+|---|---|---|
+| CI runs the same command as the Mac, `docker compose run --rm test`, and then builds the live image. | There is one way to test. | Installing Python, Postgres and Redis on the CI machine. That would be a second way, and the two would drift apart. |
+| It runs on every push of every branch, and by hand. | A branch has to be green before main moves. | Only on main. That would be too late. |
+| It may only read the repository, and it has no secrets. | A bad package in a test run can then change nothing here and steal no key. | The default rights. |
+| On main, every run has a group of its own. | In one group GitHub by default keeps one waiting run and cancels the older one, even when cancelling is switched off. A cancelled run would leave a commit on main without an answer, and the deploy will wait for that answer. | One group for main, also with `queue: max`. There the runs would wait for each other. |
+| The checkout action is named by its commit. | A version tag can be moved to other code. | `actions/checkout@v7`. |
+
+What CI does not see: it builds the live image, but it does not start it. In a copy without `uvicorn`
+both steps were green, and the live image could not start.

@@ -1,0 +1,36 @@
+# On every push of every branch: lint and all tests, by the same command as on the Mac. Then the live
+# image is built.
+
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch: # by hand, with a button on GitHub
+
+# It may read the repository and nothing else. It uses no secrets.
+permissions:
+  contents: read
+
+# On a branch, a newer push cancels the older run. On main every run has a group of its own, named by
+# its number. In one shared group GitHub would by default cancel a waiting run when a newer one comes.
+concurrency:
+  group: ci-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Lint, tests, live image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      # Named by its commit, because a version tag can be moved to other code.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Lint and all tests, inside the image
+        run: docker compose run --rm test
+
+      - name: Build the live image
+        run: docker build --tag seat-rush .

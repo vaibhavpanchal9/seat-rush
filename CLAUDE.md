@@ -7,8 +7,9 @@ and the order of cutting (part 9). Every decision is in `docs/decisions.md`.
 ## Where the work stands
 
 Stage 0 of 7, 26 December 2026. Built: the skeleton. The service answers `GET /health` and runs in
-Docker with Postgres and Redis beside it. One command runs lint and three tests. CI comes next. Nothing
-has been pushed.
+Docker with Postgres and Redis beside it. One command runs lint and three tests. CI is set
+up to run the same command on every push of every branch. Stage 0 is done when CI is green on the first
+push.
 
 ## Commands
 
