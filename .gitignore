@@ -1,0 +1,18 @@
+# Secrets. They never go into this repository.
+.env
+.env.*
+!.env.example
+
+# What Python and the tools write by themselves
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+
+# macOS
+.DS_Store
+
+# Claude Code: settings for this computer only
+.claude/settings.local.json
