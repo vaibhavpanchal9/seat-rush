@@ -5,10 +5,16 @@
 
 services:
   app:
+    image: seat-rush
     build:
       context: .
       target: live
     pull_policy: build # build again at every start, so that the code is never an old one
+    environment:
+      DATABASE_URL: postgresql://seatrush@postgres:5432/seatrush
+    depends_on:
+      postgres:
+        condition: service_healthy
     ports:
       - "127.0.0.1:8010:8000"
     healthcheck:
@@ -20,6 +26,10 @@ services:
       interval: 10s
       timeout: 3s
       retries: 3
+      # Before it answers for the first time, it makes the tables and the evenings. For that it has
+      # 30 seconds, and it is asked every second.
+      start_period: 30s
+      start_interval: 1s
 
   postgres:
     image: postgres:16.16-trixie
@@ -63,8 +73,8 @@ services:
     pull_policy: build
     profiles: ["test"] # not started by "docker compose up", only by its name
     environment:
-      # A database of their own in Postgres, and number 1 in Redis. The service will use the database
-      # seatrush and number 0.
+      # A database of their own in Postgres, and number 1 in Redis. The service uses the database
+      # seatrush. When it needs Redis, it will use number 0 there.
       DATABASE_URL: postgresql://seatrush@postgres:5432/seatrush_test
       REDIS_URL: redis://redis:6379/1
     depends_on:

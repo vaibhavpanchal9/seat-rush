@@ -1,5 +1,5 @@
 # On every push of every branch: lint and all tests, by the same command as on the Mac. Then the live
-# image is built and started, and it has to answer /health.
+# image is built and started with an empty database, and it has to answer /health and /shows.
 
 name: CI
 
@@ -35,15 +35,16 @@ jobs:
       - name: Build the live image
         run: docker build --tag seat-rush .
 
-      # A live image can be built and still not start, for example when a package is missing. It gets
-      # 20 more tries, one second apart. If no answer comes, the log of the container says why.
-      - name: Start the live image and ask /health
+      # A live image can be built and still not start, for example when a package is missing. With
+      # --no-build Compose starts exactly the image from the step before, and Postgres beside it.
+      # With --wait it waits until /health answers. If something goes wrong, the log says why.
+      - name: Start the live image, ask /health and /shows
         run: |
-          docker run --detach --name seat-rush-live --publish 127.0.0.1:8010:8000 seat-rush
-          if ! curl --fail --silent --retry 20 --retry-delay 1 --retry-all-errors \
-            http://127.0.0.1:8010/health
+          if ! docker compose up --detach --no-build --wait app ||
+            ! curl --fail --fail-early --silent --show-error \
+              http://127.0.0.1:8010/health http://127.0.0.1:8010/shows
           then
-            echo "No good answer from /health. The log of the container:"
-            docker logs seat-rush-live
+            echo "No good answer. The log of the service:"
+            docker compose logs app
             exit 1
           fi

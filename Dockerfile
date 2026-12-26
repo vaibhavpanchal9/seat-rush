@@ -26,6 +26,6 @@ COPY app ./app
 # A user without rights. Whoever breaks into the service is not root.
 RUN useradd --system --no-create-home seatrush
 USER seatrush
-# The host says in $PORT where to listen. Without it, the port is 8000. With "exec" the service gets
+# Tables, evenings, service, all in one process. No shell stands between it and the host, so it gets
 # the stop signal itself and can end cleanly.
-CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+CMD ["python", "-m", "app.start"]
