@@ -220,3 +220,19 @@ thrown away, and not a number for the README.
 | Every test run builds the tables from nothing. | So each run shows that the steps work on an empty database. | Keeping the tables of the last run. |
 
 Not shown yet: a start on Render, and the Alembic step on Neon.
+
+## 10. Four open questions and two additions (26 December 2026)
+
+Stage 1 left four questions open. They are decided before stage 2 needs the answers. Two additions
+protect the traffic at Render: both services of the account, this one and the API of Pune-AQI, share
+5 GB a month.
+
+| Decided | Why | Not chosen |
+|---|---|---|
+| 2.1: "Asha" and "asha" are one buyer. A name is stored in small letters and has 3 to 20 characters: a to z, digits, `-` and `_`. The page asks for a made-up name. | Otherwise somebody could take a name that looks like the name of another buyer. And whoever makes up a name gives us no real one to store. | Every character, and capital letters count. |
+| Part 3: the moment when an account was made is stored too. | The table `buyers` has it since entry 8. Without it, the sentence "Nothing else" would be wrong. | Leaving the sentence as it was. |
+| 3.9: the checking script also reports a booking whose seat or buyer is not the one of its hold. | The UNIQUE rules do not see it. They only see a seat or a hold that is booked twice. | Trusting the UNIQUE rules alone. |
+| 3.7: a hold that was taken before the evening began may still be confirmed after the start. | The buyer was promised two minutes. Only new holds stop when the evening begins (3.6). | Ending every hold at the start of the evening. |
+| 4.7: reading gets a limit per internet address too. | One seat map has 9.4 KB. About 530,000 of them use up the 5 GB (calculated). One client that asks without end could stop both services for the rest of the month. | Limits only on logging in, holding and confirming, as the plan said before. |
+| 1.6: an answer is compressed when the client accepts it. This is built now. | A seat map then has about 1 KB. If it came later, it would change the speed between two load runs, and nobody could say which change had which effect. | Building it on Friday, with the limits. |
+| The strength of the compression is 6, not 9, which the package takes by itself. | Tried with the map of the big hall: strength 9 took 15 to 17 ms, strength 6 about 2 ms, and its answer was less than 4% larger. | The strength that is set by itself. |
