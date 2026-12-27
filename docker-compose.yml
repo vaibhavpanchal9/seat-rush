@@ -1,6 +1,8 @@
 # The service, Postgres and Redis on one computer:   docker compose up
 # Lint and all tests, inside the image:              docker compose run --rm test
 #
+# 100 races with the simple hold:                    ./race/run.sh
+#
 # Every port is bound to 127.0.0.1, so only this computer can reach it.
 
 services:
@@ -35,6 +37,8 @@ services:
 
   postgres:
     image: postgres:16.16-trixie
+    # The race needs 200 connections at once. Without this, Postgres allows 100.
+    command: ["postgres", "-c", "max_connections=250"]
     environment:
       POSTGRES_USER: seatrush
       POSTGRES_DB: seatrush
@@ -86,5 +90,23 @@ services:
       redis:
         condition: service_healthy
 
+  race:
+    build:
+      context: .
+      target: test
+    pull_policy: build
+    profiles: ["race"]
+    command: ["python", "-m", "race.simple"]
+    environment:
+      DATABASE_URL: postgresql://seatrush@postgres:5432/seatrush_test
+      COMMIT: ${COMMIT:-unknown} # race/run.sh sets these two
+      MACHINE: ${MACHINE:-unknown}
+    volumes:
+      - ./results:/srv/results # the only folder of this computer that a container can write to
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 volumes:
   postgres-data:
+

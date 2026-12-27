@@ -1,6 +1,6 @@
 # Three stages:
 #   base  Python and the packages of the service
-#   test  base, plus the tools for lint and tests
+#   test  base, plus the tools for lint and tests, and the race
 #   live  base, plus the service. It is last, so a plain "docker build ." makes this one.
 
 FROM python:3.12.16-slim-trixie AS base
@@ -16,6 +16,7 @@ COPY requirements-dev.txt .
 RUN pip install --no-cache-dir --no-deps -r requirements-dev.txt && pip check
 COPY pyproject.toml .
 COPY app ./app
+COPY race ./race
 COPY tests ./tests
 # Lint, then all tests. If lint finds something, the run is red and the tests do not start.
 CMD ["sh", "-c", "ruff check . && pytest"]
