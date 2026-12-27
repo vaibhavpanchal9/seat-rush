@@ -1,8 +1,8 @@
 The big runs through the real service, over HTTP. Who gets a seat confirms it.
 Written by race/big.py. Do not change it by hand.
 
-Date:      2026-12-27 13:15 UTC
-Commit:    84f87f2
+Date:      2026-12-27 14:04 UTC
+Commit:    03345e9
 Machine:   Apple M4, macOS 27.3.1
 Docker:    10 processors, aarch64. Buyers and Postgres run on this one machine.
 Software:  Python 3.12.16, SQLAlchemy 2.1.10, psycopg 3.3.11, Postgres 16.16
@@ -20,8 +20,8 @@ One seat: 200 buyers, 1 seat(s), 50 runs
   Errors:             0
   Answers fit rows:   50 of 50 runs
   Check green after:  50 of 50 runs
-  Time of a run:      middle 0.40 s, slowest 0.45 s
-  Slowest request:    0.43 s
+  Time of a run:      middle 0.46 s, slowest 0.50 s
+  Slowest request:    0.49 s
 Full hall: 1000 buyers, 200 seat(s), 10 runs
   Correct runs:       10 of 10
   Requests:           12000
@@ -32,8 +32,8 @@ Full hall: 1000 buyers, 200 seat(s), 10 runs
   Errors:             0
   Answers fit rows:   10 of 10 runs
   Check green after:  10 of 10 runs
-  Time of a run:      middle 2.73 s, slowest 3.83 s
-  Slowest request:    2.26 s
+  Time of a run:      middle 2.99 s, slowest 4.85 s
+  Slowest request:    2.52 s
 
 The checking script (python -m app.check) after all races, exit code 0:
 
@@ -51,66 +51,66 @@ GREEN: no rule is broken.
 
 One seat
 run  requests  held  taken  booked  errors  bookings  seats  answers  check  correct  seconds
-  1       201     1    199       1       0         1      1      fit  green      yes     0.44
-  2       201     1    199       1       0         1      1      fit  green      yes     0.40
-  3       201     1    199       1       0         1      1      fit  green      yes     0.39
-  4       201     1    199       1       0         1      1      fit  green      yes     0.42
-  5       201     1    199       1       0         1      1      fit  green      yes     0.40
-  6       201     1    199       1       0         1      1      fit  green      yes     0.43
-  7       201     1    199       1       0         1      1      fit  green      yes     0.40
-  8       201     1    199       1       0         1      1      fit  green      yes     0.40
-  9       201     1    199       1       0         1      1      fit  green      yes     0.41
- 10       201     1    199       1       0         1      1      fit  green      yes     0.40
- 11       201     1    199       1       0         1      1      fit  green      yes     0.43
- 12       201     1    199       1       0         1      1      fit  green      yes     0.41
- 13       201     1    199       1       0         1      1      fit  green      yes     0.40
- 14       201     1    199       1       0         1      1      fit  green      yes     0.42
- 15       201     1    199       1       0         1      1      fit  green      yes     0.39
- 16       201     1    199       1       0         1      1      fit  green      yes     0.43
- 17       201     1    199       1       0         1      1      fit  green      yes     0.39
- 18       201     1    199       1       0         1      1      fit  green      yes     0.40
- 19       201     1    199       1       0         1      1      fit  green      yes     0.42
- 20       201     1    199       1       0         1      1      fit  green      yes     0.40
- 21       201     1    199       1       0         1      1      fit  green      yes     0.39
- 22       201     1    199       1       0         1      1      fit  green      yes     0.40
- 23       201     1    199       1       0         1      1      fit  green      yes     0.39
- 24       201     1    199       1       0         1      1      fit  green      yes     0.42
- 25       201     1    199       1       0         1      1      fit  green      yes     0.39
- 26       201     1    199       1       0         1      1      fit  green      yes     0.42
- 27       201     1    199       1       0         1      1      fit  green      yes     0.40
- 28       201     1    199       1       0         1      1      fit  green      yes     0.39
- 29       201     1    199       1       0         1      1      fit  green      yes     0.42
- 30       201     1    199       1       0         1      1      fit  green      yes     0.39
- 31       201     1    199       1       0         1      1      fit  green      yes     0.40
- 32       201     1    199       1       0         1      1      fit  green      yes     0.40
- 33       201     1    199       1       0         1      1      fit  green      yes     0.39
- 34       201     1    199       1       0         1      1      fit  green      yes     0.44
- 35       201     1    199       1       0         1      1      fit  green      yes     0.40
- 36       201     1    199       1       0         1      1      fit  green      yes     0.43
- 37       201     1    199       1       0         1      1      fit  green      yes     0.40
- 38       201     1    199       1       0         1      1      fit  green      yes     0.39
- 39       201     1    199       1       0         1      1      fit  green      yes     0.45
- 40       201     1    199       1       0         1      1      fit  green      yes     0.40
- 41       201     1    199       1       0         1      1      fit  green      yes     0.43
- 42       201     1    199       1       0         1      1      fit  green      yes     0.40
- 43       201     1    199       1       0         1      1      fit  green      yes     0.40
- 44       201     1    199       1       0         1      1      fit  green      yes     0.42
- 45       201     1    199       1       0         1      1      fit  green      yes     0.40
- 46       201     1    199       1       0         1      1      fit  green      yes     0.39
- 47       201     1    199       1       0         1      1      fit  green      yes     0.40
- 48       201     1    199       1       0         1      1      fit  green      yes     0.40
- 49       201     1    199       1       0         1      1      fit  green      yes     0.42
- 50       201     1    199       1       0         1      1      fit  green      yes     0.40
+  1       201     1    199       1       0         1      1      fit  green      yes     0.50
+  2       201     1    199       1       0         1      1      fit  green      yes     0.45
+  3       201     1    199       1       0         1      1      fit  green      yes     0.45
+  4       201     1    199       1       0         1      1      fit  green      yes     0.48
+  5       201     1    199       1       0         1      1      fit  green      yes     0.46
+  6       201     1    199       1       0         1      1      fit  green      yes     0.49
+  7       201     1    199       1       0         1      1      fit  green      yes     0.46
+  8       201     1    199       1       0         1      1      fit  green      yes     0.46
+  9       201     1    199       1       0         1      1      fit  green      yes     0.50
+ 10       201     1    199       1       0         1      1      fit  green      yes     0.46
+ 11       201     1    199       1       0         1      1      fit  green      yes     0.46
+ 12       201     1    199       1       0         1      1      fit  green      yes     0.47
+ 13       201     1    199       1       0         1      1      fit  green      yes     0.47
+ 14       201     1    199       1       0         1      1      fit  green      yes     0.50
+ 15       201     1    199       1       0         1      1      fit  green      yes     0.48
+ 16       201     1    199       1       0         1      1      fit  green      yes     0.48
+ 17       201     1    199       1       0         1      1      fit  green      yes     0.49
+ 18       201     1    199       1       0         1      1      fit  green      yes     0.46
+ 19       201     1    199       1       0         1      1      fit  green      yes     0.48
+ 20       201     1    199       1       0         1      1      fit  green      yes     0.45
+ 21       201     1    199       1       0         1      1      fit  green      yes     0.46
+ 22       201     1    199       1       0         1      1      fit  green      yes     0.49
+ 23       201     1    199       1       0         1      1      fit  green      yes     0.46
+ 24       201     1    199       1       0         1      1      fit  green      yes     0.48
+ 25       201     1    199       1       0         1      1      fit  green      yes     0.46
+ 26       201     1    199       1       0         1      1      fit  green      yes     0.46
+ 27       201     1    199       1       0         1      1      fit  green      yes     0.48
+ 28       201     1    199       1       0         1      1      fit  green      yes     0.46
+ 29       201     1    199       1       0         1      1      fit  green      yes     0.47
+ 30       201     1    199       1       0         1      1      fit  green      yes     0.47
+ 31       201     1    199       1       0         1      1      fit  green      yes     0.46
+ 32       201     1    199       1       0         1      1      fit  green      yes     0.48
+ 33       201     1    199       1       0         1      1      fit  green      yes     0.46
+ 34       201     1    199       1       0         1      1      fit  green      yes     0.46
+ 35       201     1    199       1       0         1      1      fit  green      yes     0.47
+ 36       201     1    199       1       0         1      1      fit  green      yes     0.46
+ 37       201     1    199       1       0         1      1      fit  green      yes     0.49
+ 38       201     1    199       1       0         1      1      fit  green      yes     0.46
+ 39       201     1    199       1       0         1      1      fit  green      yes     0.48
+ 40       201     1    199       1       0         1      1      fit  green      yes     0.48
+ 41       201     1    199       1       0         1      1      fit  green      yes     0.46
+ 42       201     1    199       1       0         1      1      fit  green      yes     0.49
+ 43       201     1    199       1       0         1      1      fit  green      yes     0.46
+ 44       201     1    199       1       0         1      1      fit  green      yes     0.45
+ 45       201     1    199       1       0         1      1      fit  green      yes     0.49
+ 46       201     1    199       1       0         1      1      fit  green      yes     0.46
+ 47       201     1    199       1       0         1      1      fit  green      yes     0.45
+ 48       201     1    199       1       0         1      1      fit  green      yes     0.49
+ 49       201     1    199       1       0         1      1      fit  green      yes     0.46
+ 50       201     1    199       1       0         1      1      fit  green      yes     0.49
 
 Full hall
 run  requests  held  taken  booked  errors  bookings  seats  answers  check  correct  seconds
-  1      1200   200    800     200       0       200    200      fit  green      yes     2.72
-  2      1200   200    800     200       0       200    200      fit  green      yes     2.74
-  3      1200   200    800     200       0       200    200      fit  green      yes     2.71
-  4      1200   200    800     200       0       200    200      fit  green      yes     2.68
-  5      1200   200    800     200       0       200    200      fit  green      yes     2.79
-  6      1200   200    800     200       0       200    200      fit  green      yes     2.73
-  7      1200   200    800     200       0       200    200      fit  green      yes     2.73
-  8      1200   200    800     200       0       200    200      fit  green      yes     2.92
-  9      1200   200    800     200       0       200    200      fit  green      yes     3.83
- 10      1200   200    800     200       0       200    200      fit  green      yes     2.69
+  1      1200   200    800     200       0       200    200      fit  green      yes     3.10
+  2      1200   200    800     200       0       200    200      fit  green      yes     2.99
+  3      1200   200    800     200       0       200    200      fit  green      yes     3.00
+  4      1200   200    800     200       0       200    200      fit  green      yes     2.98
+  5      1200   200    800     200       0       200    200      fit  green      yes     3.00
+  6      1200   200    800     200       0       200    200      fit  green      yes     2.98
+  7      1200   200    800     200       0       200    200      fit  green      yes     2.97
+  8      1200   200    800     200       0       200    200      fit  green      yes     4.30
+  9      1200   200    800     200       0       200    200      fit  green      yes     4.85
+ 10      1200   200    800     200       0       200    200      fit  green      yes     2.96
