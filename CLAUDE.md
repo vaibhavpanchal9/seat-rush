@@ -6,17 +6,16 @@ and the order of cutting (part 9). Every decision is in `docs/decisions.md`.
 
 ## Where the work stands
 
-Stages 0, 1 and 2 of 7 are done and live. Since 27 December 2026 the service is live at
-https://seat-rush.onrender.com, and it returns the seat map of the next evening. Buyers can
-make an account and log in there. Stage 3 is built on the branch `stage-3`: holding a seat and
-confirming the hold. It is not live yet. A review comes first, then the deploy (3.11).
+Stages 0 to 3 of 7 are built and live. Since 27 December 2026 the service is live at
+https://seat-rush.onrender.com. Buyers can make an account there, hold a seat and confirm the hold.
+Of stage 3 only one thing is missing (3.11): Vaibhav runs `./check-live.sh` once against the live
+tables. Stage 4 comes next: the load runs, the seat map in Redis, and the limits.
 
 Built so far: the six tables with their Alembic step, the seeds for both halls, reading (`/shows`,
 one show, its seats), compressed answers, the start as one process, accounts, the checking script,
 the races with the simple hold and with two fixes, holding, confirming, and the big runs over HTTP.
-`render.yaml`
-describes the live service. Render deploys every push to main after its CI run is green, also if
-only documents changed.
+`render.yaml` describes the live service. Render deploys every push to main after its CI run is
+green, also if only documents changed.
 
 CI runs lint and all tests on every push of every branch. Then it starts the live image and asks
 `/health` and `/shows`.

@@ -1,13 +1,14 @@
 # seat-rush
 
-**The live service shows seats, but does not sell them yet.** It lists the coming evenings and shows
-every seat of an evening as free, held or booked. Buyers can make an account and log in. Holding a
-seat and confirming the hold are built and tested, but not live yet, so there all seats are free.
+**The live service sells seats, with a pretend payment.** It lists the coming evenings and shows
+every seat of an evening as free, held or booked. A buyer makes an account, holds a free seat for
+two minutes, and confirms the hold. No money moves, and there is no real show.
 
 ## Try it
 
 It is live at <https://seat-rush.onrender.com/shows>. The free server sleeps after 15 minutes
-without a request. The first request after such a pause takes about a minute.
+without a request. The first request after such a pause takes about a minute, or gets the error 502.
+Then ask again.
 
 | Address | Answer |
 |---|---|
@@ -16,8 +17,10 @@ without a request. The first request after such a pause takes about a minute.
 | [/shows/1/seats](https://seat-rush.onrender.com/shows/1/seats) | the 200 seats of this evening |
 | [/health](https://seat-rush.onrender.com/health) | `{"status":"up"}`: the process runs, and nothing more |
 
-The accounts are `POST /auth/signup`, `POST /auth/login` and `GET /me`. The service stores the name,
-a hash of the password, and when the account was made. Take a made-up name.
+The accounts are `POST /auth/signup`, `POST /auth/login` and `GET /me`. Take a made-up name. The
+service stores the name, a hash of the password, when the account was made, and the holds and
+bookings of this buyer. How to hold and confirm a seat is described
+[below](#run-it-on-your-computer). A booking is final: nobody can give the seat back.
 
 ## What this will be
 
@@ -106,7 +109,6 @@ Stop everything with `docker compose down`.
 
 ## What does not work yet
 
-- Holding and confirming are not live yet.
 - Nobody can let a hold go, or see their own holds and bookings.
 - One buyer can hold and book as many seats as they like. The limits come in stage 4.
 - The payment is pretended. A real one could not run where this one runs: inside the transaction,

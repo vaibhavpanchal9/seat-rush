@@ -479,3 +479,27 @@ for its key, because the same key is being used for another hold. Then it ends w
 row was written. So the next buyer who waited for this seat is not checked again. Both were tried in
 the review: 201 for a hold, although the evening had begun. This also needs a slow payment, and the
 pretend one is not slow. So nothing is repaired now.
+
+## 22. Holding and confirming are live (27 December 2026)
+
+Commit `2dcf939` went live 36 seconds after its green CI run. Then two new accounts tried it with
+single requests, on two seats of the last evening in the list. Every answer was as the entries 19
+and 21 say.
+
+| Tried on the live service | Answer |
+|---|---|
+| Hold a free seat, and ask again | 201, then 200 with the same hold and the same end |
+| Another buyer asks for this seat, and tries to confirm this hold | 409, 404 |
+| Confirm without a key, with a key, with the same key again, with a new key | 400, 201, 201 with the same booking, 409 |
+| Two buyers ask for one seat at the same moment | One 201 and one 409 |
+| After the two minutes: the seat map, and confirming this hold | free, 410 |
+
+One seat of 10 January 2027 stays booked, because nobody can give a seat back.
+
+This was one pair of buyers, not a race, and no load. The checking script has not yet run against
+the live tables (3.11).
+
+**An odd thing.** On this day the first request after a quiet time got the error 502 from Render
+twice, at once and not after a minute. The next requests were answered. The likely reason is that
+the service was asleep, but this is not proven. The page must not take such an answer for "broken"
+(stage 6).
