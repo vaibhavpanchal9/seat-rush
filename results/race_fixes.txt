@@ -1,0 +1,238 @@
+Fix A (lock the row, then decide) against fix B (one UPDATE with conditions).
+Written by race/compare.py. Do not change it by hand.
+
+Date:      2026-12-27 12:00 UTC
+Commit:    d0bbc0c
+Machine:   Apple M4, macOS 27.3.1
+Docker:    10 processors, aarch64. Buyers and Postgres run on this one machine.
+Software:  Python 3.12.16, SQLAlchemy 2.1.10, psycopg 3.3.11, Postgres 16.16
+Postgres:  read committed, max_connections 250
+Races:     100 for each fix, in turns, each with one new free seat and 200 buyers
+Buyers:    each has a thread and a database connection of its own
+Time:      from the start signal until the last buyer has an answer
+
+Fix A
+  Correct races:                  100 of 100
+  Fewest buyers inside together:  200 of 200
+  Errors:                         0
+  Time of a race:                 middle 121.8 ms, fastest 117.6 ms, slowest 184.9 ms
+Fix B
+  Correct races:                  100 of 100
+  Fewest buyers inside together:  200 of 200
+  Errors:                         0
+  Time of a race:                 middle 124.4 ms, fastest 118.9 ms, slowest 159.2 ms
+
+The winner by entry 17: B, because they are less than 10 percent apart and it needs fewer steps
+
+The checking script (python -m app.check) after all races, exit code 0:
+
+       0  a seat sold twice
+       0  a booking without a hold
+       0  an evening with more seats sold than exist
+       0  two holds of one seat at the same moment
+       0  a hold that began after the hold that was booked
+       0  a booking whose seat or buyer is not the one of its hold
+       0  a seat whose row does not agree with holds and bookings
+GREEN: no rule is broken.
+
+fix  race  inside  told held  told taken  errors  holds in the table  correct  milliseconds
+  A     1     200          1         199       0                   1      yes         155.4
+  B     1     200          1         199       0                   1      yes         125.4
+  A     2     200          1         199       0                   1      yes         138.3
+  B     2     200          1         199       0                   1      yes         120.2
+  A     3     200          1         199       0                   1      yes         124.3
+  B     3     200          1         199       0                   1      yes         124.1
+  A     4     200          1         199       0                   1      yes         138.3
+  B     4     200          1         199       0                   1      yes         125.1
+  A     5     200          1         199       0                   1      yes         120.7
+  B     5     200          1         199       0                   1      yes         123.0
+  A     6     200          1         199       0                   1      yes         184.9
+  B     6     200          1         199       0                   1      yes         154.7
+  A     7     200          1         199       0                   1      yes         119.2
+  B     7     200          1         199       0                   1      yes         124.1
+  A     8     200          1         199       0                   1      yes         138.9
+  B     8     200          1         199       0                   1      yes         120.5
+  A     9     200          1         199       0                   1      yes         120.2
+  B     9     200          1         199       0                   1      yes         121.5
+  A    10     200          1         199       0                   1      yes         142.0
+  B    10     200          1         199       0                   1      yes         121.3
+  A    11     200          1         199       0                   1      yes         121.4
+  B    11     200          1         199       0                   1      yes         130.3
+  A    12     200          1         199       0                   1      yes         142.2
+  B    12     200          1         199       0                   1      yes         128.0
+  A    13     200          1         199       0                   1      yes         122.2
+  B    13     200          1         199       0                   1      yes         124.0
+  A    14     200          1         199       0                   1      yes         121.2
+  B    14     200          1         199       0                   1      yes         125.8
+  A    15     200          1         199       0                   1      yes         124.5
+  B    15     200          1         199       0                   1      yes         129.9
+  A    16     200          1         199       0                   1      yes         121.6
+  B    16     200          1         199       0                   1      yes         125.0
+  A    17     200          1         199       0                   1      yes         124.2
+  B    17     200          1         199       0                   1      yes         151.0
+  A    18     200          1         199       0                   1      yes         120.9
+  B    18     200          1         199       0                   1      yes         130.1
+  A    19     200          1         199       0                   1      yes         120.4
+  B    19     200          1         199       0                   1      yes         126.0
+  A    20     200          1         199       0                   1      yes         124.0
+  B    20     200          1         199       0                   1      yes         124.7
+  A    21     200          1         199       0                   1      yes         120.0
+  B    21     200          1         199       0                   1      yes         123.0
+  A    22     200          1         199       0                   1      yes         121.8
+  B    22     200          1         199       0                   1      yes         123.9
+  A    23     200          1         199       0                   1      yes         119.7
+  B    23     200          1         199       0                   1      yes         121.2
+  A    24     200          1         199       0                   1      yes         123.7
+  B    24     200          1         199       0                   1      yes         120.6
+  A    25     200          1         199       0                   1      yes         119.9
+  B    25     200          1         199       0                   1      yes         147.5
+  A    26     200          1         199       0                   1      yes         118.0
+  B    26     200          1         199       0                   1      yes         124.0
+  A    27     200          1         199       0                   1      yes         119.6
+  B    27     200          1         199       0                   1      yes         122.7
+  A    28     200          1         199       0                   1      yes         142.5
+  B    28     200          1         199       0                   1      yes         125.8
+  A    29     200          1         199       0                   1      yes         121.8
+  B    29     200          1         199       0                   1      yes         122.0
+  A    30     200          1         199       0                   1      yes         144.0
+  B    30     200          1         199       0                   1      yes         123.1
+  A    31     200          1         199       0                   1      yes         120.7
+  B    31     200          1         199       0                   1      yes         122.1
+  A    32     200          1         199       0                   1      yes         140.3
+  B    32     200          1         199       0                   1      yes         121.2
+  A    33     200          1         199       0                   1      yes         119.6
+  B    33     200          1         199       0                   1      yes         121.0
+  A    34     200          1         199       0                   1      yes         121.3
+  B    34     200          1         199       0                   1      yes         125.9
+  A    35     200          1         199       0                   1      yes         122.9
+  B    35     200          1         199       0                   1      yes         126.6
+  A    36     200          1         199       0                   1      yes         119.6
+  B    36     200          1         199       0                   1      yes         122.3
+  A    37     200          1         199       0                   1      yes         121.6
+  B    37     200          1         199       0                   1      yes         142.9
+  A    38     200          1         199       0                   1      yes         120.8
+  B    38     200          1         199       0                   1      yes         127.1
+  A    39     200          1         199       0                   1      yes         122.2
+  B    39     200          1         199       0                   1      yes         128.3
+  A    40     200          1         199       0                   1      yes         123.2
+  B    40     200          1         199       0                   1      yes         124.4
+  A    41     200          1         199       0                   1      yes         120.1
+  B    41     200          1         199       0                   1      yes         122.2
+  A    42     200          1         199       0                   1      yes         120.1
+  B    42     200          1         199       0                   1      yes         130.0
+  A    43     200          1         199       0                   1      yes         120.4
+  B    43     200          1         199       0                   1      yes         123.7
+  A    44     200          1         199       0                   1      yes         123.0
+  B    44     200          1         199       0                   1      yes         118.9
+  A    45     200          1         199       0                   1      yes         122.1
+  B    45     200          1         199       0                   1      yes         146.6
+  A    46     200          1         199       0                   1      yes         122.4
+  B    46     200          1         199       0                   1      yes         121.7
+  A    47     200          1         199       0                   1      yes         121.7
+  B    47     200          1         199       0                   1      yes         124.7
+  A    48     200          1         199       0                   1      yes         161.4
+  B    48     200          1         199       0                   1      yes         121.5
+  A    49     200          1         199       0                   1      yes         149.5
+  B    49     200          1         199       0                   1      yes         123.8
+  A    50     200          1         199       0                   1      yes         124.0
+  B    50     200          1         199       0                   1      yes         125.8
+  A    51     200          1         199       0                   1      yes         129.3
+  B    51     200          1         199       0                   1      yes         123.6
+  A    52     200          1         199       0                   1      yes         123.6
+  B    52     200          1         199       0                   1      yes         128.2
+  A    53     200          1         199       0                   1      yes         123.6
+  B    53     200          1         199       0                   1      yes         145.9
+  A    54     200          1         199       0                   1      yes         124.5
+  B    54     200          1         199       0                   1      yes         121.8
+  A    55     200          1         199       0                   1      yes         121.6
+  B    55     200          1         199       0                   1      yes         129.5
+  A    56     200          1         199       0                   1      yes         144.4
+  B    56     200          1         199       0                   1      yes         123.1
+  A    57     200          1         199       0                   1      yes         119.4
+  B    57     200          1         199       0                   1      yes         121.4
+  A    58     200          1         199       0                   1      yes         120.3
+  B    58     200          1         199       0                   1      yes         124.1
+  A    59     200          1         199       0                   1      yes         119.2
+  B    59     200          1         199       0                   1      yes         126.9
+  A    60     200          1         199       0                   1      yes         119.3
+  B    60     200          1         199       0                   1      yes         126.3
+  A    61     200          1         199       0                   1      yes         126.3
+  B    61     200          1         199       0                   1      yes         146.6
+  A    62     200          1         199       0                   1      yes         121.3
+  B    62     200          1         199       0                   1      yes         128.8
+  A    63     200          1         199       0                   1      yes         118.4
+  B    63     200          1         199       0                   1      yes         123.4
+  A    64     200          1         199       0                   1      yes         119.3
+  B    64     200          1         199       0                   1      yes         125.7
+  A    65     200          1         199       0                   1      yes         124.3
+  B    65     200          1         199       0                   1      yes         130.9
+  A    66     200          1         199       0                   1      yes         120.3
+  B    66     200          1         199       0                   1      yes         120.9
+  A    67     200          1         199       0                   1      yes         121.1
+  B    67     200          1         199       0                   1      yes         151.0
+  A    68     200          1         199       0                   1      yes         121.8
+  B    68     200          1         199       0                   1      yes         124.3
+  A    69     200          1         199       0                   1      yes         121.1
+  B    69     200          1         199       0                   1      yes         127.3
+  A    70     200          1         199       0                   1      yes         143.0
+  B    70     200          1         199       0                   1      yes         121.7
+  A    71     200          1         199       0                   1      yes         122.0
+  B    71     200          1         199       0                   1      yes         125.0
+  A    72     200          1         199       0                   1      yes         122.2
+  B    72     200          1         199       0                   1      yes         128.7
+  A    73     200          1         199       0                   1      yes         123.9
+  B    73     200          1         199       0                   1      yes         122.3
+  A    74     200          1         199       0                   1      yes         124.2
+  B    74     200          1         199       0                   1      yes         124.4
+  A    75     200          1         199       0                   1      yes         119.9
+  B    75     200          1         199       0                   1      yes         159.2
+  A    76     200          1         199       0                   1      yes         121.2
+  B    76     200          1         199       0                   1      yes         122.4
+  A    77     200          1         199       0                   1      yes         119.0
+  B    77     200          1         199       0                   1      yes         122.2
+  A    78     200          1         199       0                   1      yes         147.5
+  B    78     200          1         199       0                   1      yes         121.8
+  A    79     200          1         199       0                   1      yes         121.0
+  B    79     200          1         199       0                   1      yes         122.9
+  A    80     200          1         199       0                   1      yes         119.6
+  B    80     200          1         199       0                   1      yes         124.9
+  A    81     200          1         199       0                   1      yes         120.2
+  B    81     200          1         199       0                   1      yes         121.2
+  A    82     200          1         199       0                   1      yes         120.1
+  B    82     200          1         199       0                   1      yes         125.4
+  A    83     200          1         199       0                   1      yes         125.7
+  B    83     200          1         199       0                   1      yes         124.9
+  A    84     200          1         199       0                   1      yes         117.6
+  B    84     200          1         199       0                   1      yes         120.8
+  A    85     200          1         199       0                   1      yes         120.7
+  B    85     200          1         199       0                   1      yes         153.0
+  A    86     200          1         199       0                   1      yes         120.3
+  B    86     200          1         199       0                   1      yes         121.9
+  A    87     200          1         199       0                   1      yes         120.4
+  B    87     200          1         199       0                   1      yes         126.4
+  A    88     200          1         199       0                   1      yes         122.6
+  B    88     200          1         199       0                   1      yes         124.9
+  A    89     200          1         199       0                   1      yes         123.6
+  B    89     200          1         199       0                   1      yes         126.6
+  A    90     200          1         199       0                   1      yes         124.2
+  B    90     200          1         199       0                   1      yes         129.5
+  A    91     200          1         199       0                   1      yes         121.7
+  B    91     200          1         199       0                   1      yes         122.6
+  A    92     200          1         199       0                   1      yes         122.9
+  B    92     200          1         199       0                   1      yes         123.7
+  A    93     200          1         199       0                   1      yes         120.6
+  B    93     200          1         199       0                   1      yes         147.5
+  A    94     200          1         199       0                   1      yes         127.0
+  B    94     200          1         199       0                   1      yes         124.0
+  A    95     200          1         199       0                   1      yes         121.9
+  B    95     200          1         199       0                   1      yes         129.1
+  A    96     200          1         199       0                   1      yes         144.3
+  B    96     200          1         199       0                   1      yes         124.3
+  A    97     200          1         199       0                   1      yes         121.1
+  B    97     200          1         199       0                   1      yes         132.7
+  A    98     200          1         199       0                   1      yes         140.3
+  B    98     200          1         199       0                   1      yes         123.6
+  A    99     200          1         199       0                   1      yes         123.5
+  B    99     200          1         199       0                   1      yes         123.2
+  A   100     200          1         199       0                   1      yes         142.9
+  B   100     200          1         199       0                   1      yes         129.0
