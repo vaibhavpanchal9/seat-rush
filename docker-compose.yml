@@ -1,7 +1,7 @@
 # The service, Postgres and Redis on one computer:   docker compose up
 # Lint and all tests, inside the image:              docker compose run --rm test
 #
-# 100 races with the simple hold:                    ./race/run.sh
+# The races and their result files:                  ./race/run.sh
 #
 # Every port is bound to 127.0.0.1, so only this computer can reach it.
 
@@ -96,7 +96,6 @@ services:
       target: test
     pull_policy: build
     profiles: ["race"]
-    command: ["python", "-m", "race.simple"]
     environment:
       DATABASE_URL: postgresql://seatrush@postgres:5432/seatrush_test
       COMMIT: ${COMMIT:-unknown} # race/run.sh sets these two

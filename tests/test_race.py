@@ -1,4 +1,4 @@
-"""The simple hold and its mistake, and a small race. The full one is ./race/run.sh."""
+"""The simple hold and its mistake, and a small race. The full one is ./race/run.sh simple."""
 
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -93,7 +93,7 @@ def test_the_mistake_without_any_luck():
 
 
 def test_small_race():
-    races = run_races(engine, simple_hold, rounds=3)
+    races = run_races(engine, [simple_hold], rounds=3)
 
     for race in races:
         assert race.errors == []
@@ -120,7 +120,7 @@ def test_race_counts_errors_and_a_queue_is_correct():
                 raise RuntimeError("the last one of the second race")
             return hold
 
-    good, bad = run_races(engine, in_a_queue, rounds=2)
+    good, bad = run_races(engine, [in_a_queue], rounds=2)
 
     assert good == Race(inside=200, held=1, taken=199, errors=[], holds_in_table=1)
     assert good.correct
@@ -132,4 +132,4 @@ def test_race_refuses_every_other_database():
     other = create_engine(engine.url.set(database="postgres"))
 
     with pytest.raises(RuntimeError, match="does not end with _test"):
-        run_races(other, simple_hold, rounds=1)
+        run_races(other, [simple_hold], rounds=1)
