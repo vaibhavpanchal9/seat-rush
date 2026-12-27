@@ -15,14 +15,9 @@ services:
     branch: main
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health # asks no database, so an outage there does not restart the service
-    autoDeployTrigger: checksPass # a commit on main goes live only after its CI run was green
-    buildFilter: # what goes into the live image. A commit with only documents does not deploy.
-      paths:
-        - render.yaml
-        - Dockerfile
-        - .dockerignore
-        - requirements.txt
-        - app/**
+    # A commit on main goes live only after its CI run was green. There is no build filter on purpose:
+    # the service always follows main (entry 16 of the log).
+    autoDeployTrigger: checksPass
     envVars:
       - key: DATABASE_URL
         sync: false # Render asks for it in the dashboard, it is not kept in this file

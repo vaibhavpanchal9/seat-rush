@@ -14,7 +14,7 @@ Only the deploy of the accounts (2.7) is missing. Vaibhav reads the login code f
 Built so far: the six tables with their Alembic step, the seeds for both halls, reading (`/shows`,
 one show, its seats), compressed answers, the start as one process, accounts, the checking script,
 and the race with the simple hold. Holding a seat through the service is stage 3. `render.yaml`
-describes the live service. Render deploys a commit on main after its CI run is green, but not if
+describes the live service. Render deploys every push to main after its CI run is green, also if
 only documents changed.
 
 CI runs lint and all tests on every push of every branch. Then it starts the live image and asks
@@ -63,8 +63,8 @@ another name, and ends with `docker compose down --volumes`.
 - A commit message has a first line of at most 72 characters, an empty line, then the reason.
 - After the first push, work on a branch. Main moves only when CI is green on that branch, and only
   fast-forward.
-- Before a push, check exactly the committed files in a fresh copy. Say which paths changed and
-  whether they start a deploy.
+- Before a push, check exactly the committed files in a fresh copy. Say which paths changed.
+  Every push to main starts a deploy.
 - When a test decides something, its rule is committed before the test runs.
 - No test may be skipped. Break a copy on purpose to see that a new test or guard can fail.
 - A step in `app/migrations/versions/` that has been pushed is never changed. A change is a new

@@ -315,3 +315,18 @@ What the race does not show: "200 inside" means 200 open transactions right befo
 | Decided | Why | Not chosen |
 |---|---|---|
 | Still 4 hashes at the same time. The number is looked at again with the load runs on Friday, 1 January. | Tried with a tenth of a processor, 40 logins at once, two waves each. With 4, 9 and 13 logins got in, and the slowest seat map took 4.3 and 5.5 seconds. With 2, 6 and 6 got in, and it took 3.6 and 2.5 seconds. Two waves are too few to decide on. | 2 at a time, on the word of this small trial. |
+
+## 16. No build filter: the live service follows main (27 December 2026)
+
+Today main moved forward to `cbce712`, with green CI and with changes in `app/`. 15 minutes later the
+old version was still live, and GitHub's list of deployments had nothing for this commit. `render.yaml`
+had a filter: only changes in certain files, like those in `app/`, start a deploy. The last commit of
+the push changed only this log. So Render probably looked at that commit alone and skipped the whole
+push. This is likely, not proven.
+
+| Decided | Why | Not chosen |
+|---|---|---|
+| The filter is gone. Every push to main starts a deploy after a green CI run. | The live service must always follow main. And in 5.6 a commit with a failing test goes to main on purpose. If it changes only a test, the filter would skip it, whatever CI says. The proof of claim 6 would then show nothing. | Keeping the filter and always ending a push with a commit that changes `app/`. Somebody forgets that one day. |
+
+The price: commits with only documents are built too. This project and Pune-AQI share the free build
+minutes of one account.
