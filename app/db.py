@@ -11,9 +11,13 @@ from sqlalchemy import create_engine
 # after five quiet minutes, and without the test the next request would fail.
 #
 # A request borrows a connection inside its own function, "with engine.connect()", and never through
-# Depends. Entry 9 of the log says why.
+# Depends. Entry 9 of the log says why. With hide_parameters an error in the log does not show the
+# values of a query, like the hash of a password.
 engine = create_engine(
-    os.environ["DATABASE_URL"], pool_pre_ping=True, connect_args={"connect_timeout": 5}
+    os.environ["DATABASE_URL"],
+    pool_pre_ping=True,
+    hide_parameters=True,
+    connect_args={"connect_timeout": 5},
 )
 
 

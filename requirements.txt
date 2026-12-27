@@ -3,9 +3,11 @@
 
 # Ours. psycopg is the driver: SQLAlchemy talks to Postgres through it.
 alembic==1.20.1
+argon2-cffi==25.1.0
 fastapi==0.168.5
 psycopg==3.3.11
 psycopg-binary==3.3.11
+PyJWT==2.15.1
 SQLAlchemy==2.1.10
 uvicorn==0.58.0
 
@@ -13,12 +15,15 @@ uvicorn==0.58.0
 annotated-doc==0.0.7
 annotated-types==0.8.0
 anyio==4.16.0
+argon2-cffi-bindings==26.2.0
+cffi==2.1.1
 click==8.5.1
 h11==0.16.0
 idna==3.22
 Mako==1.4.3
 MarkupSafe==3.0.4
 opentelemetry-api==1.46.2
+pycparser==3.12
 pydantic==2.14.4
 pydantic_core==2.50.5
 starlette==1.11.2

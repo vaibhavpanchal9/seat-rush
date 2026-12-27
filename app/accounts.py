@@ -1,0 +1,157 @@
+"""Accounts: sign up, log in, and "who am I". The reasons are in entry 11 of the log."""
+
+import asyncio
+import os
+import secrets
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
+from typing import Annotated
+
+import jwt
+from argon2 import PasswordHasher
+from argon2.exceptions import VerifyMismatchError
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.concurrency import run_in_threadpool
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import BaseModel, Field, SecretStr, StringConstraints
+from sqlalchemy import Row, select
+from sqlalchemy.dialects.postgresql import insert
+
+from app.db import engine
+from app.tables import buyers
+
+router = APIRouter()
+
+
+class Credentials(BaseModel):
+    """What a buyer sends. The name comes out in small letters, so "Asha" and "asha" are one."""
+
+    name: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{3,20}$", to_lower=True)]
+    password: Annotated[SecretStr, Field(min_length=8, max_length=128)]
+
+
+class Buyer(BaseModel):
+    name: str
+
+
+class Token(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+
+
+# --- The hash of a password -----------------------------------------------------------------------
+
+# Argon2id. One hash needs 19 MiB of memory, given here in KiB.
+hasher = PasswordHasher(memory_cost=19 * 1024, time_cost=2, parallelism=1)
+# For a name that does not exist, the password is compared with this hash. Nobody knows the password
+# behind it.
+HASH_OF_NOBODY = hasher.hash(secrets.token_hex())
+
+# Four turns, and four threads that do nothing else. A thread keeps the memory of its last hash. If
+# all 40 threads of FastAPI took turns, they would keep 40 times 19 MiB (tried, entry 13).
+hash_turns = asyncio.Semaphore(4)
+hash_threads = ThreadPoolExecutor(4, thread_name_prefix="hash")
+LONGEST_WAIT = 2  # seconds
+
+
+async def in_turn(work: Callable, *values: str):
+    """Do the work of one hash, but never more than four at the same time.
+
+    Who waits for a turn waits here and takes no thread. So the seat map always finds a free one.
+    """
+    try:
+        async with asyncio.timeout(LONGEST_WAIT):
+            await hash_turns.acquire()
+    except TimeoutError:
+        busy = "Too many people are logging in. Try again in a moment."
+        raise HTTPException(503, busy, headers={"Retry-After": "2"}) from None
+    try:
+        return await asyncio.get_running_loop().run_in_executor(hash_threads, work, *values)
+    finally:
+        hash_turns.release()
+
+
+def password_fits(stored_hash: str, password: str) -> bool:
+    try:
+        return hasher.verify(stored_hash, password)
+    except VerifyMismatchError:
+        return False
+
+
+# --- The token ------------------------------------------------------------------------------------
+
+ONE_HOUR = timedelta(hours=1)
+NOT_LOGGED_IN = HTTPException(401, "Please log in.", headers={"WWW-Authenticate": "Bearer"})
+WRONG_LOGIN = HTTPException(401, "Name or password is wrong.")
+
+
+def token_key_is_good() -> bool:
+    return len(os.environ.get("TOKEN_KEY", "")) >= 32
+
+
+def make_token(buyer_id: int, lasts: timedelta = ONE_HOUR) -> str:
+    """A signed note: this buyer, until then. Anybody can read it, but only we can sign it."""
+    content = {"sub": str(buyer_id), "exp": datetime.now(UTC) + lasts}
+    return jwt.encode(content, os.environ["TOKEN_KEY"], algorithm="HS256")
+
+
+def logged_in_buyer(
+    sent: Annotated[HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))],
+) -> int:
+    """The id of the buyer whose token came with the request. Without a good token: 401."""
+    if sent is None:
+        raise NOT_LOGGED_IN
+    try:
+        content = jwt.decode(
+            sent.credentials,
+            os.environ["TOKEN_KEY"],
+            algorithms=["HS256"],  # the token itself may not choose how it is checked
+            options={"require": ["sub", "exp"]},
+        )
+    except jwt.InvalidTokenError:
+        raise NOT_LOGGED_IN from None
+    return int(content["sub"])
+
+
+# --- The three addresses --------------------------------------------------------------------------
+
+
+def store_buyer(name: str, password_hash: str) -> bool:
+    """False if the name is taken. The UNIQUE rule decides, also for two at the same moment."""
+    new = insert(buyers).values(name=name, password_hash=password_hash)
+    with engine.begin() as connection:
+        stored = connection.scalar(new.on_conflict_do_nothing().returning(buyers.c.id))
+    return stored is not None
+
+
+def find_buyer(condition) -> Row | None:
+    with engine.connect() as connection:
+        return connection.execute(select(buyers).where(condition)).first()
+
+
+@router.post("/auth/signup", status_code=201)
+async def sign_up(sent: Credentials) -> Buyer:
+    password_hash = await in_turn(hasher.hash, sent.password.get_secret_value())
+    if not await run_in_threadpool(store_buyer, sent.name, password_hash):
+        raise HTTPException(409, "This name is taken.")
+    return Buyer(name=sent.name)
+
+
+@router.post("/auth/login")
+async def log_in(sent: Credentials) -> Token:
+    """An unknown name and a wrong password get the same answer, after the same work."""
+    buyer = await run_in_threadpool(find_buyer, buyers.c.name == sent.name)
+    stored_hash = buyer.password_hash if buyer else HASH_OF_NOBODY
+    fits = await in_turn(password_fits, stored_hash, sent.password.get_secret_value())
+    if buyer is None or not fits:
+        raise WRONG_LOGIN
+    return Token(access_token=make_token(buyer.id))
+
+
+@router.get("/me")
+def me(buyer_id: Annotated[int, Depends(logged_in_buyer)]) -> Buyer:
+    buyer = find_buyer(buyers.c.id == buyer_id)
+    if buyer is None:
+        raise NOT_LOGGED_IN
+    return Buyer(name=buyer.name)

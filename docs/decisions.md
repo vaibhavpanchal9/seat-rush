@@ -276,3 +276,16 @@ connections instead of 100.
 a winner, or with fewer than 200 buyers inside is not correct either, and the file says so. No race is
 repeated or left out, and every result is written down, also if no race goes wrong. The first full
 run of the finished script is the one that is kept.
+
+## 13. What building the accounts showed (27 December 2026)
+
+"Tried" here means: the live image with 512 MiB of memory (537 MB), and waves of 40 logins at once.
+
+| Decided | Why | Not chosen |
+|---|---|---|
+| The hashes run in 4 threads of their own. | Tried with 2 processors: with "4 at a time" in FastAPI's 40 threads, the service still grew to 533 MB, almost the whole server. A thread keeps the memory of its last hash, and in the end all 40 had some. With 4 threads of their own the highest was 153 MB. | Only counting to 4, in the threads of FastAPI. |
+| An error of the database does not show the values of the query. | They would stand in the log, and one of them is the hash of a password. | The default of SQLAlchemy, which prints them. |
+
+Tried with a tenth of a processor, as on the free server, two waves: 9 and 13 of 40 logins got in, the
+others got 503. The seat map always answered, but the slowest answer in each wave took 4.3 and 5.5
+seconds. The logins do not block it, but they share the same small processor with it.

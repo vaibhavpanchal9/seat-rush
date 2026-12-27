@@ -13,6 +13,7 @@ import uvicorn
 from sqlalchemy import Engine
 from sqlalchemy.exc import OperationalError
 
+from app.accounts import token_key_is_good
 from app.db import engine, upgrade_tables
 from app.main import app
 from app.seed import seed_small_hall
@@ -32,6 +33,8 @@ def wait_for_database(engine: Engine, tries: int = 10, pause: float = 2) -> None
 
 
 def main() -> None:
+    if not token_key_is_good():
+        sys.exit("TOKEN_KEY is missing or shorter than 32 characters, so the service ends.")
     begin = monotonic()
     wait_for_database(engine)
     upgrade_tables()
