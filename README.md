@@ -2,6 +2,7 @@
 
 **It can show seats, but not sell them yet.** The service lists the coming evenings and shows every
 seat of an evening as free, held or booked. Nobody can hold or book one, so for now all are free.
+Buyers can make an account and log in, but only on your own computer: this part is not live yet.
 
 ## Try it
 
@@ -25,7 +26,13 @@ The project wants to show two things, with tests and with measurements:
 - the service never sells a seat twice;
 - how fast it stays when many buyers come at once, and what each change did to its speed.
 
-Neither is shown yet. A claim comes into this file only together with its proof: a test that a reader
+Neither is shown yet. What is shown is the mistake that the service has to avoid. The simple way
+reads the seat and then writes it. In 100 races, 200 buyers each wanted one free seat this way. In
+all 100, more than one buyer was told that the seat is theirs:
+[results/race_simple.txt](results/race_simple.txt). This way is only in the tests, never in the
+service. The correct way is not built yet.
+
+A claim comes into this file only together with its proof: a test that a reader
 can run, or a file that a script in this repository wrote.
 
 One part of the first claim is there: the database itself refuses a second booking of a seat. The
@@ -46,6 +53,10 @@ months. Then it answers:
 | <http://127.0.0.1:8010/shows/1> | one evening |
 | <http://127.0.0.1:8010/shows/1/seats> | its 200 seats |
 | <http://127.0.0.1:8010/health> | `{"status":"up"}`: the process runs, and nothing more |
+| <http://127.0.0.1:8010/docs> | a page to try all addresses, also the accounts |
+
+The accounts are `POST /auth/signup`, `POST /auth/login` and `GET /me`. The service stores the name,
+a hash of the password, and when the account was made. Take a made-up name.
 
 Redis starts as well, but so far only the tests talk to it.
 
@@ -53,13 +64,20 @@ Lint and all tests, inside the image:
 
     docker compose run --rm test
 
+The 100 races, which write the result file anew:
+
+    ./race/run.sh
+
 Stop everything with `docker compose down`.
 
 ## What does not work yet
 
-- There are no accounts, and nobody can hold or book a seat.
+- Nobody can hold or book a seat.
+- The accounts are not live yet. Signing up has no limit, so somebody could make many accounts.
+- When many people log in at once, some of them get the answer "try again" (503). The free server is
+  small.
 - There is no page. The answers are plain JSON.
-- How it behaves when many buyers come at once has not been tested or measured.
+- How fast it is when many buyers come at once has not been measured.
 
 ## What it will not do
 

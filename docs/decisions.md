@@ -273,9 +273,9 @@ connections instead of 100.
 (3.9) is red afterwards.
 
 **What counts.** Every buyer has one answer: held, taken, or an error. A race with an error, without
-a winner, or with fewer than 200 buyers inside is not correct either, and the file says so. No race is
-repeated or left out, and every result is written down, also if no race goes wrong. The first full
-run of the finished script is the one that is kept.
+a winner, or with fewer than 200 buyers inside is not correct either, and the file says so. No race
+is repeated or left out, and every result is written down, also if no race goes wrong. The first
+full run of the finished script is the one that is kept.
 
 ## 13. What building the accounts showed (27 December 2026)
 
@@ -286,6 +286,26 @@ run of the finished script is the one that is kept.
 | The hashes run in 4 threads of their own. | Tried with 2 processors: with "4 at a time" in FastAPI's 40 threads, the service still grew to 533 MB, almost the whole server. A thread keeps the memory of its last hash, and in the end all 40 had some. With 4 threads of their own the highest was 153 MB. | Only counting to 4, in the threads of FastAPI. |
 | An error of the database does not show the values of the query. | They would stand in the log, and one of them is the hash of a password. | The default of SQLAlchemy, which prints them. |
 
-Tried with a tenth of a processor, as on the free server, two waves: 9 and 13 of 40 logins got in, the
-others got 503. The seat map always answered, but the slowest answer in each wave took 4.3 and 5.5
-seconds. The logins do not block it, but they share the same small processor with it.
+Tried with a tenth of a processor, as on the free server, two waves: 9 and 13 of 40 logins got in,
+the others got 503. The seat map always answered, but the slowest answer in each wave took 4.3 and
+5.5 seconds. The logins do not block it, but they share the same small processor with it.
+
+## 14. The checking script, the simple hold and its race (27 December 2026)
+
+For the tasks 3.9 and 2.4 to 2.6. The rule was entry 12.
+
+**The result**, in `results/race_simple.txt`: in 100 of 100 races more than one buyer was told
+"held", and the checking script is red. So the mistake is shown. In most races all 200 buyers won.
+This is the worst case on purpose: all start at one signal. It does not say how often it happens to
+a real service.
+
+| Decided | Why | Not chosen |
+|---|---|---|
+| The simple hold and the race are in the folder `race`, which only the test image gets. | The live image cannot run what it does not have. | A switch in the service. A switch can be set wrongly. |
+| The full race starts only if all code is committed. | The file names the commit. With other changes on the disk this would be false. | Naming the commit and hoping. |
+| In the small race of the normal tests, no number of winners is asked for. The script has to be red exactly if a seat had more than one. Another test shows the mistake with two buyers in a fixed order. | A race depends on luck. A test that needs luck is red one day without a reason. | Asking for more than one winner in a race. |
+| More seats sold than exist: counted for each evening, and a booking of a seat that is not there counts too. | Counted over all evenings, the free seats of one would hide the case in another. | One count for the whole table. |
+| The seat's row does not agree: also if it names no hold while one is alive, and if its end is not the end of the hold. | The next buyer would then get a seat that somebody holds. | Comparing only the word `booked`. |
+
+What the race does not show: "200 inside" means 200 open transactions right before the signal. The
+200 threads share one Python process, so their first queries do not leave in the same instant.
