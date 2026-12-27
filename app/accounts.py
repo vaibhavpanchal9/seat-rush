@@ -14,7 +14,7 @@ from argon2.exceptions import VerifyMismatchError
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.concurrency import run_in_threadpool
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, Field, SecretStr, StringConstraints
+from pydantic import AfterValidator, BaseModel, Field, SecretStr, StringConstraints
 from sqlalchemy import Row, select
 from sqlalchemy.dialects.postgresql import insert
 
@@ -24,11 +24,22 @@ from app.tables import buyers
 router = APIRouter()
 
 
+def only_whole_characters(password: SecretStr) -> SecretStr:
+    """JSON can send half of a character pair. It has no bytes, so nobody can make a hash of it."""
+    try:
+        password.get_secret_value().encode()
+    except UnicodeEncodeError:
+        raise ValueError("The password has a character that is not complete.") from None
+    return password
+
+
 class Credentials(BaseModel):
     """What a buyer sends. The name comes out in small letters, so "Asha" and "asha" are one."""
 
     name: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{3,20}$", to_lower=True)]
-    password: Annotated[SecretStr, Field(min_length=8, max_length=128)]
+    password: Annotated[
+        SecretStr, Field(min_length=8, max_length=128), AfterValidator(only_whole_characters)
+    ]
 
 
 class Buyer(BaseModel):

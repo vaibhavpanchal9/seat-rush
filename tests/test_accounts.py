@@ -66,6 +66,12 @@ def test_password_has_8_to_128_characters(length, status):
     assert sign_up(password="x" * length).status_code == status
 
 
+def test_password_may_hold_any_whole_character():
+    password = "\U0001f600 पासवर्ड"  # in JSON the first one is sent as a pair of two halves
+    assert sign_up(password=password).status_code == 201
+    assert log_in(password=password).status_code == 200
+
+
 def test_taken_name_answers_409_and_changes_nothing():
     sign_up()
 
@@ -132,6 +138,7 @@ def test_only_a_good_token_gets_in():
         json.dumps({"name": "asha", "password": "geheim" * 30}),  # too long
         json.dumps({"name": "geheim geheim", "password": PASSWORD}),  # in the wrong field
         json.dumps({"password": "geheim-geheim"}),  # the name is missing
+        json.dumps({"name": "odd9", "password": "\ud800geheim-geheim"}),  # half of a pair
         json.dumps(["geheim"]),
         '{"password": "geheim-geheim"',  # no JSON
     ],
