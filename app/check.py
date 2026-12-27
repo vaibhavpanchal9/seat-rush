@@ -1,0 +1,92 @@
+"""The checking script: do the tables hold anything that must never happen?
+
+    python -m app.check
+
+It only reads. All rules look at the same moment of the tables, also while others write. It ends
+with 0 if no rule finds a case, and with 1 if one does.
+"""
+
+import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
+
+from sqlalchemy import Connection, Engine, text
+
+from app.db import engine
+
+# Each query gives back one row for each case that it finds.
+RULES = {
+    "a seat sold twice": """
+        SELECT seat_id FROM bookings GROUP BY seat_id HAVING count(*) > 1
+    """,
+    "a booking without a hold": """
+        SELECT b.id FROM bookings b LEFT JOIN holds h ON h.id = b.hold_id WHERE h.id IS NULL
+    """,
+    # Counted for each evening. A booking of a seat that is not there belongs to no evening, and
+    # "no evening" has 0 seats.
+    "an evening with more seats sold than exist": """
+        SELECT s.show_id FROM bookings b LEFT JOIN seats s ON s.id = b.seat_id
+        GROUP BY s.show_id
+        HAVING count(*) > (SELECT count(*) FROM seats x WHERE x.show_id = s.show_id)
+    """,
+    "two holds of one seat at the same moment": """
+        SELECT a.id, b.id FROM holds a JOIN holds b ON b.seat_id = a.seat_id AND b.id > a.id
+        WHERE a.started_at < b.ends_at AND b.started_at < a.ends_at
+    """,
+    "a hold that began after the hold that was booked": """
+        SELECT later.id FROM bookings b
+        JOIN holds won ON won.id = b.hold_id
+        JOIN holds later ON later.seat_id = b.seat_id
+        WHERE later.started_at > won.started_at
+    """,
+    "a booking whose seat or buyer is not the one of its hold": """
+        SELECT b.id FROM bookings b JOIN holds h ON h.id = b.hold_id
+        WHERE h.seat_id <> b.seat_id OR h.buyer_id <> b.buyer_id
+    """,
+    # If the seat is booked, its row names the hold of the booking. If not, its row names a hold of
+    # this seat, or none, and then no hold of this seat may still be alive. The end is the same in
+    # both tables.
+    "a seat whose row does not agree with holds and bookings": """
+        SELECT s.id FROM seats s
+        LEFT JOIN holds h ON h.id = s.hold_id
+        WHERE s.booked <> EXISTS (SELECT FROM bookings b WHERE b.seat_id = s.id)
+           OR s.booked AND NOT EXISTS (
+                  SELECT FROM bookings b WHERE b.seat_id = s.id AND b.hold_id = s.hold_id)
+           OR NOT s.booked AND s.hold_id IS NOT NULL AND (h.id IS NULL OR h.seat_id <> s.id)
+           OR h.ends_at <> s.held_until
+           OR (s.hold_id IS NULL) <> (s.held_until IS NULL)
+           OR s.hold_id IS NULL AND EXISTS (
+                  SELECT FROM holds x WHERE x.seat_id = s.id AND x.ends_at > now())
+    """,
+}
+
+
+@contextmanager
+def one_moment(engine: Engine) -> Iterator[Connection]:
+    """A transaction that cannot write, and that sees the tables as they were at its first query."""
+    with engine.connect() as connection:
+        yield connection.execution_options(
+            isolation_level="REPEATABLE READ", postgresql_readonly=True
+        )
+
+
+def count_cases(connection: Connection) -> dict[str, int]:
+    """For each rule, how many cases it finds."""
+    return {
+        rule: connection.scalar(text(f"SELECT count(*) FROM ({query}) AS cases"))
+        for rule, query in RULES.items()
+    }
+
+
+def main() -> None:
+    with one_moment(engine) as connection:
+        cases = count_cases(connection)
+    for rule, count in cases.items():
+        print(f"{count:>8}  {rule}")
+    red = any(cases.values())
+    print("RED: the tables hold what must never happen." if red else "GREEN: no rule is broken.")
+    sys.exit(1 if red else 0)
+
+
+if __name__ == "__main__":
+    main()
