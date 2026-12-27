@@ -2,6 +2,7 @@
 # Each of these writes one file into results/:
 #   ./race/run.sh simple   100 races with the simple hold and its mistake: race_simple.txt
 #   ./race/run.sh fixes    100 races each with fix A and fix B:            race_fixes.txt
+#   ./race/run.sh big      200 and 1,000 buyers through the real service: big_runs.txt
 #
 # The container knows neither the commit nor the machine, so this script tells it.
 set -eu
@@ -10,8 +11,9 @@ cd "$(dirname "$0")/.."
 case "${1:-}" in
   simple) MODULE=race.simple ;;
   fixes) MODULE=race.compare ;;
+  big) MODULE=race.big ;;
   *)
-    echo "Say which one: ./race/run.sh simple | fixes" >&2
+    echo "Say which one: ./race/run.sh simple | fixes | big" >&2
     exit 1
     ;;
 esac
@@ -30,4 +32,9 @@ else
 fi
 export COMMIT MACHINE
 
+if [ "$1" = big ]; then
+  # The live image in a container of its own. It ends with this script, whatever happens.
+  trap 'docker compose --progress quiet rm --stop --force service' EXIT
+  docker compose --progress quiet up --detach --wait service
+fi
 docker compose run --rm race python -m "$MODULE"

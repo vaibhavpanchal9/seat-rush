@@ -90,6 +90,15 @@ services:
       redis:
         condition: service_healthy
 
+  # The service once more, for the big runs: the live image, but with the test database.
+  service:
+    extends: app
+    profiles: ["race"]
+    environment:
+      DATABASE_URL: postgresql://seatrush@postgres:5432/seatrush_test
+      TOKEN_KEY: only-for-the-tests-and-never-for-the-live-service
+    ports: !reset []
+
   race:
     build:
       context: .
@@ -98,6 +107,7 @@ services:
     profiles: ["race"]
     environment:
       DATABASE_URL: postgresql://seatrush@postgres:5432/seatrush_test
+      TOKEN_KEY: only-for-the-tests-and-never-for-the-live-service
       COMMIT: ${COMMIT:-unknown} # race/run.sh sets these two
       MACHINE: ${MACHINE:-unknown}
     volumes:
