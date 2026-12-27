@@ -48,6 +48,7 @@ Everything runs in Docker. Nothing uses the Python of the computer.
 | Only some tests | `docker compose run --rm test pytest -k health` |
 | The races and the big runs. Each writes one file into `results/`. Commit first | `./race/run.sh simple`, `fixes` or `big` |
 | Check the tables of the service in Docker | `docker compose run --rm app python -m app.check` |
+| The same for the live tables. Only Vaibhav runs it, and it asks for the address | `./check-live.sh` |
 | Start the service, Postgres and Redis | `docker compose up`, then open http://127.0.0.1:8010/shows |
 | Add the big hall for load tests, only in Docker, after a first start | `docker compose run --rm app python -m app.seed` |
 | Stop everything | `docker compose down` |
