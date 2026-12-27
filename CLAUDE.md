@@ -6,13 +6,15 @@ and the order of cutting (part 9). Every decision is in `docs/decisions.md`.
 
 ## Where the work stands
 
-Stages 0, 1 and 2 of 7 are done. Since 27 December 2026 the service is live at
+Stages 0, 1 and 2 of 7 are done and live. Since 27 December 2026 the service is live at
 https://seat-rush.onrender.com, and it returns the seat map of the next evening. Buyers can
-make an account and log in there. Stage 3 comes next: the correct hold, and confirming it.
+make an account and log in there. Stage 3 is built on the branch `stage-3`: holding a seat and
+confirming the hold. It is not live yet. A review comes first, then the deploy (3.11).
 
 Built so far: the six tables with their Alembic step, the seeds for both halls, reading (`/shows`,
 one show, its seats), compressed answers, the start as one process, accounts, the checking script,
-and the race with the simple hold. Holding a seat through the service is stage 3. `render.yaml`
+the races with the simple hold and with two fixes, holding, confirming, and the big runs over HTTP.
+`render.yaml`
 describes the live service. Render deploys every push to main after its CI run is green, also if
 only documents changed.
 
@@ -29,9 +31,11 @@ CI runs lint and all tests on every push of every branch. Then it starts the liv
 | The seeds for the small and the big hall | `app/seed.py` |
 | Reading | `app/shows.py` |
 | Accounts: password, token, the three addresses | `app/accounts.py` |
+| Holding and confirming: here it is decided who gets a seat | `app/booking.py` |
+| The pretend payment | `app/payment.py` |
 | The checking script | `app/check.py` |
-| The simple hold with its mistake, and the race. Not in the live image | `race/` |
-| What the race wrote | `results/race_simple.txt` |
+| The simple hold with its mistake, fix A, the races and the big runs. Not in the live image | `race/` |
+| What they wrote. A test holds the README to these files | `results/` |
 | Emptying the test database and filling it with a few rows | `tests/database.py` |
 
 ## Commands
@@ -42,7 +46,7 @@ Everything runs in Docker. Nothing uses the Python of the computer.
 |---|---|
 | Lint and all tests, inside the image | `docker compose run --rm test` |
 | Only some tests | `docker compose run --rm test pytest -k health` |
-| 100 races, writes `results/race_simple.txt`. Commit first | `./race/run.sh` |
+| The races and the big runs. Each writes one file into `results/`. Commit first | `./race/run.sh simple`, `fixes` or `big` |
 | Check the tables of the service in Docker | `docker compose run --rm app python -m app.check` |
 | Start the service, Postgres and Redis | `docker compose up`, then open http://127.0.0.1:8010/shows |
 | Add the big hall for load tests, only in Docker, after a first start | `docker compose run --rm app python -m app.seed` |

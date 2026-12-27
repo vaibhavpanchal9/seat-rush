@@ -18,6 +18,9 @@ COPY pyproject.toml .
 COPY app ./app
 COPY race ./race
 COPY tests ./tests
+# A test compares the numbers in the README with the result files.
+COPY README.md .
+COPY results ./results
 # Lint, then all tests. If lint finds something, the run is red and the tests do not start.
 CMD ["sh", "-c", "ruff check . && pytest"]
 

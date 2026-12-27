@@ -1,8 +1,8 @@
 # seat-rush
 
-**It can show seats, but not sell them yet.** The service lists the coming evenings and shows every
-seat of an evening as free, held or booked. Nobody can hold or book one, so for now all are free.
-Buyers can make an account and log in.
+**The live service shows seats, but does not sell them yet.** It lists the coming evenings and shows
+every seat of an evening as free, held or booked. Buyers can make an account and log in. Holding a
+seat and confirming the hold are built and tested, but not live yet, so there all seats are free.
 
 ## Try it
 
@@ -29,17 +29,40 @@ The project wants to show two things, with tests and with measurements:
 - the service never sells a seat twice;
 - how fast it stays when many buyers come at once, and what each change did to its speed.
 
-Neither is shown yet. What is shown is the mistake that the service has to avoid. The simple way
-reads the seat and then writes it. In 100 races, 200 buyers each wanted one free seat this way. In
-all 100, more than one buyer was told that the seat is theirs:
-[results/race_simple.txt](results/race_simple.txt). This way is only in the tests, never in the
-service. The correct way is not built yet.
+The second one is not shown yet. A claim comes into this file only together with its proof: a test
+that a reader can run, or a file that a script in this repository wrote. A test compares the numbers
+below with these files.
 
-A claim comes into this file only together with its proof: a test that a reader
-can run, or a file that a script in this repository wrote.
+## One seat, one winner
 
-One part of the first claim is there: the database itself refuses a second booking of a seat. The
-proof is `test_second_booking_of_a_seat_is_refused` in [tests/test_tables.py](tests/test_tables.py).
+**The mistake.** The simple way reads the seat and then writes it. In 100 of 100 races, more than
+one buyer was told that the seat is theirs. In every race 200 buyers wanted one free seat, all
+inside the database at the same time: [results/race_simple.txt](results/race_simple.txt). This way
+is only in the tests, never in the service.
+
+**Two fixes**, in the same kind of race: [results/race_fixes.txt](results/race_fixes.txt).
+
+| Fix | Correct races | Middle time of a race |
+|---|---|---|
+| A: lock the row, then decide | 100 of 100 | 121.8 ms |
+| B: one `UPDATE` | 100 of 100 | 124.4 ms |
+
+The service uses B. The rule for this was written before the comparison: if the two are less than 10
+percent apart, B wins, because it needs fewer steps. It did not win by its speed.
+
+**Through the real service**, over HTTP. Who gets a seat confirms it:
+[results/big_runs.txt](results/big_runs.txt).
+
+| Buyers | Seats | Runs | Correct runs | Requests | Bookings | Different seats booked | Errors |
+|---|---|---|---|---|---|---|---|
+| 200 | 1 | 50 | 50 of 50 | 10050 | 50 | 50 | 0 |
+| 1000 | 200 | 10 | 10 of 10 | 12000 | 2000 | 2000 | 0 |
+
+All of this ran on one laptop, with the buyers on the same machine. It shows that the answers are
+correct, not how fast a server would be.
+
+**The last guard.** Even if the code were wrong, the database refuses a second booking of a seat:
+`test_second_booking_of_a_seat_is_refused` in [tests/test_tables.py](tests/test_tables.py).
 
 ## Run it on your computer
 
@@ -56,7 +79,16 @@ months. Then it answers:
 | <http://127.0.0.1:8010/shows/1> | one evening |
 | <http://127.0.0.1:8010/shows/1/seats> | its 200 seats |
 | <http://127.0.0.1:8010/health> | `{"status":"up"}`: the process runs, and nothing more |
-| <http://127.0.0.1:8010/docs> | a page to try all addresses, also the accounts |
+| <http://127.0.0.1:8010/docs> | a page to try all addresses |
+
+With the token from the login a buyer can do two more things:
+
+| Request | Answer |
+|---|---|
+| `POST /seats/{id}/hold` | The seat is held for two minutes. 409 if it is taken, 410 if its evening has begun. |
+| `POST /holds/{id}/confirm` with a header `Idempotency-Key` | A pretend payment, and the seat is booked. The same request with the same key pays and books only once. 410 if the hold has ended. |
+
+All answers and their reasons are in entry 19 of [docs/decisions.md](docs/decisions.md).
 
 Redis starts as well, but so far only the tests talk to it.
 
@@ -64,21 +96,27 @@ Lint and all tests, inside the image:
 
     docker compose run --rm test
 
-The 100 races, which write the result file anew:
+The races and the big runs. Each one writes its result file anew:
 
-    ./race/run.sh
+    ./race/run.sh simple
+    ./race/run.sh fixes
+    ./race/run.sh big
 
 Stop everything with `docker compose down`.
 
 ## What does not work yet
 
-- Nobody can hold or book a seat.
+- Holding and confirming are not live yet.
+- Nobody can let a hold go, or see their own holds and bookings. A buyer whose answer got lost does
+  not get the hold back: the seat is taken for two minutes, also for them.
+- The payment is pretended. A real one could not run where this one runs: inside the transaction,
+  while the seat's row is locked.
 - Signing up has no limit, so somebody could make many accounts.
 - An account cannot be deleted, and a forgotten password cannot be replaced.
 - When many people log in at once, some of them get the answer "try again" (503). The free server is
   small.
 - There is no page. The answers are plain JSON.
-- How fast it is when many buyers come at once has not been measured.
+- How many requests per second it can answer has not been measured.
 
 ## What it will not do
 

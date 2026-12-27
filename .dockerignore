@@ -1,9 +1,11 @@
-# Nothing gets into an image unless it is named here. The folders app, race and tests go in whole,
-# except for the names at the end. So a file with secrets must never lie in those three.
+# Nothing gets into an image unless it is named here. The folders app, race, results and tests go in
+# whole, except for the names at the end. So a file with secrets must never lie in those four.
 *
 !app
 !race
+!results
 !tests
+!README.md
 !pyproject.toml
 !requirements.txt
 !requirements-dev.txt
