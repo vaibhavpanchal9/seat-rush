@@ -1,0 +1,116 @@
+The big runs through the real service, over HTTP. Who gets a seat confirms it.
+Written by race/big.py. Do not change it by hand.
+
+Date:      2026-12-27 13:15 UTC
+Commit:    84f87f2
+Machine:   Apple M4, macOS 27.3.1
+Docker:    10 processors, aarch64. Buyers and Postgres run on this one machine.
+Software:  Python 3.12.16, SQLAlchemy 2.1.10, psycopg 3.3.11, Postgres 16.16
+Postgres:  read committed, max_connections 250
+Service:   the live image, one process, in a container of its own
+Buyers:    each has a thread and an open connection to the service before the signal
+
+One seat: 200 buyers, 1 seat(s), 50 runs
+  Correct runs:       50 of 50
+  Requests:           10050
+  Told held:          50
+  Told taken:         9950
+  Told booked:        50
+  Bookings in table:  50, of 50 different seats
+  Errors:             0
+  Answers fit rows:   50 of 50 runs
+  Check green after:  50 of 50 runs
+  Time of a run:      middle 0.40 s, slowest 0.45 s
+  Slowest request:    0.43 s
+Full hall: 1000 buyers, 200 seat(s), 10 runs
+  Correct runs:       10 of 10
+  Requests:           12000
+  Told held:          2000
+  Told taken:         8000
+  Told booked:        2000
+  Bookings in table:  2000, of 2000 different seats
+  Errors:             0
+  Answers fit rows:   10 of 10 runs
+  Check green after:  10 of 10 runs
+  Time of a run:      middle 2.73 s, slowest 3.83 s
+  Slowest request:    2.26 s
+
+The checking script (python -m app.check) after all races, exit code 0:
+
+       0  a seat sold twice
+       0  a booking without a hold
+       0  an evening with more seats sold than exist
+       0  two holds of one seat at the same moment
+       0  a hold that began after the hold that was booked
+       0  a booking whose seat or buyer is not the one of its hold
+       0  a seat whose row does not agree with holds and bookings
+       0  a booking made before or after the time of its hold
+       0  a hold that began after its evening had begun
+       0  a stored answer that does not fit its booking
+GREEN: no rule is broken.
+
+One seat
+run  requests  held  taken  booked  errors  bookings  seats  answers  check  correct  seconds
+  1       201     1    199       1       0         1      1      fit  green      yes     0.44
+  2       201     1    199       1       0         1      1      fit  green      yes     0.40
+  3       201     1    199       1       0         1      1      fit  green      yes     0.39
+  4       201     1    199       1       0         1      1      fit  green      yes     0.42
+  5       201     1    199       1       0         1      1      fit  green      yes     0.40
+  6       201     1    199       1       0         1      1      fit  green      yes     0.43
+  7       201     1    199       1       0         1      1      fit  green      yes     0.40
+  8       201     1    199       1       0         1      1      fit  green      yes     0.40
+  9       201     1    199       1       0         1      1      fit  green      yes     0.41
+ 10       201     1    199       1       0         1      1      fit  green      yes     0.40
+ 11       201     1    199       1       0         1      1      fit  green      yes     0.43
+ 12       201     1    199       1       0         1      1      fit  green      yes     0.41
+ 13       201     1    199       1       0         1      1      fit  green      yes     0.40
+ 14       201     1    199       1       0         1      1      fit  green      yes     0.42
+ 15       201     1    199       1       0         1      1      fit  green      yes     0.39
+ 16       201     1    199       1       0         1      1      fit  green      yes     0.43
+ 17       201     1    199       1       0         1      1      fit  green      yes     0.39
+ 18       201     1    199       1       0         1      1      fit  green      yes     0.40
+ 19       201     1    199       1       0         1      1      fit  green      yes     0.42
+ 20       201     1    199       1       0         1      1      fit  green      yes     0.40
+ 21       201     1    199       1       0         1      1      fit  green      yes     0.39
+ 22       201     1    199       1       0         1      1      fit  green      yes     0.40
+ 23       201     1    199       1       0         1      1      fit  green      yes     0.39
+ 24       201     1    199       1       0         1      1      fit  green      yes     0.42
+ 25       201     1    199       1       0         1      1      fit  green      yes     0.39
+ 26       201     1    199       1       0         1      1      fit  green      yes     0.42
+ 27       201     1    199       1       0         1      1      fit  green      yes     0.40
+ 28       201     1    199       1       0         1      1      fit  green      yes     0.39
+ 29       201     1    199       1       0         1      1      fit  green      yes     0.42
+ 30       201     1    199       1       0         1      1      fit  green      yes     0.39
+ 31       201     1    199       1       0         1      1      fit  green      yes     0.40
+ 32       201     1    199       1       0         1      1      fit  green      yes     0.40
+ 33       201     1    199       1       0         1      1      fit  green      yes     0.39
+ 34       201     1    199       1       0         1      1      fit  green      yes     0.44
+ 35       201     1    199       1       0         1      1      fit  green      yes     0.40
+ 36       201     1    199       1       0         1      1      fit  green      yes     0.43
+ 37       201     1    199       1       0         1      1      fit  green      yes     0.40
+ 38       201     1    199       1       0         1      1      fit  green      yes     0.39
+ 39       201     1    199       1       0         1      1      fit  green      yes     0.45
+ 40       201     1    199       1       0         1      1      fit  green      yes     0.40
+ 41       201     1    199       1       0         1      1      fit  green      yes     0.43
+ 42       201     1    199       1       0         1      1      fit  green      yes     0.40
+ 43       201     1    199       1       0         1      1      fit  green      yes     0.40
+ 44       201     1    199       1       0         1      1      fit  green      yes     0.42
+ 45       201     1    199       1       0         1      1      fit  green      yes     0.40
+ 46       201     1    199       1       0         1      1      fit  green      yes     0.39
+ 47       201     1    199       1       0         1      1      fit  green      yes     0.40
+ 48       201     1    199       1       0         1      1      fit  green      yes     0.40
+ 49       201     1    199       1       0         1      1      fit  green      yes     0.42
+ 50       201     1    199       1       0         1      1      fit  green      yes     0.40
+
+Full hall
+run  requests  held  taken  booked  errors  bookings  seats  answers  check  correct  seconds
+  1      1200   200    800     200       0       200    200      fit  green      yes     2.72
+  2      1200   200    800     200       0       200    200      fit  green      yes     2.74
+  3      1200   200    800     200       0       200    200      fit  green      yes     2.71
+  4      1200   200    800     200       0       200    200      fit  green      yes     2.68
+  5      1200   200    800     200       0       200    200      fit  green      yes     2.79
+  6      1200   200    800     200       0       200    200      fit  green      yes     2.73
+  7      1200   200    800     200       0       200    200      fit  green      yes     2.73
+  8      1200   200    800     200       0       200    200      fit  green      yes     2.92
+  9      1200   200    800     200       0       200    200      fit  green      yes     3.83
+ 10      1200   200    800     200       0       200    200      fit  green      yes     2.69
