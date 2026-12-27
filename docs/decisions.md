@@ -236,3 +236,43 @@ protect the traffic at Render: both services of the account, this one and the AP
 | 4.7: reading gets a limit per internet address too. | One seat map has 9.4 KB. About 530,000 of them use up the 5 GB (calculated). One client that asks without end could stop both services for the rest of the month. | Limits only on logging in, holding and confirming, as the plan said before. |
 | 1.6: an answer is compressed when the client accepts it. This is built now. | A seat map then has about 1 KB. If it came later, it would change the speed between two load runs, and nobody could say which change had which effect. | Building it on Friday, with the limits. |
 | The strength of the compression is 6, not 9, which the package takes by itself. | Tried with the map of the big hall: strength 9 took 15 to 17 ms, strength 6 about 2 ms, and its answer was less than 4% larger. | The strength that is set by itself. |
+
+## 11. Accounts, and where reading is counted (27 December 2026)
+
+For the tasks 2.1, 2.2 and 4.7. "Tried" means the same as in entry 6.
+
+| Decided | Why | Not chosen |
+|---|---|---|
+| The password is hashed with Argon2id: 19 MiB of memory, 2 rounds, 1 lane. | A hash is slow on purpose, so that guessing is slow too. These are the smallest settings that OWASP names, and the free server is small. | The settings of FastAPI's example, with 64 MiB. |
+| Only 4 hashes run at the same time. A request waits at most 2 seconds for its turn, then it gets 503. | Tried: 40 logins at once took 781 MB, and the server has 512 MB. | No limit. |
+| While a login waits for its turn, it does not use a thread. | FastAPI answers from 40 threads. 40 waiting logins would take them all, and the seat map would have to wait too. | Waiting inside the thread. |
+| An unknown name and a wrong password get the same answer, and both cost one hash. | Otherwise the login would tell which names exist, by its words or by its time. | An answer at once for an unknown name. |
+| The UNIQUE rule decides about a name. The second of two sign-ups gets 409. | Looking first and writing then is the same mistake as the simple hold (2.4). | Looking first whether the name is free. |
+| The token is signed with `TOKEN_KEY` by HS256, the only accepted method, and ends after one hour. It holds the id of the buyer and its end. | Whoever may choose the method could choose "none". The token can be read by anybody who has it, so nothing else goes into it. | A table of logins. It would cost a query for every request. |
+| Without a `TOKEN_KEY` of at least 32 characters the service does not start. | A short key can be guessed. | A key in the code for the case that none is set. |
+| A 422 answer says what is wrong and where, but never repeats what was sent. This holds for every address. | Tried: FastAPI repeats the input, also the password. | Hiding only the field `password`. Somebody may type it into the wrong field. |
+| 4.7: reading is counted in the memory of the service. A restart forgets the counts, and that is fine. | Counting in Redis uses up Upstash's free commands: at 100 requests a second, 500,000 are gone in 83 minutes (calculated). | Counting everything in Redis. |
+
+Until 4.7 is built, signing up has no limit per internet address. Somebody could make many accounts.
+
+Signing up does tell whether a name is taken: that is what 409 means. Only the login keeps quiet.
+
+## 12. The rule for the race with the simple hold (27 December 2026)
+
+Written and committed before any race has run, and before its code exists. For the tasks 2.3 to 2.6.
+
+**Correct** means: of the buyers who ask for one seat at the same moment, exactly one gets it, and
+the tables show one hold.
+
+**The race.** There are 100 races. In each one, 200 different buyers want one free seat of its own.
+Every buyer has an open connection and an open transaction before the start signal. Postgres itself
+is asked how many there are, right before the signal. For this, Postgres in Compose allows 250
+connections instead of 100.
+
+**The mistake is shown** if at least one race has more than one winner, and the checking script
+(3.9) is red afterwards.
+
+**What counts.** Every buyer has one answer: held, taken, or an error. A race with an error, without
+a winner, or with fewer than 200 buyers inside is not correct either, and the file says so. No race is
+repeated or left out, and every result is written down, also if no race goes wrong. The first full
+run of the finished script is the one that is kept.

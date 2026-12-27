@@ -58,14 +58,14 @@ Numbers are never estimated and never rounded in our favour. Before a test decid
 | B2 | The fix for the race between two buyers (claim 2). | 3 |
 | B3 | Keys that make a repeated request harmless (claim 3). | 3 |
 | B4 | The seat map kept in Redis for a short time, so that reading it is cheap. | 4 |
-| B5 | Limits in Redis on how often one buyer, or one internet address, may ask. | 4 |
+| B5 | Limits on how often one buyer, or one internet address, may ask. | 4 |
 | B6 | Health, readiness, metrics and logs. | 5 |
 | B7 | Load tests with k6, with their result files. | 4 |
 | B8 | Docker Compose, CI, and a deploy that waits for green tests. | 0, 1, 5 |
 
 ### What is stored about a buyer
 
-The name they choose, a hash of the password, the moment when the account was made, their holds and their bookings. For the limits, their internet address is kept in Redis for a short time and then forgotten. Nothing else. The README says this too.
+The name they choose, a hash of the password, the moment when the account was made, their holds and their bookings. For the limits, their internet address is kept for a short time, in Redis or in the memory of the service, and then forgotten. Nothing else. The README says this too.
 
 ### What is out
 
@@ -187,7 +187,7 @@ A task that moves to another day keeps its number. So 3.3 is done on Monday, 3.9
 
 | No. | Task | When |
 |---|---|---|
-| 2.1 | Sign up and log in: `POST /auth/signup`, `POST /auth/login`, `GET /me`. A name has 3 to 20 characters: a to z, digits, `-` and `_`. It is stored in small letters, so "Asha" and "asha" are one buyer. The page asks for a made-up name, not a real one. The password is stored only as a hash. The settings of the hash are chosen for the free server and written into the log: with those of FastAPI's own example, about eight logins at once would fill its memory. Logging in gives a signed token that ends after an hour. | morning |
+| 2.1 | Sign up and log in: `POST /auth/signup`, `POST /auth/login`, `GET /me`. A name has 3 to 20 characters: a to z, digits, `-` and `_`. It is stored in small letters, so "Asha" and "asha" are one buyer. The page asks for a made-up name, not a real one. A password has 8 to 128 characters and is stored only as a hash. The settings of the hash are chosen for the free server and written into the log: with those of FastAPI's own example, about eight logins at once would fill its memory. Logging in gives a signed token that ends after an hour. | morning |
 | 2.2 | Tests for accounts: a wrong password, a taken name, an ended token. | morning |
 | 2.3 | The rule, in the log, before any run: "correct" means that of the buyers who ask for one seat at the same moment, exactly one gets it, and the tables show one hold. | noon |
 | 2.4 | The simple hold: read the seat, then write it. This is the textbook mistake, built on purpose. It can only be chosen in tests. It never runs on the live service. Every hold gets its end here, and an ended hold counts as free, so that the later fixes are built and compared in their final form. | afternoon |
@@ -230,7 +230,7 @@ A task that moves to another day keeps its number. So 3.3 is done on Monday, 3.9
 | 4.4 | Run 1, as built. The result file and the checking script's output are saved. | Thu afternoon |
 | 4.5 | Set the number of database connections on purpose, and change nothing else. Run 2. Then look at the slow statements with `EXPLAIN ANALYZE`. If an index is missing, it gets a run of its own. If none is missing, the load report (7.2) says so. | Thu evening |
 | 4.6 | Friday starts with Thursday's last run once more, for the comparison within one day. Then the seat map in Redis: kept for a short time and thrown away when a seat changes. Every call to Redis gets a short time limit: with the default settings a request waits for seconds when Redis is stopped, and longer when it hangs. Run 3, with the share of reads that Redis answered. | Fri morning |
-| 4.7 | Limits in Redis: per buyer and per internet address, on logging in, holding and confirming. Reading gets a limit per internet address too, because the traffic at Render is limited (part 12). Too many requests get 429 and the time to wait. The service reads a visitor's address from a header only when a setting says so, and only the part that a visitor cannot fake. In the load test every buyer has an address of its own. Run 4: a greedy client is slowed, the others are not. | Fri afternoon |
+| 4.7 | Limits in Redis: per buyer and per internet address, on signing up, logging in, holding and confirming. Reading gets a limit per internet address too, because the traffic at Render is limited (part 12). It is counted in the memory of the service, not in Redis. Too many requests get 429 and the time to wait. The service reads a visitor's address from a header only when a setting says so, and only the part that a visitor cannot fake. In the load test every buyer has an address of its own. Run 4: a greedy client is slowed, the others are not. | Fri afternoon |
 | 4.8 | Redis down: decide what happens (the map comes from Postgres, the limits are open, a line in the log), then test it. The drill: stop Redis during a run, and let it hang during another one. Bookings stay correct, and the time limit (4.6) holds. | Fri afternoon |
 | 4.9 | A script builds the README's table from the result files. A test holds the README to those files. | Fri evening |
 | 4.10 | A small check against the live free service, on a demo show: about 10 buyers for a minute, labelled as such. First to be cut. | Fri evening |
