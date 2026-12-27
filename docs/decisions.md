@@ -309,3 +309,9 @@ a real service.
 
 What the race does not show: "200 inside" means 200 open transactions right before the signal. The
 200 threads share one Python process, so their first queries do not leave in the same instant.
+
+## 15. Four hashes at a time stay (27 December 2026)
+
+| Decided | Why | Not chosen |
+|---|---|---|
+| Still 4 hashes at the same time. The number is looked at again with the load runs on Friday, 1 January. | Tried with a tenth of a processor, 40 logins at once, two waves each. With 4, 9 and 13 logins got in, and the slowest seat map took 4.3 and 5.5 seconds. With 2, 6 and 6 got in, and it took 3.6 and 2.5 seconds. Two waves are too few to decide on. | 2 at a time, on the word of this small trial. |
