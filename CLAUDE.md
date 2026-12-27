@@ -6,10 +6,9 @@ and the order of cutting (part 9). Every decision is in `docs/decisions.md`.
 
 ## Where the work stands
 
-Stage 0 and stage 1 of 7 are done. Since 27 December 2026 the service is live at
-https://seat-rush.onrender.com, and it returns the seat map of the next evening. Of stage 2, all is
-built on the branch `stage-2`: accounts, the checking script, and the simple hold with its mistake.
-Only the deploy of the accounts (2.7) is missing. Vaibhav reads the login code first.
+Stages 0, 1 and 2 of 7 are done. Since 27 December 2026 the service is live at
+https://seat-rush.onrender.com, and it returns the seat map of the next evening. Buyers can
+make an account and log in there. Stage 3 comes next: the correct hold, and confirming it.
 
 Built so far: the six tables with their Alembic step, the seeds for both halls, reading (`/shows`,
 one show, its seats), compressed answers, the start as one process, accounts, the checking script,

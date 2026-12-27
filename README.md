@@ -2,7 +2,7 @@
 
 **It can show seats, but not sell them yet.** The service lists the coming evenings and shows every
 seat of an evening as free, held or booked. Nobody can hold or book one, so for now all are free.
-Buyers can make an account and log in, but only on your own computer: this part is not live yet.
+Buyers can make an account and log in.
 
 ## Try it
 
@@ -15,6 +15,9 @@ without a request. The first request after such a pause takes about a minute.
 | [/shows/1](https://seat-rush.onrender.com/shows/1) | one evening, by its id from the list |
 | [/shows/1/seats](https://seat-rush.onrender.com/shows/1/seats) | the 200 seats of this evening |
 | [/health](https://seat-rush.onrender.com/health) | `{"status":"up"}`: the process runs, and nothing more |
+
+The accounts are `POST /auth/signup`, `POST /auth/login` and `GET /me`. The service stores the name,
+a hash of the password, and when the account was made. Take a made-up name.
 
 ## What this will be
 
@@ -55,9 +58,6 @@ months. Then it answers:
 | <http://127.0.0.1:8010/health> | `{"status":"up"}`: the process runs, and nothing more |
 | <http://127.0.0.1:8010/docs> | a page to try all addresses, also the accounts |
 
-The accounts are `POST /auth/signup`, `POST /auth/login` and `GET /me`. The service stores the name,
-a hash of the password, and when the account was made. Take a made-up name.
-
 Redis starts as well, but so far only the tests talk to it.
 
 Lint and all tests, inside the image:
@@ -73,7 +73,8 @@ Stop everything with `docker compose down`.
 ## What does not work yet
 
 - Nobody can hold or book a seat.
-- The accounts are not live yet. Signing up has no limit, so somebody could make many accounts.
+- Signing up has no limit, so somebody could make many accounts.
+- An account cannot be deleted, and a forgotten password cannot be replaced.
 - When many people log in at once, some of them get the answer "try again" (503). The free server is
   small.
 - There is no page. The answers are plain JSON.
