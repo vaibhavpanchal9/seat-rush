@@ -151,14 +151,73 @@ def test_both_addresses_need_a_token(client, world):
     assert rows(bookings) == []
 
 
-@pytest.mark.parametrize("who", ["another buyer", "the same buyer"])
-def test_held_seat_is_taken(client, world, who):
+def test_held_seat_is_taken_for_another_buyer(client, world):
     world.held()
 
-    answer = hold(client, world.seat, world.ravi if who == "another buyer" else world.asha)
+    answer = hold(client, world.seat, world.ravi)
 
     assert (answer.status_code, answer.json()) == (409, {"detail": "This seat is taken."})
     assert len(rows(holds)) == 1
+
+
+def test_same_buyer_gets_the_same_hold_back(client, world):
+    first = hold(client, world.seat, world.asha)
+    before = seat_row(world.seat)
+    sleep(0.1)
+    again = [hold(client, world.seat, world.asha) for _ in range(3)]
+
+    assert first.status_code == 201
+    assert codes(again) == [200] * 3
+    assert {answer.text for answer in again} == {first.text}  # the same id and the same end
+    assert seat_row(world.seat) == before
+    assert len(rows(holds)) == 1
+    assert hold(client, world.seat, world.ravi).status_code == 409
+
+
+def test_same_buyer_asks_twenty_times_at_the_same_moment(client, world):
+    answers = together(*[lambda: hold(client, world.seat, world.asha)] * 20)
+
+    assert codes(answers) == [200] * 19 + [201]
+    assert len({answer.text for answer in answers}) == 1
+    assert len(rows(holds)) == 1
+
+
+def test_same_buyer_gets_a_new_hold_after_the_end(client, world):
+    old = world.held(ends="0.2 seconds")
+    assert hold(client, world.seat, world.asha).json()["hold_id"] == str(old)
+    sleep(0.3)
+
+    answer = hold(client, world.seat, world.asha)
+
+    assert answer.status_code == 201
+    assert answer.json()["hold_id"] != str(old)
+    assert len(rows(holds)) == 2
+
+
+def test_own_hold_comes_back_after_the_evening_has_begun(client):
+    world = World(starts="0.3 seconds")
+    first = hold(client, world.seat, world.asha)
+    sleep(0.4)
+
+    again = hold(client, world.seat, world.asha)
+
+    assert (again.status_code, again.text) == (200, first.text)
+    assert hold(client, world.seat, world.ravi).status_code == 410
+    assert confirm(client, first.json()["hold_id"], world.asha).status_code == 201
+
+
+def test_ended_own_hold_does_not_come_back_after_the_evening_has_begun(client):
+    world = World(starts="-1 second")
+    world.held(starts="-3 minutes", ends="-1 minute")
+
+    assert hold(client, world.seat, world.asha).status_code == 410
+
+
+def test_seat_that_the_buyer_has_booked_is_taken_for_them_too(client, world):
+    hold_id = hold(client, world.seat, world.asha).json()["hold_id"]
+    confirm(client, hold_id, world.asha)
+
+    assert hold(client, world.seat, world.asha).status_code == 409  # the time still runs
 
 
 def test_booked_seat_is_taken_also_after_its_hold(client, world):

@@ -1,14 +1,14 @@
 """Holding a seat, and confirming the hold. Here it is decided who gets a seat.
 
 Only the seat's own row decides, and only the clock of Postgres. The reasons are in the entries 8,
-17 and 19 of the log.
+17 and 19 to 21 of the log.
 """
 
 from datetime import datetime, timedelta
 from typing import Annotated, NamedTuple
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Response
 from pydantic import BaseModel
 from sqlalchemy import Connection, func, insert, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as insert_or_not
@@ -69,6 +69,21 @@ def hold_seat(connection: Connection, seat_id: int, buyer_id: int) -> Hold | Non
     return Hold(hold_id, ends_at)
 
 
+def own_hold(connection: Connection, seat_id: int, buyer_id: int) -> Hold | None:
+    """The living hold of this buyer on this seat. This only reads, so the end never moves."""
+    found = connection.execute(
+        select(seats.c.hold_id, seats.c.held_until)
+        .join(holds, holds.c.id == seats.c.hold_id)
+        .where(
+            seats.c.id == seat_id,
+            holds.c.buyer_id == buyer_id,
+            seats.c.booked.is_(False),
+            seats.c.held_until > func.clock_timestamp(),
+        )
+    ).first()
+    return Hold(*found) if found else None
+
+
 def why_not(connection: Connection, seat_id: int) -> HTTPException:
     """The answer for a seat that could not be held. This only reads, it decides nothing."""
     begun = shows.c.starts_at <= func.clock_timestamp()
@@ -80,14 +95,22 @@ def why_not(connection: Connection, seat_id: int) -> HTTPException:
     return HTTPException(409, "This seat is taken.")
 
 
-@router.post("/seats/{seat_id}/hold", status_code=201)
-def hold(seat_id: int, buyer_id: BuyerId) -> HeldSeat:
-    """Hold a free seat for two minutes."""
+THE_SAME_HOLD = {200: {"model": HeldSeat, "description": "You already hold it: the same hold"}}
+
+
+@router.post("/seats/{seat_id}/hold", status_code=201, responses=THE_SAME_HOLD)
+def hold(seat_id: int, buyer_id: BuyerId, response: Response) -> HeldSeat:
+    """Hold a free seat for two minutes. Who holds it already gets the same hold back."""
     if abs(seat_id) >= 2**63:  # Postgres stores no larger id, and would answer with an error
         raise HTTPException(404, "There is no such seat.")
     try:
         with engine.begin() as connection:
             held = hold_seat(connection, seat_id, buyer_id)
+            if held is None:
+                # The answer to the first request may have been lost. This comes before "the evening
+                # has begun", because such a hold can still be confirmed.
+                held = own_hold(connection, seat_id, buyer_id)
+                response.status_code = 200
             if held is None:
                 raise why_not(connection, seat_id)
     except IntegrityError as error:

@@ -456,3 +456,26 @@ does neither.
 service. A hold can end in this moment. The lock still keeps everybody else out. And if the connection
 to Postgres breaks during a payment, it is like the death of the service in entry 19: the lock and
 the key are gone, and the same key would pay again.
+
+## 21. A buyer gets their own hold back (27 December 2026)
+
+This changes one answer of entry 19. There a buyer who asks for a seat that they hold already got 409.
+
+| Decided | Why | Not chosen |
+|---|---|---|
+| Such a buyer gets 200 with the same hold, as long as it is alive. | The first answer may have been lost on the way. With 409 the seat would be taken for two minutes for the very buyer who holds it. | 201. Nothing new was made. |
+| The end never moves. | Otherwise somebody could keep a seat for ever by asking again and again. | Two new minutes at every request. |
+| `hold_seat` stays exactly as entry 17 has compared it. Only when it says "not held", a second query looks for the buyer's own hold. It only reads. | The decision about the seat stays in one statement. | One larger statement for both. |
+| This comes before the answer "the evening has begun". | A hold from before the start can still be confirmed (3.7). | 410. The buyer would give up a hold that is still good. |
+| A seat that the buyer has booked stays 409. | There is no hold any more that could be confirmed. | |
+
+**The big runs are repeated.** Entry 18 says that the first full run is kept. But the code of holding
+has changed since then, and a result file has to belong to the code that goes live. So they run once
+more on the new commit, and the new file is kept, whatever it says. The old one stays in the history
+of the repository, in commit `f642c53`.
+
+**The weakness that stays in entry 20 has a second way.** A confirm has the lock on its seat and waits
+for its key, because the same key is being used for another hold. Then it ends with 422 or 410, and no
+row was written. So the next buyer who waited for this seat is not checked again. Both were tried in
+the review: 201 for a hold, although the evening had begun. This also needs a slow payment, and the
+pretend one is not slow. So nothing is repaired now.

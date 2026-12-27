@@ -85,10 +85,10 @@ With the token from the login a buyer can do two more things:
 
 | Request | Answer |
 |---|---|
-| `POST /seats/{id}/hold` | The seat is held for two minutes. 409 if it is taken, 410 if its evening has begun. |
+| `POST /seats/{id}/hold` | The seat is held for two minutes. Who holds it already gets the same hold back, with the same end. 409 if it is taken, 410 if its evening has begun. |
 | `POST /holds/{id}/confirm` with a header `Idempotency-Key` | A pretend payment, and the seat is booked. The same request with the same key pays and books only once. 410 if the hold has ended. |
 
-All answers and their reasons are in entry 19 of [docs/decisions.md](docs/decisions.md).
+All answers and their reasons are in the entries 19 and 21 of [docs/decisions.md](docs/decisions.md).
 
 Redis starts as well, but so far only the tests talk to it.
 
@@ -107,8 +107,8 @@ Stop everything with `docker compose down`.
 ## What does not work yet
 
 - Holding and confirming are not live yet.
-- Nobody can let a hold go, or see their own holds and bookings. A buyer whose answer got lost does
-  not get the hold back: the seat is taken for two minutes, also for them.
+- Nobody can let a hold go, or see their own holds and bookings.
+- One buyer can hold and book as many seats as they like. The limits come in stage 4.
 - The payment is pretended. A real one could not run where this one runs: inside the transaction,
   while the seat's row is locked.
 - Signing up has no limit, so somebody could make many accounts.
