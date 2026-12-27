@@ -330,3 +330,45 @@ push. This is likely, not proven.
 
 The price: commits with only documents are built too. This project and Pune-AQI share the free build
 minutes of one account.
+
+## 17. The rule for comparing the two fixes (27 December 2026)
+
+Written and committed before the comparison runs, and before its code is in this repository. For
+task 3.4. One thing has to be said: a small trial on another machine has already shown both fixes
+correct, and B faster. So this rule was not written without any knowledge of the result.
+
+**Fix A** locks the seat's row (`SELECT ... FOR UPDATE`), then decides, then writes. **Fix B** is one
+`UPDATE` that changes the seat only if it is free, and says whether it did.
+
+**The comparison.** 100 races for each fix, in turns: A, B, A, B. Every race is like the ones of
+entry 12: 200 buyers, one new free seat, all 200 inside the database before the start signal. The
+time of a race goes from the signal until the last buyer has an answer.
+
+**A fix is correct** only if all of its 100 races are correct as entry 12 says, and the checking
+script is green after all races.
+
+**Which one wins**
+
+1. If only one is correct, it wins. If none is correct, the work stops.
+2. If both are correct, the one with the lower middle time wins. "Middle" is the median: half of the
+   races are faster, half are slower.
+3. If the slower middle time is less than 10 percent above the faster one, B wins, because it needs
+   fewer steps.
+
+No race is repeated or left out. The first full run of the finished script is the one that is kept.
+Only the winner goes into `app/`. The other one stays in `race/`.
+
+## 18. The rule for the big runs (27 December 2026)
+
+Written and committed before they run. For task 3.10. They go through the real service over HTTP:
+the live image in its own container, and the buyers in another one. Every buyer has a thread, a
+connection and a token before the start signal. A request may take 30 seconds.
+
+| Run | Buyers and seats | How often | A run is correct if |
+|---|---|---|---|
+| One seat | 200 buyers want the same seat. Who gets it confirms it. | 50 times | One buyer is told "held", 199 are told "taken", one booking. |
+| Full hall | 1,000 buyers, 200 seats. Buyer number n wants seat n modulo 200, so 5 buyers want each seat. Who gets one confirms it. | 10 times | 200 are told "held", 800 are told "taken", 200 bookings, no seat twice. |
+
+In both, every "held" is followed by one "booked", no request has an error or runs out of time, the
+answers fit the rows in the tables, and the checking script is green after each run. Every failed
+request is counted and written down. No run is repeated or left out.
