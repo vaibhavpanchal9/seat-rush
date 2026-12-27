@@ -3,6 +3,18 @@
 **It can show seats, but not sell them yet.** The service lists the coming evenings and shows every
 seat of an evening as free, held or booked. Nobody can hold or book one, so for now all are free.
 
+## Try it
+
+It is live at <https://seat-rush.onrender.com/shows>. The free server sleeps after 15 minutes
+without a request. The first request after such a pause takes about a minute.
+
+| Address | Answer |
+|---|---|
+| [/shows](https://seat-rush.onrender.com/shows) | the next 14 evenings, with the number of free seats |
+| [/shows/1](https://seat-rush.onrender.com/shows/1) | one evening, by its id from the list |
+| [/shows/1/seats](https://seat-rush.onrender.com/shows/1/seats) | the 200 seats of this evening |
+| [/health](https://seat-rush.onrender.com/health) | `{"status":"up"}`: the process runs, and nothing more |
+
 ## What this will be
 
 A small ticket service for one show. The show plays every evening, and every evening has 200 seats of
@@ -19,7 +31,7 @@ can run, or a file that a script in this repository wrote.
 One part of the first claim is there: the database itself refuses a second booking of a seat. The
 proof is `test_second_booking_of_a_seat_is_refused` in [tests/test_tables.py](tests/test_tables.py).
 
-## Run it
+## Run it on your computer
 
 You need Docker with Compose, and the ports 8010, 5434 and 6380 free.
 
@@ -47,7 +59,6 @@ Stop everything with `docker compose down`.
 
 - There are no accounts, and nobody can hold or book a seat.
 - There is no page. The answers are plain JSON.
-- It is not live. `render.yaml` describes the service for the host, but it is not connected yet.
 - How it behaves when many buyers come at once has not been tested or measured.
 
 ## What it will not do

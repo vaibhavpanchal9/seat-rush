@@ -6,13 +6,14 @@ and the order of cutting (part 9). Every decision is in `docs/decisions.md`.
 
 ## Where the work stands
 
-Stage 0 is done: CI was green on the first push, on 26 December 2026. Stage 1 of 7 has begun, the
-tables and reading.
+Stage 0 and stage 1 of 7 are done. Since 27 December 2026 the service is live at
+https://seat-rush.onrender.com, and it returns the seat map of the next evening. Stage 2 comes next:
+accounts for buyers, the checking script, and the simple hold with its mistake.
 
-Built so far, on the branch `stage-1`: the six tables with their Alembic step, the seeds for both
-halls, reading (`/shows`, one show, its seats), and the start as one process. `render.yaml`
-describes the live service. Still missing in stage 1: the accounts at the hosts and the first deploy
-(1.1, 1.2). Main moves to the tables only after Render is connected.
+Built so far: the six tables with their Alembic step, the seeds for both halls, reading (`/shows`,
+one show, its seats), compressed answers, and the start as one process. `render.yaml` describes the
+live service. Render deploys a commit on main after its CI run is green, but not if only documents
+changed.
 
 CI runs lint and all tests on every push of every branch. Then it starts the live image and asks
 `/health` and `/shows`.
