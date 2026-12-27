@@ -29,6 +29,7 @@ def nothing_is_broken():
 def seat_and_buyers(starts="1 day"):
     with engine.begin() as connection:
         _, [seat] = add_show(connection, starts=starts)
+        add_show(connection, starts="2 days")  # a later evening must not make this one free
         return seat, add_buyer(connection, "asha"), add_buyer(connection, "ravi")
 
 
@@ -39,7 +40,7 @@ def test_free_seat_is_held_for_two_minutes(fix):
         hold = fix(connection, seat, asha)
 
     with engine.connect() as connection:
-        row = connection.execute(select(seats)).one()
+        row = connection.execute(select(seats).where(seats.c.id == seat)).one()
         stored = connection.execute(select(holds)).one()
         left = hold.ends_at - connection.scalar(select(func.clock_timestamp()))
     assert (row.hold_id, row.held_until) == (stored.id, stored.ends_at) == hold
@@ -65,7 +66,7 @@ def test_only_a_free_seat_of_a_coming_evening_can_be_held(fix, before, free):
             add_booking(connection, seat, hold, asha)
 
     with engine.begin() as connection:
-        hold = fix(connection, seat + 1 if before == "no seat" else seat, ravi)
+        hold = fix(connection, 999 if before == "no seat" else seat, ravi)
 
     assert (hold is not None) == free
 
@@ -85,6 +86,16 @@ def test_second_buyer_waits_and_then_finds_the_seat_held(fix):
             second = thread.submit(ravi_tries)
             wait_for_a_lock()
         assert second.result() is None
+
+
+@pytest.mark.parametrize("fix", FIXES)
+def test_fix_uses_the_real_time(fix):
+    """now() stands still in a transaction. The evening that has begun meanwhile would be open."""
+    seat, asha, _ = seat_and_buyers(starts="0.2 seconds")
+    with engine.begin() as connection:
+        connection.execute(select(seats))  # the transaction begins before the evening
+        sleep(0.3)
+        assert fix(connection, seat, asha) is None
 
 
 def test_lock_reads_the_clock_after_waiting():

@@ -3,13 +3,13 @@
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import insert, text, update
+from sqlalchemy import insert, select, text, update
 from sqlalchemy.exc import DBAPIError
 
 from app import check
 from app.check import RULES, count_cases, one_moment
 from app.db import engine
-from app.tables import holds, seats
+from app.tables import bookings, holds, idempotency_keys, seats
 from tests.database import add_booking, add_buyer, add_hold, add_show, from_now
 
 
@@ -169,6 +169,59 @@ def test_row_that_names_the_hold_of_another_seat(connection):
     change(connection, other_seat, hold_id=hold, held_until=from_now("2 minutes"))
 
     assert broken(connection) == {"a seat whose row does not agree with holds and bookings": 1}
+
+
+def test_row_that_names_an_older_hold(connection):
+    _, [seat] = add_show(connection)
+    buyer = add_buyer(connection, "asha")
+    old = add_hold(connection, seat, buyer, "-5 minutes", "-3 minutes")
+    add_hold(connection, seat, buyer, "-1 minute", "1 minute")
+    change(connection, seat, hold_id=old, held_until=from_now("-3 minutes"))
+
+    assert broken(connection) == {"a seat whose row does not agree with holds and bookings": 1}
+
+
+@pytest.mark.parametrize("at", ["-6 minutes", "-3 minutes", "0 minutes"])
+def test_booking_outside_the_time_of_its_hold(connection, at):
+    _, [seat] = add_show(connection)
+    buyer = add_buyer(connection, "asha")
+    hold = add_hold(connection, seat, buyer, "-5 minutes", "-3 minutes")
+    add_booking(connection, seat, hold, buyer, at=at)
+
+    assert broken(connection) == {"a booking made before or after the time of its hold": 1}
+
+
+def test_hold_that_began_after_its_evening(connection):
+    _, [seat] = add_show(connection, starts="-1 minute")
+    add_hold(connection, seat, add_buyer(connection, "asha"))
+
+    assert broken(connection) == {"a hold that began after its evening had begun": 1}
+
+
+@pytest.mark.parametrize("why", ["booked without a booking", "refused with a booking", "another"])
+def test_stored_answer_that_does_not_fit(connection, why):
+    _, [seat, other_seat] = add_show(connection, seat_count=2)
+    buyer = add_buyer(connection, "asha")
+    hold, other_hold = add_hold(connection, seat, buyer), add_hold(connection, other_seat, buyer)
+    add_booking(connection, seat, hold, buyer)
+    booking = connection.scalar(select(bookings.c.id))
+    row = {"buyer_id": buyer, "hold_id": hold, "booking_id": booking, "status": 201}
+    connection.execute(insert(idempotency_keys).values(row | {"key": "good"}))
+    connection.execute(
+        insert(idempotency_keys).values(
+            row | {"key": "good too", "status": 402, "booking_id": None}
+        )
+    )
+    assert broken(connection) == {}
+
+    wrong = {
+        "booked without a booking": {"booking_id": None},
+        "refused with a booking": {"status": 402},
+        "another": {"hold_id": other_hold},
+    }[why]
+    connection.execute(insert(idempotency_keys).values(row | {"key": "bad"} | wrong))
+
+    assert broken(connection) == {"a stored answer that does not fit its booking": 1}
 
 
 def test_script_cannot_write():

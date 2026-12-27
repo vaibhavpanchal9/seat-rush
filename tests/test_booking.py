@@ -8,7 +8,7 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app import booking
 from app.accounts import make_token
@@ -56,10 +56,11 @@ def payment(monkeypatch):
 
 
 class World:
-    """One evening with three seats, and two buyers."""
+    """One evening with three seats, a later evening, and two buyers."""
 
     def __init__(self, starts="1 day"):
         with engine.begin() as connection:
+            add_show(connection, starts="2 days")  # never the one that a test asks for
             self.show, [self.seat, self.other_seat, _] = add_show(
                 connection, starts=starts, seat_count=3
             )
@@ -96,6 +97,11 @@ def rows(table):
 def seat_row(seat):
     with engine.connect() as connection:
         return connection.execute(select(seats).where(seats.c.id == seat)).one()
+
+
+def now():
+    with engine.connect() as connection:
+        return connection.scalar(select(func.clock_timestamp()))
 
 
 def codes(answers):
@@ -275,7 +281,7 @@ def test_new_key_for_a_hold_that_is_booked(client, world, payment, ends):
 
 def test_same_key_for_another_hold(client, world, payment):
     first, second = world.held(), world.held(seat=world.other_seat)
-    confirm(client, first, world.asha)
+    booked = confirm(client, first, world.asha)
 
     answer = confirm(client, second, world.asha)
 
@@ -283,6 +289,7 @@ def test_same_key_for_another_hold(client, world, payment):
     assert "another hold" in answer.json()["detail"]
     assert payment.count == len(rows(bookings)) == 1
     assert confirm(client, second, world.asha, "key-2").status_code == 201
+    assert confirm(client, first, world.asha).json() == booked.json()  # key-1 keeps its answer
 
 
 def test_same_key_for_two_holds_at_the_same_moment(client, world, payment):
@@ -370,8 +377,10 @@ def test_refused_payment(client, world, payment):
     assert seat_row(world.seat) == before
 
     payment.works = True
-    assert confirm(client, hold_id, world.asha).status_code == 402  # this key keeps its answer
     assert confirm(client, hold_id, world.asha, "key-2").status_code == 201
+    assert confirm(client, hold_id, world.asha).status_code == 402  # key-1 keeps its answer
+    other_hold = world.held(seat=world.other_seat)
+    assert confirm(client, other_hold, world.asha).status_code == 422  # and it stays used
     assert payment.count == 2
 
 
@@ -408,7 +417,7 @@ def test_confirm_after_the_evening_has_begun(client):
 @pytest.mark.parametrize("works", [True, False])
 def test_hold_ends_while_its_payment_runs_and_another_buyer_asks(client, world, payment, works):
     hold_id = world.held(ends="0.4 seconds")
-    payment.seconds, payment.works = 1, works
+    payment.seconds, payment.works = 1.5, works
 
     with ThreadPoolExecutor(2) as threads:
         first = threads.submit(confirm, client, hold_id, world.asha)
@@ -419,6 +428,26 @@ def test_hold_ends_while_its_payment_runs_and_another_buyer_asks(client, world, 
 
     assert first.result().status_code == (201 if works else 402)
     assert second.result().status_code == (409 if works else 201)
+    if not works:
+        # The two minutes begin after the waiting, not before it.
+        ends_at = datetime.fromisoformat(second.result().json()["ends_at"])
+        assert (ends_at - now()).total_seconds() > 119.5
+
+
+def test_evening_begins_while_the_next_buyer_waits_for_a_refused_payment(client, payment):
+    world = World(starts="1 second")
+    hold_id = world.held(ends="0.3 seconds")
+    payment.seconds, payment.works = 1.5, False
+
+    with ThreadPoolExecutor(2) as threads:
+        first = threads.submit(confirm, client, hold_id, world.asha)
+        assert payment.started.wait(5)
+        sleep(0.4)
+        second = threads.submit(hold, client, world.seat, world.ravi)
+        wait_for_a_lock()
+
+    assert first.result().status_code == 402
+    assert second.result().status_code == 410
 
 
 def test_hold_ends_while_confirm_waits_for_the_lock(client, world, payment):
@@ -429,6 +458,7 @@ def test_hold_ends_while_confirm_waits_for_the_lock(client, world, payment):
             connection.execute(select(seats).where(seats.c.id == world.seat).with_for_update())
             answer = thread.submit(confirm, client, hold_id, world.asha)
             wait_for_a_lock()
+            assert seat_row(world.seat).held_until > now()  # it began to wait in time
             sleep(0.6)
 
     assert answer.result().status_code == 410
@@ -445,6 +475,7 @@ def test_hold_ends_while_confirm_waits_for_its_key(world, payment):
         assert payment.started.wait(5)
         late = threads.submit(confirm, client, second, world.asha)
         wait_for_a_lock()
+        assert seat_row(world.other_seat).held_until > now()  # it began to wait in time
 
     assert breaks.result().status_code == 500
     assert late.result().status_code == 410

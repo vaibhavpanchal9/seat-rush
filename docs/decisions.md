@@ -426,3 +426,33 @@ waits for the lock. If that payment is refused, the next buyer gets the seat, bu
 count from before the waiting. Postgres worked out the new end before it waited, and checks again
 only if the row has changed. The hold is then too short by the time of the payment. The pretend
 payment does not wait, so here this is nothing.
+
+## 20. What three readers found (27 December 2026)
+
+Three readers tried to sell one seat twice, or to confirm an ended hold, by reading the code. None
+found a way. What they did find was checked with a test before anything was changed.
+
+**A mistake, and a correction to entry 19.** Its last part says that the weakness of fix B only makes
+a hold too short. That is not all. If the evening began while the next buyer waited for a payment that
+was then refused, this buyer still got the seat. A test showed it: 201 instead of 410. The reason:
+after waiting for a lock, Postgres checks the conditions of an `UPDATE` again only if the row was
+written, and a refused payment only locked it. Now a refused payment writes the seat's row once more,
+with the same values. The waiting `UPDATE` is then checked again and reads the clock again. `hold_seat`
+is still exactly what entry 17 has compared.
+
+What stays: if the payment breaks with an error instead of being refused, the row is not written, and
+the weakness is there as before. It needs a payment that takes long and then breaks. The pretend one
+does neither.
+
+| Changed | Why |
+|---|---|
+| Three more rules in the checking script: a booking made before or after the time of its hold, a hold that began after its evening had begun, a stored answer that does not fit its booking. | The script could not see an ended hold that was confirmed, and it did not look at the keys at all. |
+| `booked_at` is the moment right before the payment. | Then the hold has to be alive, so the script can compare the two. After the payment the hold may have ended, and that is allowed. |
+| The seat's row does not agree: also if another hold began after the end of the one that the row names. | The row would call a held seat free. |
+| The tests have a second, later evening, use a key again after another one has booked, and check that a waiting began in time. | With only one evening, a mistake that looks at any evening stayed unseen. |
+| The big runs compare every single answer with the tables. | Before, they compared only the sums. Two buyers for one seat and none for another give the same sums. |
+
+**Not changed.** Between reading the clock and starting the payment lies the way from Postgres to the
+service. A hold can end in this moment. The lock still keeps everybody else out. And if the connection
+to Postgres breaks during a payment, it is like the death of the service in entry 19: the lock and
+the key are gone, and the same key would pay again.

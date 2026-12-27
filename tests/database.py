@@ -3,7 +3,7 @@
 from time import monotonic, sleep
 from uuid import uuid4
 
-from sqlalchemy import func, insert, text, update
+from sqlalchemy import func, insert, select, text, update
 
 from app.db import engine
 from app.tables import bookings, buyers, holds, metadata, seats, shows
@@ -54,16 +54,22 @@ def add_hold(connection, seat_id, buyer_id, starts="0 minutes", ends="2 minutes"
     return hold_id
 
 
-def add_booking(connection, seat_id, hold_id, buyer_id):
-    """A booking: a row in bookings, and the word "booked" at the seat."""
+def add_booking(connection, seat_id, hold_id, buyer_id, at=None):
+    """A booking: a row in bookings, and the word "booked" at the seat. It is made when the hold
+    begins, if the test does not say something else."""
     row = {"seat_id": seat_id, "hold_id": hold_id, "buyer_id": buyer_id}
-    connection.execute(insert(bookings).values(**row, booked_at=func.now()))
+    begin = select(holds.c.started_at).where(holds.c.id == hold_id).scalar_subquery()
+    booked_at = from_now(at) if at else func.coalesce(begin, func.now())
+    connection.execute(insert(bookings).values(**row, booked_at=booked_at))
     connection.execute(update(seats).where(seats.c.id == seat_id).values(booked=True))
 
 
 def wait_for_a_lock():
     """Until some transaction waits for a lock of another one."""
-    waiting = text("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'")
+    waiting = text("""
+        SELECT count(*) FROM pg_stat_activity
+        WHERE wait_event_type = 'Lock' AND datname = current_database()
+    """)
     end = monotonic() + 5
     while monotonic() < end:
         with engine.connect() as connection:

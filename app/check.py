@@ -44,8 +44,8 @@ RULES = {
         WHERE h.seat_id <> b.seat_id OR h.buyer_id <> b.buyer_id
     """,
     # If the seat is booked, its row names the hold of the booking. If not, its row names a hold of
-    # this seat, or none, and then no hold of this seat may still be alive. The end is the same in
-    # both tables.
+    # this seat, or none, and then no hold of this seat may still be alive. No other hold may have
+    # begun after the end of the one that it names. The end is the same in both tables.
     "a seat whose row does not agree with holds and bookings": """
         SELECT s.id FROM seats s
         LEFT JOIN holds h ON h.id = s.hold_id
@@ -57,6 +57,22 @@ RULES = {
            OR (s.hold_id IS NULL) <> (s.held_until IS NULL)
            OR s.hold_id IS NULL AND EXISTS (
                   SELECT FROM holds x WHERE x.seat_id = s.id AND x.ends_at > now())
+           OR NOT s.booked AND EXISTS (
+                  SELECT FROM holds x WHERE x.seat_id = s.id AND x.started_at >= h.ends_at)
+    """,
+    "a booking made before or after the time of its hold": """
+        SELECT b.id FROM bookings b JOIN holds h ON h.id = b.hold_id
+        WHERE b.booked_at < h.started_at OR b.booked_at >= h.ends_at
+    """,
+    "a hold that began after its evening had begun": """
+        SELECT h.id FROM holds h JOIN seats s ON s.id = h.seat_id JOIN shows e ON e.id = s.show_id
+        WHERE h.started_at >= e.starts_at
+    """,
+    # 201 means booked, everything else means not booked.
+    "a stored answer that does not fit its booking": """
+        SELECT k.key FROM idempotency_keys k LEFT JOIN bookings b ON b.id = k.booking_id
+        WHERE (k.status = 201) <> (k.booking_id IS NOT NULL)
+           OR b.hold_id <> k.hold_id OR b.buyer_id <> k.buyer_id
     """,
 }
 

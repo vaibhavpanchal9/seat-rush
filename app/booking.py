@@ -154,11 +154,16 @@ def confirm_hold(connection: Connection, hold_id: UUID, buyer_id: int, key: str)
 
     # From here on the hold may end: the lock keeps the others out.
     if not take_payment():
+        # Write the seat's row as it is. Somebody may be waiting to hold this seat. Postgres checks
+        # their conditions and reads their clock again only if the row was written (entry 20).
+        same = {"held_until": seats.c.held_until}
+        connection.execute(update(seats).where(seats.c.id == seat.id).values(same))
         return None
 
     row = {"seat_id": seat.id, "hold_id": hold_id, "buyer_id": buyer_id}
     booking_id = connection.scalar(
-        insert(bookings).values(**row, booked_at=func.clock_timestamp()).returning(bookings.c.id)
+        # The moment before the payment, when the hold was alive. The checking script looks at it.
+        insert(bookings).values(**row, booked_at=clock).returning(bookings.c.id)
     )
     connection.execute(update(seats).where(seats.c.id == seat.id).values(booked=True))
     connection.execute(
