@@ -1,0 +1,185 @@
+"""Holding a seat, and confirming the hold. Here it is decided who gets a seat.
+
+Only the seat's own row decides, and only the clock of Postgres. The reasons are in the entries 8,
+17 and 19 of the log.
+"""
+
+from datetime import datetime, timedelta
+from typing import Annotated, NamedTuple
+from uuid import UUID, uuid4
+
+from fastapi import APIRouter, Depends, Header, HTTPException
+from pydantic import BaseModel
+from sqlalchemy import Connection, func, insert, or_, select, update
+from sqlalchemy.dialects.postgresql import insert as insert_or_not
+from sqlalchemy.exc import IntegrityError
+
+from app.accounts import NOT_LOGGED_IN, logged_in_buyer
+from app.db import engine
+from app.payment import take_payment
+from app.shows import IndiaTime
+from app.tables import bookings, holds, idempotency_keys, seats, shows
+
+router = APIRouter()
+BuyerId = Annotated[int, Depends(logged_in_buyer)]
+
+
+# --- Holding --------------------------------------------------------------------------------------
+
+TWO_MINUTES = timedelta(minutes=2)
+
+
+class Hold(NamedTuple):
+    id: UUID
+    ends_at: datetime
+
+
+class HeldSeat(BaseModel):
+    hold_id: UUID
+    seat_id: int
+    ends_at: IndiaTime
+
+
+def hold_seat(connection: Connection, seat_id: int, buyer_id: int) -> Hold | None:
+    """Change the seat only if it is free, in one statement, and see whether it did.
+
+    Of two at the same moment, the second one waits for the first. Then Postgres checks the
+    conditions again, with the row as it is now, and finds the seat held. None: not held.
+    """
+    hold_id = uuid4()
+    clock = func.clock_timestamp()
+    ends_at = connection.scalar(
+        update(seats)
+        .where(
+            seats.c.id == seat_id,
+            seats.c.booked.is_(False),
+            or_(seats.c.held_until.is_(None), seats.c.held_until <= clock),
+            shows.c.id == seats.c.show_id,
+            shows.c.starts_at > clock,
+        )
+        .values(hold_id=hold_id, held_until=clock + TWO_MINUTES)
+        .returning(seats.c.held_until)
+    )
+    if ends_at is None:
+        return None
+    row = {"id": hold_id, "seat_id": seat_id, "buyer_id": buyer_id}
+    connection.execute(
+        insert(holds).values(**row, started_at=ends_at - TWO_MINUTES, ends_at=ends_at)
+    )
+    return Hold(hold_id, ends_at)
+
+
+def why_not(connection: Connection, seat_id: int) -> HTTPException:
+    """The answer for a seat that could not be held. This only reads, it decides nothing."""
+    begun = shows.c.starts_at <= func.clock_timestamp()
+    seat = connection.execute(select(begun).join(seats).where(seats.c.id == seat_id)).first()
+    if seat is None:
+        return HTTPException(404, "There is no such seat.")
+    if seat[0]:
+        return HTTPException(410, "This evening has begun. Its seats are no longer for sale.")
+    return HTTPException(409, "This seat is taken.")
+
+
+@router.post("/seats/{seat_id}/hold", status_code=201)
+def hold(seat_id: int, buyer_id: BuyerId) -> HeldSeat:
+    """Hold a free seat for two minutes."""
+    if abs(seat_id) >= 2**63:  # Postgres stores no larger id, and would answer with an error
+        raise HTTPException(404, "There is no such seat.")
+    try:
+        with engine.begin() as connection:
+            held = hold_seat(connection, seat_id, buyer_id)
+            if held is None:
+                raise why_not(connection, seat_id)
+    except IntegrityError as error:
+        if error.orig.diag.constraint_name == "holds_buyer_id_fkey":
+            raise NOT_LOGGED_IN from None  # a good token, but of a buyer who is not there
+        raise
+    return HeldSeat(hold_id=held.id, seat_id=seat_id, ends_at=held.ends_at)
+
+
+# --- Confirming -----------------------------------------------------------------------------------
+
+LONGEST_KEY = 100
+KEY_OF_ANOTHER_HOLD = HTTPException(422, "This Idempotency-Key was used for another hold.")
+
+
+class Booking(BaseModel):
+    booking_id: int
+    hold_id: UUID
+    seat_id: int
+
+
+def confirm_hold(connection: Connection, hold_id: UUID, buyer_id: int, key: str) -> Booking | None:
+    """Book the seat of this hold. None: the payment was refused, and that is written down.
+
+    Every other "no" is raised, and then nothing of this transaction stays.
+    """
+    # The lock on the seat's row. Until this transaction ends, nobody else can hold or confirm this
+    # seat. If somebody was faster, this waits, and then it gets the row as it is now.
+    seat = connection.execute(
+        select(seats.c.id, seats.c.booked, seats.c.hold_id, seats.c.held_until)
+        .join(holds, holds.c.seat_id == seats.c.id)
+        .where(holds.c.id == hold_id, holds.c.buyer_id == buyer_id)
+        .with_for_update(of=seats)
+    ).first()
+    if seat is None:  # the same answer for a hold of somebody else, so nobody learns that it exists
+        raise HTTPException(404, "There is no such hold.")
+
+    # Only after the lock: the same request may have been running until now.
+    this_key = (idempotency_keys.c.buyer_id == buyer_id, idempotency_keys.c.key == key)
+    before = connection.execute(select(idempotency_keys).where(*this_key)).first()
+    if before is not None:
+        if before.hold_id != hold_id:
+            raise KEY_OF_ANOTHER_HOLD
+        if before.booking_id is None:
+            return None
+        return Booking(booking_id=before.booking_id, hold_id=hold_id, seat_id=seat.id)
+
+    its_own = seat.hold_id == hold_id
+    if seat.booked and its_own:
+        raise HTTPException(409, "You have already booked this seat with this hold.")
+
+    # Reserve the key before the payment. The lock is only for this seat: the same key could be used
+    # for another hold at this very moment. Then this waits until the other one has ended. The row
+    # says 402 until the payment has worked.
+    row = {"buyer_id": buyer_id, "key": key, "hold_id": hold_id, "status": 402}
+    reserve = insert_or_not(idempotency_keys).values(**row).on_conflict_do_nothing()
+    if connection.scalar(reserve.returning(idempotency_keys.c.key)) is None:
+        raise KEY_OF_ANOTHER_HOLD
+
+    # A statement of its own, after all waiting. A time from before could be too old.
+    clock = connection.scalar(select(func.clock_timestamp()))
+    if seat.booked or not its_own or seat.held_until <= clock:
+        raise HTTPException(410, "This hold has ended.")
+
+    # From here on the hold may end: the lock keeps the others out.
+    if not take_payment():
+        return None
+
+    row = {"seat_id": seat.id, "hold_id": hold_id, "buyer_id": buyer_id}
+    booking_id = connection.scalar(
+        insert(bookings).values(**row, booked_at=func.clock_timestamp()).returning(bookings.c.id)
+    )
+    connection.execute(update(seats).where(seats.c.id == seat.id).values(booked=True))
+    connection.execute(
+        update(idempotency_keys).where(*this_key).values(status=201, booking_id=booking_id)
+    )
+    return Booking(booking_id=booking_id, hold_id=hold_id, seat_id=seat.id)
+
+
+@router.post("/holds/{hold_id}/confirm", status_code=201)
+def confirm(
+    hold_id: UUID, buyer_id: BuyerId, idempotency_key: Annotated[str | None, Header()] = None
+) -> Booking:
+    """Pay and book. The same request with the same key books and pays only once."""
+    key = (idempotency_key or "").strip()
+    if not 1 <= len(key) <= LONGEST_KEY:
+        raise HTTPException(
+            400, f"Send a header Idempotency-Key with 1 to {LONGEST_KEY} characters."
+        )
+    with engine.begin() as connection:
+        booking = confirm_hold(connection, hold_id, buyer_id, key)
+    # Only now, after the transaction is stored: raised inside, the 402 would be forgotten.
+    if booking is None:
+        raise HTTPException(402, "The payment was refused. Try again with a new Idempotency-Key.")
+    return booking

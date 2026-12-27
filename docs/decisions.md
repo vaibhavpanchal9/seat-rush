@@ -337,8 +337,8 @@ Written and committed before the comparison runs, and before its code is in this
 task 3.4. One thing has to be said: a small trial on another machine has already shown both fixes
 correct, and B faster. So this rule was not written without any knowledge of the result.
 
-**Fix A** locks the seat's row (`SELECT ... FOR UPDATE`), then decides, then writes. **Fix B** is one
-`UPDATE` that changes the seat only if it is free, and says whether it did.
+**Fix A** locks the seat's row (`SELECT ... FOR UPDATE`), then decides, then writes. **Fix B** is
+one `UPDATE` that changes the seat only if it is free, and says whether it did.
 
 **The comparison.** 100 races for each fix, in turns: A, B, A, B. Every race is like the ones of
 entry 12: 200 buyers, one new free seat, all 200 inside the database before the start signal. The
@@ -372,3 +372,57 @@ connection and a token before the start signal. A request may take 30 seconds.
 In both, every "held" is followed by one "booked", no request has an error or runs out of time, the
 answers fit the rows in the tables, and the checking script is green after each run. Every failed
 request is counted and written down. No run is repeated or left out.
+
+## 19. Holding and confirming (27 December 2026)
+
+For the tasks 3.4, 3.6 and 3.7.
+
+**The comparison**, in `results/race_fixes.txt`: both fixes were correct in all of their 100 races,
+and the checking script is green. Fix A needed 121.8 ms for a middle race, fix B 124.4 ms. Here A
+was the faster one, unlike in the small trial. The two are less than 10 percent apart, so by entry
+17 fix B wins, because it needs fewer steps. Not because it is faster. The buyers are Python threads
+on the same machine, so a good part of this time is theirs and not the database's.
+
+**Answers of `POST /seats/{id}/hold`**
+
+| Answer | When |
+|---|---|
+| 201 | Held, with the id of the hold and its end. |
+| 409 | The seat is held or booked. Also if the buyer who asks holds it already. |
+| 410 | The evening has begun. Another number than 409, because no other moment will help. |
+| 404 | There is no such seat. |
+| 401 | No good token. |
+
+**Answers of `POST /holds/{id}/confirm`**
+
+| Answer | When | Kept under the key |
+|---|---|---|
+| 201 | Booked. The same key gets the same answer again. | yes |
+| 402 | The payment was refused. The hold stays as it is, and a new key may try again. | yes |
+| 400 | The key is missing, empty or longer than 100 characters. | no |
+| 404 | There is no such hold, or it belongs to somebody else. | no |
+| 409 | This hold is already booked, and the key is new. | no |
+| 410 | The hold has ended. | no |
+| 422 | The key was used for another hold. | no |
+
+| Decided | Why | Not chosen |
+|---|---|---|
+| A new key for a booked hold gets 409, also when the time of the hold is over. | A new key means "pay once more". 201 would look like a second payment, and 410 like "you have no seat". | 201 with the same booking. |
+| Only answers after a payment are kept. | Before it nothing has happened, so nothing can happen twice. | Keeping every answer. |
+| The key is reserved after the lock and before the payment. | The lock belongs to one seat. The same key for two holds at the same moment would lock two seats and pay twice. The first version did: a test showed it. | Writing the key at the end, with the booking. |
+| The clock is read after the last waiting, in a statement of its own. | Postgres reads the clock before it waits for a lock. A hold that ended during the waiting would count as alive. | The clock in the locking statement. |
+| The hold must be alive when the payment starts. If it ends while the payment runs, the booking counts. | The lock keeps everybody else out until the end. | Checking again after the payment. Then somebody has paid and has no seat. |
+
+**Not good enough for a real payment.** The payment runs inside the transaction. Meanwhile the
+seat's row stays locked and one of 15 database connections is taken, so 15 slow payments would stop
+the whole service. And if the service dies after the payment and before the end of the transaction,
+the money is gone, the booking is not there, and the key is forgotten. With a real payment there
+would be one short transaction that stores the key and marks the hold as being paid, then the
+payment outside of any transaction and with the same key, then a second short transaction for the
+booking. That needs somebody who cleans up payments that stopped halfway. It is not built.
+
+**A small weakness of fix B.** If the hold of a seat ends while its payment runs, the next buyer
+waits for the lock. If that payment is refused, the next buyer gets the seat, but the two minutes
+count from before the waiting. Postgres worked out the new end before it waited, and checks again
+only if the row has changed. The hold is then too short by the time of the payment. The pretend
+payment does not wait, so here this is nothing.

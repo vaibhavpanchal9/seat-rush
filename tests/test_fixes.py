@@ -4,17 +4,18 @@ from concurrent.futures import ThreadPoolExecutor
 from time import monotonic, sleep
 
 import pytest
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select
 
+from app.booking import hold_seat
 from app.check import count_cases, one_moment
 from app.db import engine
 from app.tables import holds, seats
 from race.buyers import BUYERS, Race, run_races
 from race.compare import winner
-from race.fixes import hold_with_lock, hold_with_one_update
-from tests.database import add_booking, add_buyer, add_hold, add_show
+from race.fixes import hold_with_lock
+from tests.database import add_booking, add_buyer, add_hold, add_show, wait_for_a_lock
 
-FIXES = [hold_with_lock, hold_with_one_update]
+FIXES = [hold_with_lock, hold_seat]
 
 
 @pytest.fixture(autouse=True)
@@ -67,18 +68,6 @@ def test_only_a_free_seat_of_a_coming_evening_can_be_held(fix, before, free):
         hold = fix(connection, seat + 1 if before == "no seat" else seat, ravi)
 
     assert (hold is not None) == free
-
-
-def wait_for_a_lock():
-    """Until some transaction waits for a lock of another one."""
-    waiting = text("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'")
-    end = monotonic() + 5
-    while monotonic() < end:
-        with engine.connect() as connection:
-            if connection.scalar(waiting):
-                return
-        sleep(0.01)
-    raise AssertionError("nobody waits for a lock")
 
 
 @pytest.mark.parametrize("fix", FIXES)

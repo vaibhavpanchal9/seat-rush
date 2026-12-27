@@ -1,6 +1,6 @@
 """The web service. It puts the parts together and answers GET /health.
 
-The accounts are in accounts.py, the evenings in shows.py.
+The accounts are in accounts.py, the evenings in shows.py, holding and confirming in booking.py.
 """
 
 from fastapi import FastAPI, Request
@@ -8,7 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
-from app import accounts, shows
+from app import accounts, booking, shows
 
 app = FastAPI(title="seat-rush")
 # Answers of 500 bytes and more are compressed, if the client says that it accepts gzip. The host
@@ -16,6 +16,7 @@ app = FastAPI(title="seat-rush")
 app.add_middleware(GZipMiddleware, compresslevel=6)
 app.include_router(accounts.router)
 app.include_router(shows.router)
+app.include_router(booking.router)
 
 
 @app.exception_handler(RequestValidationError)

@@ -1,0 +1,464 @@
+"""Holding and confirming, through the service. After every test the checking script is green."""
+
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
+from time import monotonic, sleep
+from uuid import uuid4
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
+from app import booking
+from app.accounts import make_token
+from app.check import count_cases, one_moment
+from app.db import engine
+from app.main import app
+from app.tables import bookings, holds, idempotency_keys, seats
+from tests.database import add_booking, add_buyer, add_hold, add_show, wait_for_a_lock
+
+
+@pytest.fixture(autouse=True)
+def nothing_is_broken():
+    yield
+    with one_moment(engine) as connection:
+        assert not any(count_cases(connection).values())
+
+
+@pytest.fixture
+def client():
+    with TestClient(app) as client:  # with "with", many threads can share it
+        yield client
+
+
+class Payment:
+    """Stands for the pretend payment. It counts, and it can be refused, slow or broken."""
+
+    def __init__(self):
+        self.count, self.works, self.seconds, self.breaks = 0, True, 0, False
+        self.started = threading.Event()
+
+    def __call__(self):
+        self.count += 1
+        self.started.set()
+        sleep(self.seconds)
+        if self.breaks:
+            raise RuntimeError("the payment broke")
+        return self.works
+
+
+@pytest.fixture
+def payment(monkeypatch):
+    payment = Payment()
+    monkeypatch.setattr(booking, "take_payment", payment)
+    return payment
+
+
+class World:
+    """One evening with three seats, and two buyers."""
+
+    def __init__(self, starts="1 day"):
+        with engine.begin() as connection:
+            self.show, [self.seat, self.other_seat, _] = add_show(
+                connection, starts=starts, seat_count=3
+            )
+            self.asha, self.ravi = add_buyer(connection, "asha"), add_buyer(connection, "ravi")
+
+    def held(self, ends="2 minutes", seat=None, buyer=None, starts="0 minutes"):
+        with engine.begin() as connection:
+            return add_hold(connection, seat or self.seat, buyer or self.asha, starts, ends)
+
+
+@pytest.fixture
+def world():
+    return World()
+
+
+def as_buyer(buyer, **headers):
+    return {"Authorization": f"Bearer {make_token(buyer)}"} | headers
+
+
+def hold(client, seat, buyer):
+    return client.post(f"/seats/{seat}/hold", headers=as_buyer(buyer))
+
+
+def confirm(client, hold_id, buyer, key="key-1"):
+    headers = as_buyer(buyer, **{"Idempotency-Key": key})
+    return client.post(f"/holds/{hold_id}/confirm", headers=headers)
+
+
+def rows(table):
+    with engine.connect() as connection:
+        return connection.execute(select(table)).all()
+
+
+def seat_row(seat):
+    with engine.connect() as connection:
+        return connection.execute(select(seats).where(seats.c.id == seat)).one()
+
+
+def codes(answers):
+    return sorted(answer.status_code for answer in answers)
+
+
+def together(*calls):
+    """All calls at the same moment, each in a thread of its own."""
+    gate = threading.Barrier(len(calls))
+
+    def one(call):
+        gate.wait()
+        return call()
+
+    with ThreadPoolExecutor(len(calls)) as threads:
+        return list(threads.map(one, calls))
+
+
+# --- Holding --------------------------------------------------------------------------------------
+
+
+def test_hold_a_free_seat(client, world):
+    answer = hold(client, world.seat, world.asha)
+
+    [stored] = rows(holds)
+    assert answer.status_code == 201
+    assert answer.json() == {
+        "hold_id": str(stored.id),
+        "seat_id": world.seat,
+        "ends_at": answer.json()["ends_at"],
+    }
+    ends_at = datetime.fromisoformat(answer.json()["ends_at"])
+    assert ends_at == stored.ends_at == seat_row(world.seat).held_until
+    assert ends_at.utcoffset() == timedelta(hours=5, minutes=30)  # the time in India
+    assert (stored.seat_id, stored.buyer_id) == (world.seat, world.asha)
+    states = {s["id"]: s["state"] for s in client.get(f"/shows/{world.show}/seats").json()}
+    assert (states[world.seat], states[world.other_seat]) == ("held", "free")
+
+
+def test_both_addresses_need_a_token(client, world):
+    hold_id = world.held()
+
+    assert client.post(f"/seats/{world.other_seat}/hold").status_code == 401
+    without_token = client.post(f"/holds/{hold_id}/confirm", headers={"Idempotency-Key": "k"})
+    assert without_token.status_code == 401
+    assert len(rows(holds)) == 1
+    assert rows(bookings) == []
+
+
+@pytest.mark.parametrize("who", ["another buyer", "the same buyer"])
+def test_held_seat_is_taken(client, world, who):
+    world.held()
+
+    answer = hold(client, world.seat, world.ravi if who == "another buyer" else world.asha)
+
+    assert (answer.status_code, answer.json()) == (409, {"detail": "This seat is taken."})
+    assert len(rows(holds)) == 1
+
+
+def test_booked_seat_is_taken_also_after_its_hold(client, world):
+    hold_id = world.held(starts="-5 minutes", ends="-3 minutes")
+    with engine.begin() as connection:
+        add_booking(connection, world.seat, hold_id, world.asha)
+
+    assert hold(client, world.seat, world.ravi).status_code == 409
+
+
+def test_seat_is_free_again_when_the_hold_has_ended(client, world):
+    world.held(ends="0.2 seconds")
+    assert hold(client, world.seat, world.ravi).status_code == 409
+    sleep(0.3)
+
+    assert hold(client, world.seat, world.ravi).status_code == 201
+
+
+def test_seat_of_an_evening_that_has_begun(client):
+    world = World(starts="-1 second")
+
+    answer = hold(client, world.seat, world.asha)
+
+    assert answer.status_code == 410
+    assert answer.json()["detail"].startswith("This evening has begun.")
+    assert rows(holds) == []
+
+
+@pytest.mark.parametrize("seat", [0, -1, 999, 2**63 - 1, 2**63, -(2**63) - 1])
+def test_seat_that_does_not_exist(client, world, seat):
+    answer = hold(client, seat, world.asha)
+
+    assert (answer.status_code, answer.json()) == (404, {"detail": "There is no such seat."})
+
+
+def test_good_token_of_a_buyer_who_is_not_there(client, world):
+    assert hold(client, world.seat, 999).status_code == 401
+    assert hold(client, world.seat, world.asha).status_code == 201  # the seat stayed free
+
+
+def test_many_buyers_at_the_same_moment(client, world):
+    with engine.begin() as connection:
+        buyers = [add_buyer(connection, f"buyer-{n}") for n in range(40)]
+
+    answers = together(*(lambda b=b: hold(client, world.seat, b) for b in buyers))
+
+    assert codes(answers) == [201] + [409] * 39
+    assert len(rows(holds)) == 1
+
+
+# --- Confirming -----------------------------------------------------------------------------------
+
+
+def test_confirm_books_the_seat(client, world, payment):
+    hold_id = hold(client, world.seat, world.asha).json()["hold_id"]
+
+    answer = confirm(client, hold_id, world.asha)
+
+    [stored] = rows(bookings)
+    assert answer.status_code == 201
+    assert answer.json() == {"booking_id": stored.id, "hold_id": hold_id, "seat_id": world.seat}
+    assert (stored.seat_id, str(stored.hold_id), stored.buyer_id) == (
+        world.seat,
+        hold_id,
+        world.asha,
+    )
+    assert payment.count == 1
+    states = {s["id"]: s["state"] for s in client.get(f"/shows/{world.show}/seats").json()}
+    assert states[world.seat] == "booked"
+    assert hold(client, world.seat, world.ravi).status_code == 409
+
+
+def test_same_key_twice_books_and_pays_once(client, world, payment):
+    hold_id = world.held(ends="0.5 seconds")
+    first = confirm(client, hold_id, world.asha)
+    sleep(0.6)  # the repeated request gets its answer also when the time of the hold is over
+    second = confirm(client, hold_id, world.asha)
+
+    assert first.status_code == second.status_code == 201
+    assert first.json() == second.json()
+    assert payment.count == len(rows(bookings)) == 1
+
+
+def test_same_key_at_the_same_moment(client, world, payment):
+    hold_id = world.held()
+    payment.seconds = 0.2
+
+    answers = together(*[lambda: confirm(client, hold_id, world.asha)] * 5)
+
+    assert codes(answers) == [201] * 5
+    assert len({answer.text for answer in answers}) == 1
+    assert payment.count == len(rows(bookings)) == 1
+
+
+def test_two_keys_at_the_same_moment(client, world, payment):
+    hold_id = world.held()
+    payment.seconds = 0.2
+
+    answers = together(
+        lambda: confirm(client, hold_id, world.asha, "key-1"),
+        lambda: confirm(client, hold_id, world.asha, "key-2"),
+    )
+
+    assert codes(answers) == [201, 409]
+    assert payment.count == len(rows(bookings)) == 1
+
+
+@pytest.mark.parametrize("ends", ["2 minutes", "0.3 seconds"])
+def test_new_key_for_a_hold_that_is_booked(client, world, payment, ends):
+    hold_id = world.held(ends=ends)
+    confirm(client, hold_id, world.asha, "key-1")
+    sleep(0 if ends == "2 minutes" else 0.4)
+
+    answer = confirm(client, hold_id, world.asha, "key-2")
+
+    assert answer.status_code == 409  # also after the end: "ended" would sound like "not booked"
+    assert "already booked" in answer.json()["detail"]
+    assert payment.count == 1
+
+
+def test_same_key_for_another_hold(client, world, payment):
+    first, second = world.held(), world.held(seat=world.other_seat)
+    confirm(client, first, world.asha)
+
+    answer = confirm(client, second, world.asha)
+
+    assert answer.status_code == 422
+    assert "another hold" in answer.json()["detail"]
+    assert payment.count == len(rows(bookings)) == 1
+    assert confirm(client, second, world.asha, "key-2").status_code == 201
+
+
+def test_same_key_for_two_holds_at_the_same_moment(client, world, payment):
+    """They lock two different seats. So the key itself has to stop the second payment."""
+    first, second = world.held(), world.held(seat=world.other_seat)
+    payment.seconds = 0.3
+
+    answers = together(
+        lambda: confirm(client, first, world.asha), lambda: confirm(client, second, world.asha)
+    )
+
+    assert codes(answers) == [201, 422]
+    assert payment.count == len(rows(bookings)) == 1
+
+
+def test_two_buyers_may_use_the_same_key(client, world, payment):
+    first, second = world.held(), world.held(seat=world.other_seat, buyer=world.ravi)
+
+    assert confirm(client, first, world.asha).status_code == 201
+    assert confirm(client, second, world.ravi).status_code == 201
+
+
+@pytest.mark.parametrize("key", [None, "", "   ", "k" * 101])
+def test_bad_key(client, world, payment, key):
+    headers = as_buyer(world.asha) | ({} if key is None else {"Idempotency-Key": key})
+
+    answer = client.post(f"/holds/{world.held()}/confirm", headers=headers)
+
+    assert answer.status_code == 400
+    assert "1 to 100 characters" in answer.json()["detail"]
+    assert payment.count == 0
+
+
+def test_longest_key(client, world):
+    assert confirm(client, world.held(), world.asha, "k" * 100).status_code == 201
+
+
+def test_hold_of_another_buyer_looks_like_no_hold(client, world, payment):
+    hold_id = world.held()
+    confirm(client, world.held(seat=world.other_seat), world.asha, "used")
+
+    for key in ("key-1", "used"):
+        other, nothing = (
+            confirm(client, hold_id, world.ravi, key),
+            confirm(client, uuid4(), world.ravi, key),
+        )
+        assert other.status_code == nothing.status_code == 404
+        assert other.content == nothing.content
+    assert payment.count == 1
+    assert confirm(client, hold_id, world.asha).status_code == 201  # it stayed as it was
+
+
+def test_ended_hold(client, world, payment):
+    hold_id = world.held(starts="-3 minutes", ends="-1 second")
+
+    answer = confirm(client, hold_id, world.asha)
+
+    assert (answer.status_code, answer.json()) == (410, {"detail": "This hold has ended."})
+    assert payment.count == 0
+    assert rows(bookings) == rows(idempotency_keys) == []
+
+
+@pytest.mark.parametrize("next_buyer", ["holds", "has booked"])
+def test_ended_hold_when_somebody_else_has_the_seat(client, world, payment, next_buyer):
+    old = world.held(starts="-3 minutes", ends="-1 second")
+    new = hold(client, world.seat, world.ravi).json()["hold_id"]
+    if next_buyer == "has booked":
+        confirm(client, new, world.ravi)
+
+    assert confirm(client, old, world.asha).status_code == 410
+    assert str(seat_row(world.seat).hold_id) == new
+
+
+def test_refused_payment(client, world, payment):
+    hold_id = world.held()
+    before = seat_row(world.seat)
+    payment.works = False
+
+    first, again = confirm(client, hold_id, world.asha), confirm(client, hold_id, world.asha)
+
+    assert first.status_code == again.status_code == 402
+    assert first.json() == again.json()
+    assert payment.count == 1
+    assert rows(bookings) == []
+    assert seat_row(world.seat) == before
+
+    payment.works = True
+    assert confirm(client, hold_id, world.asha).status_code == 402  # this key keeps its answer
+    assert confirm(client, hold_id, world.asha, "key-2").status_code == 201
+    assert payment.count == 2
+
+
+def test_payment_that_breaks_leaves_nothing_behind(world, payment):
+    hold_id = world.held()
+    payment.breaks = True
+    with TestClient(app, raise_server_exceptions=False) as client:
+        assert confirm(client, hold_id, world.asha).status_code == 500
+        assert rows(bookings) == rows(idempotency_keys) == []
+
+        payment.breaks = False
+        assert confirm(client, hold_id, world.asha).status_code == 201
+
+
+def test_nothing_in_a_request_reaches_the_payment(client, world):
+    headers = as_buyer(world.asha, **{"Idempotency-Key": "k", "X-Payment": "fail"})
+    wish = {"works": False, "seconds": 5, "fail": True}
+
+    answer = client.post(f"/holds/{world.held()}/confirm", headers=headers, json=wish, params=wish)
+
+    assert answer.status_code == 201
+    assert answer.elapsed.total_seconds() < 2
+
+
+def test_confirm_after_the_evening_has_begun(client):
+    world = World(starts="0.3 seconds")
+    hold_id = hold(client, world.seat, world.asha).json()["hold_id"]
+    sleep(0.4)
+
+    assert hold(client, world.other_seat, world.ravi).status_code == 410
+    assert confirm(client, hold_id, world.asha).status_code == 201
+
+
+@pytest.mark.parametrize("works", [True, False])
+def test_hold_ends_while_its_payment_runs_and_another_buyer_asks(client, world, payment, works):
+    hold_id = world.held(ends="0.4 seconds")
+    payment.seconds, payment.works = 1, works
+
+    with ThreadPoolExecutor(2) as threads:
+        first = threads.submit(confirm, client, hold_id, world.asha)
+        assert payment.started.wait(5)
+        sleep(0.5)  # now the hold has ended, and the payment still runs
+        second = threads.submit(hold, client, world.seat, world.ravi)
+        wait_for_a_lock()  # the other buyer has to wait for the end of the payment
+
+    assert first.result().status_code == (201 if works else 402)
+    assert second.result().status_code == (409 if works else 201)
+
+
+def test_hold_ends_while_confirm_waits_for_the_lock(client, world, payment):
+    hold_id = world.held(ends="0.5 seconds")
+
+    with ThreadPoolExecutor(1) as thread:
+        with engine.begin() as connection:
+            connection.execute(select(seats).where(seats.c.id == world.seat).with_for_update())
+            answer = thread.submit(confirm, client, hold_id, world.asha)
+            wait_for_a_lock()
+            sleep(0.6)
+
+    assert answer.result().status_code == 410
+    assert payment.count == 0
+
+
+def test_hold_ends_while_confirm_waits_for_its_key(world, payment):
+    """The same key runs for another hold. That payment breaks, and then the key is free again."""
+    first, second = world.held(), world.held(ends="0.5 seconds", seat=world.other_seat)
+    payment.seconds, payment.breaks = 1, True
+
+    with TestClient(app, raise_server_exceptions=False) as client, ThreadPoolExecutor(2) as threads:
+        breaks = threads.submit(confirm, client, first, world.asha)
+        assert payment.started.wait(5)
+        late = threads.submit(confirm, client, second, world.asha)
+        wait_for_a_lock()
+
+    assert breaks.result().status_code == 500
+    assert late.result().status_code == 410
+    assert payment.count == 1
+
+
+def test_seat_map_answers_while_a_payment_runs(client, world, payment):
+    hold_id = world.held()
+    payment.seconds = 0.5
+
+    with ThreadPoolExecutor(1) as thread:
+        slow = thread.submit(confirm, client, hold_id, world.asha)
+        assert payment.started.wait(5)
+        begin = monotonic()
+        assert client.get(f"/shows/{world.show}/seats").status_code == 200
+        assert monotonic() - begin < 0.3
+        assert slow.result().status_code == 201

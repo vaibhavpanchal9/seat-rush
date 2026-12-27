@@ -1,9 +1,11 @@
 """What the tests do with the database: empty it, and put a few rows into it."""
 
+from time import monotonic, sleep
 from uuid import uuid4
 
 from sqlalchemy import func, insert, text, update
 
+from app.db import engine
 from app.tables import bookings, buyers, holds, metadata, seats, shows
 
 
@@ -57,3 +59,15 @@ def add_booking(connection, seat_id, hold_id, buyer_id):
     row = {"seat_id": seat_id, "hold_id": hold_id, "buyer_id": buyer_id}
     connection.execute(insert(bookings).values(**row, booked_at=func.now()))
     connection.execute(update(seats).where(seats.c.id == seat_id).values(booked=True))
+
+
+def wait_for_a_lock():
+    """Until some transaction waits for a lock of another one."""
+    waiting = text("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'")
+    end = monotonic() + 5
+    while monotonic() < end:
+        with engine.connect() as connection:
+            if connection.scalar(waiting):
+                return
+        sleep(0.01)
+    raise AssertionError("nobody waits for a lock")

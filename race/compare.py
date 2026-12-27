@@ -5,9 +5,10 @@ Start it with ./race/run.sh fixes. The rule that names the winner is entry 17 of
 
 from statistics import median
 
+from app.booking import hold_seat
 from app.db import engine
 from race.buyers import BUYERS, Race, run_races
-from race.fixes import hold_with_lock, hold_with_one_update
+from race.fixes import hold_with_lock
 from race.report import RACE_HEAD, count_errors, prepare, race_line, run_check, settings, write
 
 ROUNDS = 100
@@ -57,7 +58,7 @@ def table(races: list[Race]) -> list[str]:
 def main() -> None:
     prepare()
     head = settings()
-    races = run_races(engine, [hold_with_lock, hold_with_one_update], ROUNDS)
+    races = run_races(engine, [hold_with_lock, hold_seat], ROUNDS)
     a, b = races[0::2], races[1::2]
     code, check = run_check()
     write(
