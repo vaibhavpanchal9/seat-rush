@@ -1,0 +1,132 @@
+The race with the simple hold: it reads the seat, then it writes.
+Written by race/simple.py. Do not change it by hand.
+
+Date:      2026-12-27 08:36 UTC
+Commit:    bc05252
+Machine:   Apple M4, macOS 27.3.1
+Docker:    10 processors, aarch64. Buyers and Postgres run on this one machine.
+Software:  Python 3.12.16, SQLAlchemy 2.1.10, psycopg 3.3.11, Postgres 16.16
+Postgres:  read committed, max_connections 250
+Races:     100, each with one new free seat and 200 buyers
+Buyers:    each has a thread and a database connection of its own
+
+Races with more than one winner:   100 of 100
+Races without a winner:            0 of 100
+Correct races:                     0 of 100
+Winners in one race:               fewest 117, most 200
+Fewest buyers inside together:     200 of 200
+Errors:                            0
+The mistake is shown (entry 12):   yes
+
+The checking script (python -m app.check) after all races, exit code 1:
+
+       0  a seat sold twice
+       0  a booking without a hold
+       0  an evening with more seats sold than exist
+ 1959917  two holds of one seat at the same moment
+       0  a hold that began after the hold that was booked
+       0  a booking whose seat or buyer is not the one of its hold
+       0  a seat whose row does not agree with holds and bookings
+RED: the tables hold what must never happen.
+
+race  inside  told held  told taken  errors  holds in the table  correct
+   1     200        199           1       0                 199  no
+   2     200        200           0       0                 200  no
+   3     200        200           0       0                 200  no
+   4     200        200           0       0                 200  no
+   5     200        200           0       0                 200  no
+   6     200        200           0       0                 200  no
+   7     200        199           1       0                 199  no
+   8     200        200           0       0                 200  no
+   9     200        200           0       0                 200  no
+  10     200        200           0       0                 200  no
+  11     200        200           0       0                 200  no
+  12     200        199           1       0                 199  no
+  13     200        200           0       0                 200  no
+  14     200        197           3       0                 197  no
+  15     200        200           0       0                 200  no
+  16     200        200           0       0                 200  no
+  17     200        200           0       0                 200  no
+  18     200        199           1       0                 199  no
+  19     200        200           0       0                 200  no
+  20     200        200           0       0                 200  no
+  21     200        200           0       0                 200  no
+  22     200        200           0       0                 200  no
+  23     200        200           0       0                 200  no
+  24     200        199           1       0                 199  no
+  25     200        200           0       0                 200  no
+  26     200        200           0       0                 200  no
+  27     200        200           0       0                 200  no
+  28     200        200           0       0                 200  no
+  29     200        198           2       0                 198  no
+  30     200        199           1       0                 199  no
+  31     200        200           0       0                 200  no
+  32     200        200           0       0                 200  no
+  33     200        199           1       0                 199  no
+  34     200        200           0       0                 200  no
+  35     200        198           2       0                 198  no
+  36     200        200           0       0                 200  no
+  37     200        200           0       0                 200  no
+  38     200        200           0       0                 200  no
+  39     200        200           0       0                 200  no
+  40     200        200           0       0                 200  no
+  41     200        199           1       0                 199  no
+  42     200        198           2       0                 198  no
+  43     200        200           0       0                 200  no
+  44     200        200           0       0                 200  no
+  45     200        200           0       0                 200  no
+  46     200        199           1       0                 199  no
+  47     200        198           2       0                 198  no
+  48     200        199           1       0                 199  no
+  49     200        200           0       0                 200  no
+  50     200        200           0       0                 200  no
+  51     200        200           0       0                 200  no
+  52     200        200           0       0                 200  no
+  53     200        199           1       0                 199  no
+  54     200        200           0       0                 200  no
+  55     200        200           0       0                 200  no
+  56     200        200           0       0                 200  no
+  57     200        198           2       0                 198  no
+  58     200        200           0       0                 200  no
+  59     200        200           0       0                 200  no
+  60     200        194           6       0                 194  no
+  61     200        200           0       0                 200  no
+  62     200        200           0       0                 200  no
+  63     200        200           0       0                 200  no
+  64     200        200           0       0                 200  no
+  65     200        200           0       0                 200  no
+  66     200        199           1       0                 199  no
+  67     200        200           0       0                 200  no
+  68     200        200           0       0                 200  no
+  69     200        200           0       0                 200  no
+  70     200        200           0       0                 200  no
+  71     200        196           4       0                 196  no
+  72     200        200           0       0                 200  no
+  73     200        200           0       0                 200  no
+  74     200        199           1       0                 199  no
+  75     200        200           0       0                 200  no
+  76     200        200           0       0                 200  no
+  77     200        199           1       0                 199  no
+  78     200        200           0       0                 200  no
+  79     200        200           0       0                 200  no
+  80     200        198           2       0                 198  no
+  81     200        199           1       0                 199  no
+  82     200        198           2       0                 198  no
+  83     200        200           0       0                 200  no
+  84     200        200           0       0                 200  no
+  85     200        200           0       0                 200  no
+  86     200        200           0       0                 200  no
+  87     200        199           1       0                 199  no
+  88     200        200           0       0                 200  no
+  89     200        182          18       0                 182  no
+  90     200        200           0       0                 200  no
+  91     200        185          15       0                 185  no
+  92     200        189          11       0                 189  no
+  93     200        200           0       0                 200  no
+  94     200        200           0       0                 200  no
+  95     200        200           0       0                 200  no
+  96     200        200           0       0                 200  no
+  97     200        117          83       0                 117  no
+  98     200        200           0       0                 200  no
+  99     200        200           0       0                 200  no
+ 100     200        200           0       0                 200  no
