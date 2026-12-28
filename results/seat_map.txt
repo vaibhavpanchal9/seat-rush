@@ -1,0 +1,87 @@
+The load runs: a copy of the seat map (docs/decisions.md, 28)
+
+Date:      2026-12-28 22:18 UTC to 2026-12-28 22:51 UTC
+Commit:    3243f96
+Machine:   Apple M4, macOS 27.3.1. Docker has 10 processors.
+           The buyers, the service and Postgres run on this one machine.
+           Low Power Mode: off.
+Software:  k6 2.4.0, Postgres 16.16, Python 3.12.16, FastAPI 0.168.5, uvicorn 0.58.0, SQLAlchemy 2.1.10, psycopg 3.3.11, redis-py 8.2.1
+Versions:  A: the map is made anew for every request. R: a copy in Redis, for one
+           second. M: a copy in the memory of the service, for one second.
+Busy:      how many processors a container used on average. 1.00 is one whole processor.
+Others:    how many processors the other programs of the Mac used during the run, without
+           Docker. Waited: how often the script found them too busy before the run.
+Order:     A, R, M in round 1, R, M, A in round 2, M, A, R in round 3.
+Times:     many buyers ask at the same time and wait in line. So the waiting time grows
+           with the number of buyers. It is not the time that one request needs alone.
+Runs:      one file for each in results/seat_map/, also with the checking script's counts.
+
+The sale: map, hold and confirm in the big hall
+
+version  round  requests  seconds  requests/s  bookings  errors  new connections  busy: service  Postgres    k6  others  waited  valid
+A            1     12500     83.8       149.2      2500       0                0           1.18      0.11  0.03    0.22       0    yes
+M            1     12500     10.8      1159.9      2500       0               14           1.31      0.24  0.16    0.29       0    yes
+R            1     12500     11.3      1107.2      2500       0               14           1.32      0.23  0.16    0.03       0    yes
+A            2     12500     90.2       138.7      2500       0                0           1.17      0.10  0.03    0.06       0    yes
+M            2     12500     11.0      1140.9      2500       0               14           1.31      0.23  0.16    0.14       0    yes
+R            2     12500     11.5      1089.0      2500       0               14           1.31      0.23  0.16    0.24       0    yes
+A            3     12500     90.8       137.7      2500       0                0           1.17      0.11  0.03    0.04       0    yes
+M            3     12500     11.1      1130.8      2500       0               14           1.31      0.25  0.17    0.14       0    yes
+R            3     12500     11.5      1086.0      2500       0               14           1.31      0.21  0.16    0.04       0    yes
+
+  A, round 1: 5000 of 5000 maps were made anew, Redis used 0.01 processors
+  M, round 1: 11 of 5000 maps were made anew, Redis used 0.01 processors
+  R, round 1: 11 of 5000 maps were made anew, Redis used 0.01 processors
+  A, round 2: 5000 of 5000 maps were made anew, Redis used 0.01 processors
+  M, round 2: 11 of 5000 maps were made anew, Redis used 0.01 processors
+  R, round 2: 12 of 5000 maps were made anew, Redis used 0.01 processors
+  A, round 3: 5000 of 5000 maps were made anew, Redis used 0.01 processors
+  M, round 3: 11 of 5000 maps were made anew, Redis used 0.01 processors
+  R, round 3: 12 of 5000 maps were made anew, Redis used 0.01 processors
+
+The middle run (A round 2, R round 2, M round 2):
+  A  map      middle   379.4 ms   slowest 5 percent from   558.5 ms   slowest 1 percent from   705.1 ms   5000 times 200
+  A  hold     middle   307.9 ms   slowest 5 percent from   472.0 ms   slowest 1 percent from   567.3 ms   2500 times 201, 2500 times 409
+  A  confirm  middle   398.1 ms   slowest 5 percent from   562.1 ms   slowest 1 percent from   683.3 ms   2500 times 201
+  R  map      middle    22.8 ms   slowest 5 percent from    34.4 ms   slowest 1 percent from    50.4 ms   5000 times 200
+  R  hold     middle    55.0 ms   slowest 5 percent from    74.8 ms   slowest 1 percent from    85.9 ms   2500 times 201, 2500 times 409
+  R  confirm  middle    69.2 ms   slowest 5 percent from    88.6 ms   slowest 1 percent from    98.2 ms   2500 times 201
+  M  map      middle    19.5 ms   slowest 5 percent from    31.0 ms   slowest 1 percent from    45.0 ms   5000 times 200
+  M  hold     middle    54.1 ms   slowest 5 percent from    76.2 ms   slowest 1 percent from    85.0 ms   2500 times 201, 2500 times 409
+  M  confirm  middle    66.7 ms   slowest 5 percent from    88.1 ms   slowest 1 percent from    96.6 ms   2500 times 201
+The middle runs: A 138.7, R 1089.0 requests per second (+685.4 percent). The rule says about R: faster.
+The middle runs: A 138.7, M 1140.9 requests per second (+722.8 percent). The rule says about M: faster.
+The middle runs: M 1140.9, R 1089.0 requests per second (-4.5 percent). The rule says about R: no clear difference.
+
+Browsing: the map of the big hall
+
+version  round  requests  seconds  requests/s  bookings  errors  new connections  busy: service  Postgres    k6  others  waited  valid
+A            1      2087     30.6        68.3         0       0                0           1.15      0.08  0.02    0.04       0    yes
+M            1    157639     30.0      5253.4         0       0                0           1.06      0.01  0.38    0.04       0    yes
+R            1    108316     30.0      3609.8         0       0                0           1.22      0.01  0.32    0.04       0    yes
+A            2      2070     30.6        67.6         0       0                0           1.15      0.08  0.02    0.05       0    yes
+M            2    157943     30.0      5263.9         0       0                0           1.06      0.01  0.39    0.07       0    yes
+R            2    108371     30.0      3609.5         0       0                0           1.22      0.01  0.31    0.03       0    yes
+A            3      1962     30.6        64.2         0       0                0           1.14      0.07  0.02    0.05       0    yes
+M            3    159545     30.0      5315.3         0       0                0           1.06      0.01  0.39    0.04       0    yes
+R            3    107827     30.0      3593.3         0       0                0           1.22      0.01  0.31    0.05       0    yes
+
+  A, round 1: 2087 of 2087 maps were made anew, Redis used 0.01 processors
+  M, round 1: 30 of 157639 maps were made anew, Redis used 0.01 processors
+  R, round 1: 30 of 108316 maps were made anew, Redis used 0.06 processors
+  A, round 2: 2070 of 2070 maps were made anew, Redis used 0.01 processors
+  M, round 2: 30 of 157943 maps were made anew, Redis used 0.01 processors
+  R, round 2: 30 of 108371 maps were made anew, Redis used 0.06 processors
+  A, round 3: 1962 of 1962 maps were made anew, Redis used 0.01 processors
+  M, round 3: 30 of 159545 maps were made anew, Redis used 0.01 processors
+  R, round 3: 30 of 107827 maps were made anew, Redis used 0.06 processors
+
+The middle run (A round 2, R round 2, M round 2):
+  A  map      middle   721.3 ms   slowest 5 percent from  1049.9 ms   slowest 1 percent from  1352.3 ms   2070 times 200
+  R  map      middle    13.0 ms   slowest 5 percent from    24.4 ms   slowest 1 percent from    28.3 ms   108371 times 200
+  M  map      middle     8.7 ms   slowest 5 percent from    19.5 ms   slowest 1 percent from    23.5 ms   157943 times 200
+The middle runs: A 67.6, R 3609.5 requests per second (+5237.0 percent). The rule says about R: faster.
+The middle runs: A 67.6, M 5263.9 requests per second (+7683.2 percent). The rule says about M: faster.
+The middle runs: M 5263.9, R 3609.5 requests per second (-31.4 percent). The rule says about R: slower.
+
+By the rule of entry 28 this version stays: M

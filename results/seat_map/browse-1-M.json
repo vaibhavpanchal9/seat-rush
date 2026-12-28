@@ -1,0 +1,67 @@
+{
+ "script": "browse",
+ "round": 1,
+ "version": "M",
+ "connections_kept": 15,
+ "connections_extra": 0,
+ "date": "2026-12-28 22:39 UTC",
+ "commit": "3243f96",
+ "machine": "Apple M4, macOS 27.3.1",
+ "low_power_mode": "off",
+ "processors_in_docker": 10,
+ "software": {
+  "k6": "2.4.0",
+  "Postgres": "16.16",
+  "Python": "3.12.16",
+  "FastAPI": "0.168.5",
+  "uvicorn": "0.58.0",
+  "SQLAlchemy": "2.1.10",
+  "psycopg": "3.3.11",
+  "redis-py": "8.2.1"
+ },
+ "k6_exit_code": 0,
+ "other_programs_used": 0.04,
+ "waited_for_a_quiet_mac": 0,
+ "redis_pauses": 0,
+ "requests": 157639,
+ "seconds": 30.007,
+ "requests_per_second": 5253.4075382410765,
+ "kinds": {
+  "map": {
+   "requests": 157639,
+   "middle_ms": 8.747292,
+   "slowest_5_percent_ms": 18.9243714,
+   "slowest_1_percent_ms": 23.46631742,
+   "answers": {
+    "200": 157639
+   }
+  }
+ },
+ "wrong_answers": 0,
+ "copies": 157609,
+ "together_percent": null,
+ "errors": {},
+ "new_connections": 0,
+ "processors_used": {
+  "service": 1.057809336457,
+  "postgres": 0.011562468757290244,
+  "redis": 0.005467591488199773,
+  "k6": 0.3812357503952275
+ },
+ "planned_requests": null,
+ "planned_bookings": 0,
+ "bookings": 0,
+ "check": {
+  "a seat sold twice": 0,
+  "a booking without a hold": 0,
+  "an evening with more seats sold than exist": 0,
+  "two holds of one seat at the same moment": 0,
+  "a hold that began after the hold that was booked": 0,
+  "a booking whose seat or buyer is not the one of its hold": 0,
+  "a seat whose row does not agree with holds and bookings": 0,
+  "a booking made before or after the time of its hold": 0,
+  "a hold that began after its evening had begun": 0,
+  "a stored answer that does not fit its booking": 0
+ },
+ "not_valid_because": []
+}

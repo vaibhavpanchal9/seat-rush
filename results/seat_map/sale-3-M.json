@@ -1,0 +1,86 @@
+{
+ "script": "sale",
+ "round": 3,
+ "version": "M",
+ "connections_kept": 15,
+ "connections_extra": 0,
+ "date": "2026-12-28 22:29 UTC",
+ "commit": "3243f96",
+ "machine": "Apple M4, macOS 27.3.1",
+ "low_power_mode": "off",
+ "processors_in_docker": 10,
+ "software": {
+  "k6": "2.4.0",
+  "Postgres": "16.16",
+  "Python": "3.12.16",
+  "FastAPI": "0.168.5",
+  "uvicorn": "0.58.0",
+  "SQLAlchemy": "2.1.10",
+  "psycopg": "3.3.11",
+  "redis-py": "8.2.1"
+ },
+ "k6_exit_code": 0,
+ "other_programs_used": 0.14,
+ "waited_for_a_quiet_mac": 0,
+ "redis_pauses": 0,
+ "requests": 12500,
+ "seconds": 11.054,
+ "requests_per_second": 1130.8123756106386,
+ "kinds": {
+  "map": {
+   "requests": 5000,
+   "middle_ms": 19.89875,
+   "slowest_5_percent_ms": 32.6795875,
+   "slowest_1_percent_ms": 41.72599625,
+   "answers": {
+    "200": 5000
+   }
+  },
+  "hold": {
+   "requests": 5000,
+   "middle_ms": 54.251604,
+   "slowest_5_percent_ms": 75.7171587,
+   "slowest_1_percent_ms": 83.28062592,
+   "answers": {
+    "201": 2500,
+    "409": 2500
+   }
+  },
+  "confirm": {
+   "requests": 2500,
+   "middle_ms": 68.106333,
+   "slowest_5_percent_ms": 88.0785319,
+   "slowest_1_percent_ms": 96.20434841999999,
+   "answers": {
+    "201": 2500
+   }
+  }
+ },
+ "wrong_answers": 0,
+ "copies": 4989,
+ "together_percent": null,
+ "errors": {},
+ "new_connections": 14,
+ "processors_used": {
+  "service": 1.3086671628842084,
+  "postgres": 0.24606337703768796,
+  "redis": 0.005840165077382955,
+  "k6": 0.16967870057554282
+ },
+ "planned_requests": 12500,
+ "planned_bookings": 2500,
+ "bookings": 2500,
+ "check": {
+  "a seat sold twice": 0,
+  "a booking without a hold": 0,
+  "an evening with more seats sold than exist": 0,
+  "two holds of one seat at the same moment": 0,
+  "a hold that began after the hold that was booked": 0,
+  "a booking whose seat or buyer is not the one of its hold": 0,
+  "a seat whose row does not agree with holds and bookings": 0,
+  "a booking made before or after the time of its hold": 0,
+  "a hold that began after its evening had begun": 0,
+  "a stored answer that does not fit its booking": 0
+ },
+ "not_valid_because": []
+}
