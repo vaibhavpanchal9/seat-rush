@@ -603,3 +603,40 @@ the same the other way round. Everything else is "no clear difference".
 **What this will not show.** How fast the live service is: it has a tenth of a processor, and its
 database is in another machine. How the service behaves when buyers come at their own pace: here
 nobody thinks between two requests.
+
+## 25. A quiet Mac for the load runs, and a fair order (28 December 2026)
+
+No run has counted before this entry. It adds three points to entry 24. The rule for A and B stays
+as it is, and no run is repeated.
+
+**The other programs are measured.** During every run `load/mac.sh` measures how much processor time
+all other programs of the Mac use, without Docker. The result file and the report get only the
+number. The names of the busiest ones are shown on the screen and written nowhere, because this
+repository is public. If the number of a run is higher than 0.5, the report says so. The run still
+counts.
+
+**A run waits for a quiet Mac.** In the small trials of entry 24 the same version had 532, 351 and
+406 requests per second. That is far more than the 10 percent that we look for. So after the pause,
+before the load starts, the script looks at the Mac for 10 seconds. If the other programs use more
+than 0.5 processors, it waits 20 seconds and looks again, as often as needed. The report says how
+often it had to wait.
+
+The limit comes from two looks of a minute each. The Mac was not idle: a browser was open and
+working. Together the other programs used 0.71 to 1.70 processors. Without the browser it was 0.45
+to 0.69 most of the time, and up to 1.04, and a part of that was the drawing of the windows. So a
+Mac with closed programs should stay below 0.5, and a Mac in use does not. A really idle Mac was not
+measured.
+
+**The order is fair now.** In entry 24 A always came first, so B always got the warmer Mac. Now
+round 1 is A, B, round 2 is B, A, and round 3 is A, B. The pairs are still the two runs of one
+round.
+
+**A correction: the runs are shorter than entry 24 says.** The work there was chosen so that a run
+takes about 30 seconds. Later trials showed that Low Power Mode was on, and it was probably on at
+that time too. With it off, the same work as built took 17 seconds in the rush and 16 seconds in the
+sale, one trial each. The work stays as it is: it was fixed before, and it was reviewed like this.
+So only browsing and logging in take 30 seconds.
+
+**What this does not catch.** A program that begins only after the look. Then the number of the run
+shows it, but the run counts. Very short programs that begin and end between two looks are not seen
+at all. And the heat of the Mac is not measured.

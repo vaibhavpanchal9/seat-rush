@@ -109,7 +109,7 @@ def collect(about: dict, lines: list[str]) -> dict:
 
 
 def main() -> None:
-    script, number, name, kept, extra, exit_code = sys.argv[1:]
+    script, number, name, kept, extra, exit_code, others, waited = sys.argv[1:]
     with one_moment(engine) as connection:
         in_tables = {
             "bookings": connection.scalar(select(func.count()).select_from(bookings)),
@@ -137,6 +137,8 @@ def main() -> None:
             "psycopg": version("psycopg"),
         },
         "k6_exit_code": int(exit_code),
+        "other_programs_used": float(others),  # processors of the Mac, see load/mac.sh
+        "waited_for_a_quiet_mac": int(waited),
     }
     run = collect(about, sys.stdin.read().splitlines()) | in_tables
     run["not_valid_because"] = what_is_wrong(run)

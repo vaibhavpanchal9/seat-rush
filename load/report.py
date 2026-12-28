@@ -1,4 +1,5 @@
-"""Puts all measured load runs into one report. The method and the rule are in entry 24 of the log.
+"""Puts all measured load runs into one report. The entries 24 and 25 of the log have the method and
+the rule.
 
     python -m load.report > results/load_connections.txt
 
@@ -16,6 +17,9 @@ SCRIPTS = {
     "login": "Logging in. Measured only as built",
 }
 APART = 110  # the faster middle run has at least 110 percent of the slower one
+
+
+LIMIT = 0.5  # load/run.sh waits before a run if the other programs use more processors
 
 
 def middle(runs: list[dict]) -> dict:
@@ -44,7 +48,7 @@ def compare(a_runs: list[dict], b_runs: list[dict]) -> str:
 
 HEAD = (
     "version  round  requests  seconds  requests/s  bookings  errors  new connections  "
-    "busy: service  Postgres    k6  valid"
+    "busy: service  Postgres    k6  others  waited  valid"
 )
 
 
@@ -54,7 +58,8 @@ def run_line(run: dict) -> str:
         f"{run['version']:<7}  {run['round']:>5}  {run['requests']:>8}  {run['seconds']:>7.1f}  "
         f"{run['requests_per_second']:>10.1f}  {run['bookings']:>8}  {run['wrong_answers']:>6}  "
         f"{run['new_connections']:>15}  {busy['service']:>13.2f}  {busy['postgres']:>8.2f}  "
-        f"{busy['k6']:>4.2f}  {'no' if run['not_valid_because'] else 'yes':>5}"
+        f"{busy['k6']:>4.2f}  {run['other_programs_used']:>6.2f}  "
+        f"{run['waited_for_a_quiet_mac']:>6}  {'no' if run['not_valid_because'] else 'yes':>5}"
     )
 
 
@@ -88,6 +93,11 @@ def problems(runs: list[dict]) -> list[str]:
         about = f"{run['version']}, round {run['round']}"
         lines += [f"  {about}: NOT VALID: {reason}" for reason in run["not_valid_because"]]
         lines += [f"  {about}: {count} times {error}" for error, count in run["errors"].items()]
+        if run["other_programs_used"] > LIMIT:
+            lines.append(
+                f"  {about}: the other programs used {run['other_programs_used']:.2f} processors "
+                "during this run. That is a lot."
+            )
     return lines
 
 
@@ -122,7 +132,7 @@ def report(runs: list[dict]) -> list[str]:
     low_power = ", ".join(sorted({run["low_power_mode"] for run in runs}))
     commits = ", ".join(sorted({run["commit"] for run in runs}))
     lines = [
-        "The load runs: the number of database connections (entry 24 in docs/decisions.md)",
+        "The load runs: the number of database connections (docs/decisions.md, 24 and 25)",
         "",
         f"Date:      {dates[0]} to {dates[-1]}",
         f"Commit:    {commits}",
@@ -133,6 +143,9 @@ def report(runs: list[dict]) -> list[str]:
         "Versions:  A as built: 5 connections are kept, up to 10 extra ones are thrown away",
         "           after use. B: 15 are kept, no extra ones.",
         "Busy:      how many processors a container used on average. 1.00 is one whole processor.",
+        "Others:    how many processors the other programs of the Mac used during the run, without",
+        "           Docker. Waited: how often the script found them too busy before the run.",
+        "Order:     A, B in round 1, B, A in round 2, A, B in round 3.",
         "Times:     many buyers ask at the same time and wait in line. So the waiting time grows",
         "           with the number of buyers. It is not the time that one request needs alone.",
         "Runs:      one file for each in results/load/, also with the checking script's counts.",

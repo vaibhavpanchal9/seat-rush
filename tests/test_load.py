@@ -13,7 +13,7 @@ from sqlalchemy import create_engine, func, select
 from app.db import engine
 from app.tables import bookings, buyers, holds, idempotency_keys, seats, shows
 from load.collect import WORK, busy, collect, planned, what_is_wrong
-from load.report import compare, middle, report
+from load.report import LIMIT, compare, middle, report
 from load.reset import reset
 from tests.database import add_booking, add_buyer, add_hold, add_show
 
@@ -242,6 +242,8 @@ def test_the_report_shows_every_run_and_every_problem():
         "new_connections": 3,
         "processors_used": {"service": 1.0, "postgres": 0.5, "k6": 0.1},
         "kinds": {},
+        "other_programs_used": 0.2,
+        "waited_for_a_quiet_mac": 0,
     }
     good = runs(100, 101, 102, **a_whole_run) + runs(120, 121, 122, version="B", **a_whole_run)
     text = "\n".join(report(good))
@@ -250,11 +252,45 @@ def test_the_report_shows_every_run_and_every_problem():
     assert "Low Power Mode: off." in text
     assert "middle wave: A1 98, B1 98, A2 98, B2 98, A3 98, B3 98" in text
 
+    assert "That is a lot" not in text
+
+    good[0] |= {"other_programs_used": 0.51}
     good[4] |= {"not_valid_because": ["2 wrong answers"], "errors": {"hold: answer 503": 2}}
     text = "\n".join(report(good))
+    assert "A, round 1: the other programs used 0.51 processors during this run." in text
     assert "B, round 2: NOT VALID: 2 wrong answers" in text
     assert "B, round 2: 2 times hold: answer 503" in text
     assert "The rule says nothing, because a run is not valid." in text
+
+
+# --- The other programs of the Mac ----------------------------------------------------------------
+
+
+def test_what_the_other_programs_used(tmp_path):
+    before, after = tmp_path / "before", tmp_path / "after"
+    docker = "/Applications/Docker.app/Contents/MacOS/com.docker.backend"
+    linux = "/System/x/com.apple.Virtualization.VirtualMachine.xpc/x/com.apple.Virtualization."
+    before.write_text(
+        "100.00\n    1   1:02.50 /sbin/launchd\n   20   0:10.00 /Applications/A Browser\n"
+        f"   30   0:00.00 {docker}\n   31   0:00.00 {linux}VirtualMachine\n   40   9:00.00 ended\n"
+    )
+    after.write_text(
+        "110.00\n    1   1:03.50 /sbin/launchd\n   20   0:13.00 /Applications/A Browser\n"
+        f"   30   5:00.00 {docker}\n   31   5:00.00 {linux}VirtualMachine\n"
+        "   32   0:07.00 /usr/local/bin/docker\n   50   0:00.50 /usr/bin/new\n"
+    )
+    shown = subprocess.run(
+        ["bash", "load/mac.sh", "compare", before, after],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    # 1 + 3 + 0.5 seconds in 10 seconds. Docker does not count, and names come after the number.
+    assert shown.stdout.splitlines() == ["0.45", "0.30 A Browser", "0.10 launchd", "0.05 new"]
+
+
+def test_the_limit_for_a_quiet_mac_is_the_same_in_both_places():
+    assert f"\nLIMIT={LIMIT} " in Path("load/run.sh").read_text()
 
 
 # --- No token gets out ----------------------------------------------------------------------------
