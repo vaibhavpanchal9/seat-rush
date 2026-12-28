@@ -4,8 +4,9 @@
 #   ./load/run.sh all                 all measured runs, by the method in the log
 #   ./load/run.sh try SCRIPT VERSION  one run that does not count. Shows its numbers, writes no file
 #
-# SCRIPT: rush, sale, browse or login. VERSION of the seat map: A (made anew for every request),
-# R (a copy in Redis) or M (a copy in the memory of the service).
+# SCRIPT: rush, sale, browse or login. VERSION of the seat map: M, a copy in the memory of the
+# service. A (no copy) and R (a copy in Redis) left the service after the runs, see entry 29 of the
+# log. Commit 3243f96 still has them.
 set -Eeuo pipefail
 # If a command fails, the script ends. This says which one it was.
 trap 'echo "run.sh ends: line $LINENO failed: $BASH_COMMAND" >&2' ERR
@@ -41,9 +42,7 @@ wait_for_a_quiet_mac() {
 one_run() { # script, round, version, file
   local script=$1 round=$2 version=$3 file=$4 exit_code=0
   case $version in
-    A) export SEAT_MAP_COPY= ;;
-    R) export SEAT_MAP_COPY=redis ;;
-    M) export SEAT_MAP_COPY=memory ;;
+    M) ;;
     *) echo "There is no version $version." >&2 && exit 1 ;;
   esac
 
@@ -157,7 +156,7 @@ case "${1:-}" in
     cat $RESULTS.txt
     ;;
   *)
-    sed -n '2,9p' "$0" >&2
+    sed -n '2,10p' "$0" >&2
     exit 1
     ;;
 esac

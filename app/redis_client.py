@@ -3,6 +3,8 @@
 The Python package can try again and again by itself, for seconds. Here every question has a time
 limit and is asked once. After any error nobody asks Redis for five seconds. The service goes on
 without it.
+
+So far nothing in the service asks Redis. The limits (task 4.7) will.
 """
 
 import logging

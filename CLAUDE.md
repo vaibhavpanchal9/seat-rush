@@ -10,8 +10,8 @@ Stages 0 to 3 of 7 are done and live. Since 27 December 2026 the service is live
 https://seat-rush.onrender.com. Buyers can make an account there, hold a seat and confirm the hold.
 The checking script was green on the live tables on 27 December. Stage 4 is being built on the
 branch `stage-4`. The load runs are done (4.1 to 4.5), and live: the service keeps 15 database
-connections. The copy of the seat map (4.6) is built in three versions and off by default. 18 load
-runs decide which one stays (entry 28). Then come the limits.
+connections. The copy of the seat map (4.6) is done too: it lies in the memory of the service for
+one second (entry 29). It is not live yet. Next come the limits (4.7).
 
 Built so far: the six tables with their Alembic step, the seeds for both halls, reading (`/shows`,
 one show, its seats), compressed answers, the start as one process, accounts, the checking script,
@@ -31,7 +31,8 @@ CI runs lint and all tests on every push of every branch. Then it starts the liv
 | The tables for the queries, and the steps that make them | `app/tables.py`, `app/migrations/versions/` |
 | The seeds for the small and the big hall | `app/seed.py` |
 | Reading | `app/shows.py` |
-| The copy of the seat map, and asking Redis without waiting long | `app/copies.py`, `app/redis_client.py` |
+| The copy of the seat map, for one second | `app/copies.py` |
+| Asking Redis without waiting long. For the limits, not used yet | `app/redis_client.py` |
 | Accounts: password, token, the three addresses | `app/accounts.py` |
 | Holding and confirming: here it is decided who gets a seat | `app/booking.py` |
 | The pretend payment | `app/payment.py` |

@@ -1,7 +1,6 @@
 """Reading: the coming evenings, one evening, and its seats. No answer names a buyer or a hold."""
 
 import gzip
-import os
 from collections.abc import Sequence
 from datetime import datetime
 from typing import Annotated, Literal
@@ -11,7 +10,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import AfterValidator, BaseModel, TypeAdapter
 from sqlalchemy import RowMapping, Select, case, func, select
 
-from app.copies import Copies, InMemory, InRedis
+from app.copies import Copies
 from app.db import engine
 from app.tables import seats, shows
 
@@ -98,27 +97,12 @@ def packed_map(show_id: int) -> bytes:
     return gzip.compress(all_seats.dump_json(seats_of_show(show_id)), compresslevel=6)
 
 
-def choose_copies(where: str) -> Copies | None:
-    """The setting SEAT_MAP_COPY says where the copies of the map lie. Empty: there are none."""
-    match where:
-        case "":
-            return None
-        case "memory":
-            return Copies(InMemory(), packed_map)
-        case "redis":
-            return Copies(InRedis(os.environ["REDIS_URL"]), packed_map)
-    raise ValueError(f"SEAT_MAP_COPY must be empty, memory or redis, and not {where!r}")
-
-
-copies = choose_copies(os.environ.get("SEAT_MAP_COPY", ""))
+copies = Copies(packed_map)
 
 
 @router.get("/{show_id}/seats", response_model=list[Seat])
-def seat_map(show_id: int, request: Request, response: Response):
+def seat_map(show_id: int, request: Request) -> Response:
     """Every seat of one show, in the order of the hall. It can be a second old."""
-    if copies is None:
-        response.headers["X-Seat-Map"] = "new"
-        return seats_of_show(show_id)
     packed, word = copies.get(show_id)
     headers = {"X-Seat-Map": word}
     if "gzip" in request.headers.get("Accept-Encoding", ""):

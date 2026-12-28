@@ -93,8 +93,12 @@ With the token from the login a buyer can do two more things:
 
 All answers and their reasons are in the entries 19 and 21 of [docs/decisions.md](docs/decisions.md).
 
-Redis starts as well. The service asks it only if it is started with `SEAT_MAP_COPY=redis`, which
-keeps a copy of the seat map there for one second. This is still being measured.
+The seat map can be a second old: the service keeps the finished answer in its memory for that long.
+It sells nothing twice, because Postgres decides about every seat. This is not live yet. The runs
+that compare it with a copy in Redis and with no copy are in
+[results/seat_map.txt](results/seat_map.txt).
+
+Redis starts as well, but so far only the tests talk to it. The limits will need it.
 
 Lint and all tests, inside the image:
 
@@ -125,7 +129,7 @@ Stop everything with `docker compose down`.
 - There is no page. The answers are plain JSON.
 - How many requests per second the live service can answer has not been measured. The load runs were
   made on a laptop, against Docker: [the report](results/load_connections.txt) and [the
-  method](docs/decisions.md), entries 24 to 26. The live server has a tenth of a processor, so it is
+  method](docs/decisions.md), entries 24 to 29. The live server has a tenth of a processor, so it is
   much slower. A table for this page comes later in stage 4.
 
 ## What it will not do

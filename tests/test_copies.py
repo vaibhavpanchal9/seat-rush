@@ -1,48 +1,32 @@
-"""The copy of the seat map: the same answer, one second long, made by only one, and what happens
-when Redis is in trouble."""
+"""The copy of the seat map: the same answer, one second long, and made by only one."""
 
-import logging
-import os
-import socket
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
-from time import monotonic, sleep
+from time import sleep
 
 import pytest
-import redis
 from fastapi.testclient import TestClient
 
 from app import shows
-from app.copies import Copies, InMemory, InRedis
+from app.copies import Copies
 from app.db import engine
 from app.main import app
-from app.redis_client import CarefulRedis
 from tests.database import add_booking, add_buyer, add_hold, add_show
-from tests.redis_that_fails import failing_redis
 
 client = TestClient(app, raise_server_exceptions=False)
 
 
-def use(monkeypatch, place):
-    """The service with copies in this place. Gives back a list with one entry for every new map."""
-    made = []
+@pytest.fixture
+def made(monkeypatch):
+    """One entry for every new map."""
+    found = []
 
     def make(show_id):
-        made.append(show_id)
+        found.append(show_id)
         return shows.packed_map(show_id)
 
-    monkeypatch.setattr(shows, "copies", Copies(place, make))
-    return made
-
-
-@pytest.fixture(params=["memory", "redis"])
-def made(request, monkeypatch):
-    if request.param == "memory":
-        return use(monkeypatch, InMemory())
-    address = os.environ["REDIS_URL"]
-    assert address.endswith("/1")  # the number of the tests
-    redis.Redis.from_url(address).flushdb()
-    return use(monkeypatch, InRedis(address))
+    monkeypatch.setattr(shows, "copies", Copies(make))
+    return found
 
 
 @pytest.fixture
@@ -66,26 +50,25 @@ def states(show_id):
 # --- The same answer ------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("encoding", ["gzip", "identity"])
-def test_the_copy_is_the_same_answer(made, show, monkeypatch, encoding):
+@pytest.mark.parametrize(("encoding", "sent"), [("gzip", "gzip"), ("identity", None)])
+def test_the_copy_is_the_same_answer(made, show, encoding, sent):
+    in_postgres = [seat.model_dump(mode="json") for seat in shows.seats_of_show(show)]
     answers = [get_map(show, encoding), get_map(show, encoding)]
-    monkeypatch.setattr(shows, "copies", None)
-    from_postgres = get_map(show, encoding)
 
     assert [answer.headers["X-Seat-Map"] for answer in answers] == ["new", "copy"]
-    assert from_postgres.headers["X-Seat-Map"] == "new"
     for answer in answers:
         assert answer.status_code == 200
-        assert answer.content == from_postgres.content  # the test client has unpacked it
-        for name in ("Content-Type", "Content-Encoding", "Vary"):
-            assert answer.headers.get(name) == from_postgres.headers.get(name)
-    assert {seat["state"] for seat in answers[1].json()} == {"free", "held", "booked"}
+        assert answer.json() == in_postgres  # the test client has unpacked it
+        assert answer.headers["Content-Type"] == "application/json"
+        assert answer.headers.get("Content-Encoding") == sent
+        assert answer.headers["Vary"] == "Accept-Encoding"
+    assert {seat["state"] for seat in in_postgres} == {"free", "held", "booked"}
 
 
 def test_unknown_show_answers_404_and_nothing_is_kept(made):
     assert [get_map(999).status_code for _ in range(2)] == [404, 404]
     assert made == [999, 999]
-    assert shows.copies.being_made == {}
+    assert shows.copies.being_made == shows.copies.finished == {}
 
 
 def test_every_show_has_a_copy_of_its_own(made, show):
@@ -150,15 +133,15 @@ def test_50_at_the_same_moment_make_one_new_map(made, show):
 
 
 def test_a_map_that_was_finished_a_moment_ago_is_not_made_again():
-    class FinishedBetweenTwoLooks(InMemory):
+    class FinishedBetweenTwoLooks(Copies):
         looks = 0
 
-        def get(self, show_id):
+        def look(self, show_id):
             self.looks += 1
             return None if self.looks == 1 else b"the map of somebody else"
 
     made = []
-    copies = Copies(FinishedBetweenTwoLooks(), made.append)
+    copies = FinishedBetweenTwoLooks(made.append)
 
     assert copies.get(1) == (b"the map of somebody else", "copy")
     assert made == []
@@ -178,91 +161,3 @@ def test_after_a_map_that_failed_the_next_request_works(made, show, monkeypatch)
 
     monkeypatch.setattr(shows.copies, "make", make)
     assert get_map(show).status_code == 200
-
-
-# --- Redis in trouble -----------------------------------------------------------------------------
-
-IN_TIME = 1.0  # seconds. One time limit is 0.3
-
-
-def nobody_listens():
-    with socket.create_server(("127.0.0.1", 0)) as server:
-        return f"redis://127.0.0.1:{server.getsockname()[1]}/0"
-
-
-def timed_map(show_id):
-    begin = monotonic()
-    answer = get_map(show_id)
-    assert answer.status_code == 200
-    assert len(answer.json()) == 200
-    return monotonic() - begin
-
-
-def test_redis_is_stopped(show, monkeypatch, caplog):
-    use(monkeypatch, InRedis(nobody_listens()))
-
-    seconds = [timed_map(show) for _ in range(3)]
-
-    print("A map with Redis stopped, in seconds:", [round(number, 3) for number in seconds])
-    assert max(seconds) < IN_TIME
-    assert caplog.messages == ["Redis failed (ConnectionError). Nobody asks it for 5 s."]
-
-
-def test_redis_hangs(show, monkeypatch, caplog):
-    with failing_redis() as hanging:
-        use(monkeypatch, InRedis(hanging.address))
-
-        seconds = [timed_map(show) for _ in range(20)]
-
-        print("A map with Redis hanging, in seconds:", [round(number, 3) for number in seconds])
-        assert max(seconds) < IN_TIME
-        assert hanging.connections == 1  # only the first one asked, then came the pause
-    assert caplog.messages == ["Redis failed (TimeoutError). Nobody asks it for 5 s."]
-
-
-@pytest.mark.parametrize("refuses", [{"everything"}, {"GET"}, {"SET"}], ids=str)
-def test_redis_refuses(show, monkeypatch, caplog, refuses):
-    with failing_redis(refuses) as refusing:
-        use(monkeypatch, InRedis(refusing.address))
-
-        seconds = [timed_map(show)]
-        asked = refusing.asked
-        seconds += [timed_map(show) for _ in range(5)]
-
-        print("A map with Redis refusing, in seconds:", [round(number, 3) for number in seconds])
-        assert max(seconds) < IN_TIME
-        assert refusing.asked == asked > 0
-    assert len(caplog.messages) == 1
-
-
-def test_many_errors_together_are_one_pause_and_one_line(show, monkeypatch, caplog):
-    with failing_redis() as hanging:
-        made = use(monkeypatch, InRedis(hanging.address))
-        begin = monotonic()
-        together(50, lambda: shows.copies.get(show))
-
-        assert monotonic() - begin < 2 * IN_TIME
-        assert len(made) < 50  # those who wait for the same map still share it
-    assert len(caplog.messages) == 1
-
-
-def test_after_the_pause_redis_is_asked_again(monkeypatch, caplog):
-    careful = CarefulRedis(nobody_listens())
-    assert careful.ask(lambda client: client.get("x")) is None
-    assert careful.ask(lambda client: 1 / 0) is None  # not even called
-
-    careful.pause_until = monotonic()  # five seconds later
-    assert careful.ask(lambda client: "an answer") == "an answer"
-    assert [record.levelno for record in caplog.records] == [logging.WARNING]
-
-
-# --- The setting ----------------------------------------------------------------------------------
-
-
-def test_the_setting_chooses(monkeypatch):
-    assert shows.copies is None  # the other tests run without a copy
-    assert shows.choose_copies("") is None
-    assert isinstance(shows.choose_copies("memory").place, InMemory)
-    assert isinstance(shows.choose_copies("redis").place, InRedis)
-    with pytest.raises(ValueError, match="must be empty, memory or redis"):
-        shows.choose_copies("Redis")

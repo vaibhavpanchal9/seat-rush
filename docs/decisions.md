@@ -781,3 +781,45 @@ Power Mode, would have chosen M.
 **What this will not show.** Many shows at the same time: every visitor asks for the same map, and
 that is the best case for a copy. Two copies of the service: then M would have two maps, but only
 one copy of the service is planned. And the live service, where Redis is on another machine.
+
+## 29. The copy of the seat map lies in the memory of the service (29 December 2026)
+
+All 18 runs of entry 28 were valid, with no error, and none was repeated. The report is
+`results/seat_map.txt`. These are the requests per second:
+
+| Script | Version | Round 1 | Round 2 | Round 3 | Middle time of the map, middle run | Maps made anew, middle run |
+|---|---|---|---|---|---|---|
+| Sale | A, no copy | 149.2 | 138.7 | 137.7 | 379.4 ms | 5,000 of 5,000 |
+| Sale | R, in Redis | 1,107.2 | 1,089.0 | 1,086.0 | 22.8 ms | 12 of 5,000 |
+| Sale | M, in memory | 1,159.9 | 1,140.9 | 1,130.8 | 19.5 ms | 11 of 5,000 |
+| Browsing | A, no copy | 68.3 | 67.6 | 64.2 | 721.3 ms | 2,070 of 2,070 |
+| Browsing | R, in Redis | 3,609.8 | 3,609.5 | 3,593.3 | 13.0 ms | 30 of 108,371 |
+| Browsing | M, in memory | 5,253.4 | 5,263.9 | 5,315.3 | 8.7 ms | 30 of 157,943 |
+
+**What the rule says.** Both copies are clearly faster than A. R is not clearly faster than M
+anywhere: in browsing it is clearly slower, and in the sale there is no clear difference (4.5
+percent). So M is taken. The setting `SEAT_MAP_COPY` and the versions A and R left `app/`. Commit
+`3243f96` still has them. `app/redis_client.py` stays for the limits of 4.7. Until then nothing in
+the service asks Redis.
+
+**What speaks against this choice.**
+
+- The map can be a second old. A buyer who has just taken a seat may still see it as free for a
+  moment, and somebody else may click on a seat that is gone and get 409. That would be the same
+  with Redis. The page (stage 6) has to show the buyer's own hold from the answer to the hold, and
+  not from the map.
+- `/shows` counts the free seats anew every time. So for a second its number may not fit the map.
+- With two copies of the service each one would make its own map, and two visitors could see
+  different ones. With Redis they would share it. Only one copy of the service is planned.
+- After a restart there is no copy. The first visitor waits for a new one, as before.
+
+**Who is at the limit now: still the service.** It used 1.3 processors in the sale and 1.06 in
+browsing. Postgres used at most 0.25, Redis 0.06 and k6 0.39.
+
+**How quiet the Mac was.** The script never had to wait. During the runs the other programs used
+0.03 to 0.29 processors.
+
+**What this does not show.** These numbers are the best case: all visitors want the same map, and it
+is a big one with 5,000 seats. An evening on the live service has 200 seats, so a new map costs less
+there and the copy saves less. When visitors look at many evenings, there are more new maps. And the
+live service was not measured.

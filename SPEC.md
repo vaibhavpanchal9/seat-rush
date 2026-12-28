@@ -57,7 +57,7 @@ Numbers are never estimated and never rounded in our favour. Before a test decid
 | B1 | The guard in the database (claim 1). | 1 |
 | B2 | The fix for the race between two buyers (claim 2). | 3 |
 | B3 | Keys that make a repeated request harmless (claim 3). | 3 |
-| B4 | The seat map kept in Redis for a short time, so that reading it is cheap. | 4 |
+| B4 | A copy of the finished seat map for one second, in the memory of the service, so that reading it is cheap. | 4 |
 | B5 | Limits on how often one buyer, or one internet address, may ask. | 4 |
 | B6 | Health, readiness, metrics and logs. | 5 |
 | B7 | Load tests with k6, with their result files. | 4 |
@@ -90,7 +90,7 @@ The README will say each of these plainly.
 |---|---|---|
 | The service | Python 3.12, FastAPI | Requests are typed, and the API describes itself. |
 | The database | PostgreSQL 16, SQLAlchemy 2, Alembic | The truth about every seat lives here. Alembic keeps each change to the tables as a numbered step. |
-| Fast memory | Redis | The seat map for a short time, and the counters for the limits. |
+| Fast memory | Redis | The counters for the limits. The copy of the seat map lies in the memory of the service (entry 29 of the log). |
 | Tests | pytest, against a real Postgres and a real Redis | A race cannot be tested against a fake database. |
 | Load tests | k6 | Free, runs on the Mac, scripts are short. |
 | The page | React, TypeScript, Vite | Typed, and quick to build and to test. |
@@ -100,7 +100,7 @@ The README will say each of these plainly.
 
 ### How one booking goes
 
-1. The page asks for the seat map of one evening. The service reads it from Redis, or from Postgres when Redis has no fresh copy.
+1. The page asks for the seat map of one evening. The service has a copy in its own memory for one second. If there is none, it makes a new one from Postgres.
 2. The buyer clicks a free seat. The service tries to hold it in Postgres. Of all buyers who try at that moment, one gets "held" and the others get "taken".
 3. The page shows a countdown of 2 minutes.
 4. The buyer confirms. In one transaction the service locks the seat's row, checks that the hold belongs to this buyer and is still alive, takes the pretend payment, writes the booking, and writes "booked" into the seat's row.
@@ -112,7 +112,7 @@ With a real payment, step 4 would have to be different: no row may stay locked w
 
 ### Five choices that are fixed from the start
 
-1. **Postgres decides who gets a seat. Redis never does.** The seat map from Redis may be a second old. The hold itself is always decided in Postgres.
+1. **Postgres decides who gets a seat. Redis never does.** The seat map may be a second old. The hold itself is always decided in Postgres.
 2. **No background worker.** The free tier has none. A hold carries its end time, and an ended hold counts as free.
 3. **The plain, blocking way of handling requests** (no async database code). It is easier to explain line by line. If the load numbers show a limit, the limit is written down, not hidden.
 4. **One copy of the service.** Nothing that decides about a seat lives inside the process, but several copies are not built or tested.
@@ -229,9 +229,9 @@ A task that moves to another day keeps its number. So 3.3 is done on Monday, 3.9
 | 4.3 | The method, in the log, before any run: the machine, the settings, the tables set back before every run (4.2), three runs each and the middle one counts, the charger in, nothing else running, and a pause between runs, because a hot laptop is slower. A run with a change is compared with a run without it from the same day. What is measured: requests per second, the time of the middle request and of the slowest 5% and 1%, errors, double bookings. | Thu noon |
 | 4.4 | Run 1, as built. The result file and the checking script's output are saved. | Thu afternoon |
 | 4.5 | Set the number of database connections on purpose, and change nothing else. Run 2. Then look at the slow statements with `EXPLAIN ANALYZE`. If an index is missing, it gets a run of its own. If none is missing, the load report (7.2) says so. | Thu evening |
-| 4.6 | Friday starts with Thursday's last run once more, for the comparison within one day. Then a copy of the seat map for one second, in Redis or in the memory of the service; the runs decide (entry 28 of the log). It is not thrown away when a seat changes. Every call to Redis gets a short time limit: with the default settings a request waits for seconds when Redis is stopped, and longer when it hangs. Run 3, with the share of reads that Redis answered. | Fri morning |
+| 4.6 | Friday starts with Thursday's last run once more, for the comparison within one day. Then a copy of the seat map for one second. The runs compared Redis with the memory of the service, and the memory was taken (entries 28 and 29 of the log). It is not thrown away when a seat changes. Every call to Redis gets a short time limit: with the default settings a request waits for seconds when Redis is stopped, and longer when it hangs. Run 3, with the share of reads that Redis answered. | Fri morning |
 | 4.7 | Limits in Redis: per buyer and per internet address, on signing up, logging in, holding and confirming. Reading gets a limit per internet address too, because the traffic at Render is limited (part 12). It is counted in the memory of the service, not in Redis. Too many requests get 429 and the time to wait. The service reads a visitor's address from a header only when a setting says so, and only the part that a visitor cannot fake. In the load test every buyer has an address of its own. Run 4: a greedy client is slowed, the others are not. | Fri afternoon |
-| 4.8 | Redis down: decide what happens (the map comes from Postgres, the limits are open, a line in the log), then test it. The drill: stop Redis during a run, and let it hang during another one. Bookings stay correct, and the time limit (4.6) holds. | Fri afternoon |
+| 4.8 | Redis down: decide what happens (the map does not need Redis, the limits are open, a line in the log), then test it. The drill: stop Redis during a run, and let it hang during another one. Bookings stay correct, and the time limit (4.6) holds. | Fri afternoon |
 | 4.9 | A script builds the README's table from the result files. A test holds the README to those files. | Fri evening |
 | 4.10 | A small check against the live free service, on a demo show: about 10 buyers for a minute, labelled as such. First to be cut. | Fri evening |
 
