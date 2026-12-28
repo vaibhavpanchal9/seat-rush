@@ -6,10 +6,10 @@ and the order of cutting (part 9). Every decision is in `docs/decisions.md`.
 
 ## Where the work stands
 
-Stages 0 to 3 of 7 are built and live. Since 27 December 2026 the service is live at
+Stages 0 to 3 of 7 are done and live. Since 27 December 2026 the service is live at
 https://seat-rush.onrender.com. Buyers can make an account there, hold a seat and confirm the hold.
-Of stage 3 only one thing is missing (3.11): Vaibhav runs `./check-live.sh` once against the live
-tables. Stage 4 comes next: the load runs, the seat map in Redis, and the limits.
+The checking script was green on the live tables on 27 December. Stage 4 is being built on the branch
+`stage-4`: the load runs first (4.1 to 4.5), then the seat map in Redis, and the limits.
 
 Built so far: the six tables with their Alembic step, the seeds for both halls, reading (`/shows`,
 one show, its seats), compressed answers, the start as one process, accounts, the checking script,

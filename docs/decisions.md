@@ -503,3 +503,12 @@ the live tables (3.11).
 twice, at once and not after a minute. The next requests were answered. The likely reason is that
 the service was asleep, but this is not proven. The page must not take such an answer for "broken"
 (stage 6).
+
+## 23. Stage 3 is finished (28 December 2026)
+
+On 27 December, a little before 22:05 in India, Vaibhav ran `./check-live.sh` against the live tables
+(3.11). All ten rules showed 0 cases, and the last line was "GREEN: no rule is broken."
+
+This says little so far. The live tables hold almost nothing: mainly the few holds and the one booking
+that our own live check of entry 22 wrote. The script gets a real task only when strangers use the
+service.
