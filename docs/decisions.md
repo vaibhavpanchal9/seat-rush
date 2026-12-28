@@ -512,3 +512,78 @@ On 27 December, a little before 22:05 in India, Vaibhav ran `./check-live.sh` ag
 This says little so far. The live tables hold almost nothing: mainly the few holds and the one booking
 that our own live check of entry 22 wrote. The script gets a real task only when strangers use the
 service.
+
+## 24. The method of the load runs, and the rule for the connections (28 December 2026)
+
+This is written and committed before any run that counts (4.1 to 4.5).
+
+**The question.** The service keeps some database connections open and lends them out. As built (A)
+it keeps 5. If they are all lent out, it opens up to 10 extra ones and throws each away after use.
+With B it keeps 15 and opens no extra ones. The most at one time is 15 in both. The two numbers are
+settings now, `DB_CONNECTIONS_KEPT` and `DB_CONNECTIONS_EXTRA`, with 5 and 10 as the default. So one
+image runs both versions, and nothing else is different.
+
+**What we know already.** Vaibhav tried this before on another machine. One rush as built opened
+about 800 new connections, and with 15 kept ones none. The rush was a little faster with B. In the
+sale and in browsing there was no difference. 5 or 40 kept connections were not better than 15. So B
+is not a blind guess, and the result of the rush will hardly be a surprise.
+
+While the scripts were built, small trials ran here too, on battery and with short pauses: one rush
+of each version, and a rehearsal of all 21 runs with a tenth of the work or less. As built, one rush
+of 60 seats opened 635 new connections. With B, one of 70 seats opened none. No script showed a clear
+difference in speed.
+
+**The tool.** k6 2.4.0 in Docker, in the same network as the service, with its usage report off. No
+load goes to the live service.
+
+**The four scripts and their work.** The numbers are in `load/work.json`. They were chosen with
+small trials of A, so that a run takes about 30 seconds, and they do not change any more.
+
+| Script | Work | Known before |
+|---|---|---|
+| Rush | 200 buyers ask for the same seat at the same moment, and the winner confirms. Then comes the next one of 70 seats | 14,070 requests, 70 bookings |
+| Sale | 50 buyers, 18 rounds. Each one loads the map of the big hall, holds a seat and confirms it. In a round they want 40 different seats, so 10 buyers come to a seat that somebody else wants too | 2,520 requests, 720 bookings |
+| Browsing | 50 visitors load the map of the big hall for 30 seconds, again and again | no booking |
+| Logging in | 50 buyers log in for 30 seconds, again and again | no booking |
+
+In the first version of the rush every buyer was a k6 user of its own. A trial showed that they
+drift apart: at one moment they asked for 3 or 4 different seats. Now one k6 user sends the 200
+requests together, and the next seat comes only when all answers are there and the winner has
+confirmed.
+
+**Before each run.** The tables of the test database are set back, the service is started anew, a
+warm-up of 5 seconds loads the map and does not count, and then there is a pause of 60 seconds,
+because this Mac has no fan. The charger is in, and nothing else runs.
+
+**The order.** Three runs of each script and version, in turns: A, B, A, B, A, B. In Vaibhav's trial
+the same version was 13 percent slower a few minutes later, so all of A first would be unfair.
+Logging in is measured only as built. Together these are 21 runs.
+
+**What is counted.** Only the measured requests, not the logins before them. Requests per second are
+these requests, divided by the time from the first request to the last answer. 200, 201 and 409 are
+right answers where they belong. Everything else is an error, also a request without an answer, and
+a map that is not compressed. Every kind of error is counted and shown.
+
+**What the waiting time means.** In the sale, in browsing and in logging in, every buyer asks again
+as soon as the answer is there. In the rush, 200 requests arrive together. In both cases most of the
+time is waiting in line, so it grows with the number of buyers. It is not the time that one request
+needs alone.
+
+**A run is valid** only if there was no error, the number of bookings (and of requests, where the
+work is fixed) is the one from the table, and the checking script is green. A run that is not valid
+is kept and shown, and everything stops there. No run is repeated.
+
+**The middle run** is the one with the middle number of requests per second. All its other numbers
+come from the same run.
+
+**The rule.** B is faster than A in a script only if B has more requests per second in all three
+pairs of a round, and the middle run of B has at least 110 percent of the middle run of A. Slower is
+the same the other way round. Everything else is "no clear difference".
+
+- If B is clearly slower in any script, A stays.
+- Otherwise we take B. If it is not clearly faster, the reason is that it opens fewer connections,
+  and not speed.
+
+**What this will not show.** How fast the live service is: it has a tenth of a processor, and its
+database is in another machine. How the service behaves when buyers come at their own pace: here
+nobody thinks between two requests.
