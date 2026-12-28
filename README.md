@@ -105,6 +105,10 @@ The races and the big runs. Each one writes its result file anew:
     ./race/run.sh fixes
     ./race/run.sh big
 
+One load run with k6 that does not count. It shows its numbers and writes no file:
+
+    ./load/run.sh try rush B
+
 Stop everything with `docker compose down`.
 
 ## What does not work yet
@@ -118,7 +122,10 @@ Stop everything with `docker compose down`.
 - When many people log in at once, some of them get the answer "try again" (503). The free server is
   small.
 - There is no page. The answers are plain JSON.
-- How many requests per second it can answer has not been measured.
+- How many requests per second the live service can answer has not been measured. The load runs were
+  made on a laptop, against Docker: [the report](results/load_connections.txt) and [the
+  method](docs/decisions.md), entries 24 to 26. The live server has a tenth of a processor, so it is
+  much slower. A table for this page comes later in stage 4.
 
 ## What it will not do
 

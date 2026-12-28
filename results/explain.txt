@@ -1,0 +1,150 @@
+EXPLAIN ANALYZE of the statements that matter (python -m load.explain)
+
+Date:      2026-12-28 19:58 UTC
+Commit:    90aa406
+Tables:    as before every load run, and 40 buyers hold the seats 1 to 720
+
+--- The map of the big hall
+
+SELECT seats.id, seats.row_name AS row, seats.number, CASE WHEN seats.booked THEN %(param_1)s::VARCHAR WHEN (seats.held_until > now()) THEN %(param_2)s::VARCHAR ELSE %(param_3)s::VARCHAR END AS state 
+FROM seats 
+WHERE seats.show_id = %(show_id_1)s::BIGINT ORDER BY seats.row_name, seats.number
+
+Index Scan using seats_show_id_row_name_number_key on seats  (cost=0.29..793.18 rows=5000 width=46) (actual time=0.003..0.363 rows=5000 loops=1)
+  Index Cond: (show_id = '1'::bigint)
+  Buffers: shared hit=528
+Planning Time: 0.008 ms
+Execution Time: 0.452 ms
+
+--- The hold of a free seat
+
+UPDATE seats SET hold_id=%(hold_id)s::UUID, held_until=(clock_timestamp() + %(clock_timestamp_1)s) FROM shows WHERE seats.id = %(id_1)s::BIGINT AND seats.booked IS false AND (seats.held_until IS NULL OR seats.held_until <= clock_timestamp()) AND shows.id = seats.show_id AND shows.starts_at > clock_timestamp() RETURNING seats.held_until
+
+Update on seats  (cost=8.32..13.25 rows=1 width=36) (actual time=0.013..0.028 rows=1 loops=1)
+  Buffers: shared hit=19
+  ->  Hash Join  (cost=8.32..13.25 rows=1 width=36) (actual time=0.003..0.018 rows=1 loops=1)
+        Hash Cond: (shows.id = seats.show_id)
+        Buffers: shared hit=7
+        ->  Seq Scan on shows  (cost=0.00..4.76 rows=61 width=14) (actual time=0.001..0.011 rows=184 loops=1)
+              Filter: (starts_at > clock_timestamp())
+              Buffers: shared hit=2
+        ->  Hash  (cost=8.31..8.31 rows=1 width=14) (actual time=0.002..0.002 rows=1 loops=1)
+              Buckets: 1024  Batches: 1  Memory Usage: 9kB
+              Buffers: shared hit=5
+              ->  Index Scan using seats_pkey on seats  (cost=0.29..8.31 rows=1 width=14) (actual time=0.001..0.002 rows=1 loops=1)
+                    Index Cond: (id = '721'::bigint)
+                    Filter: ((booked IS FALSE) AND ((held_until IS NULL) OR (held_until <= clock_timestamp())))
+                    Buffers: shared hit=5
+Planning:
+  Buffers: shared hit=12
+Planning Time: 0.026 ms
+Execution Time: 0.032 ms
+
+--- The hold of a free seat
+
+INSERT INTO holds (id, seat_id, buyer_id, started_at, ends_at) VALUES (%(id)s::UUID, %(seat_id)s::BIGINT, %(buyer_id)s::BIGINT, %(started_at)s::TIMESTAMP WITH TIME ZONE, %(ends_at)s::TIMESTAMP WITH TIME ZONE)
+
+Insert on holds  (cost=0.00..0.01 rows=0 width=0) (actual time=0.003..0.003 rows=0 loops=1)
+  Buffers: shared hit=4
+  ->  Result  (cost=0.00..0.01 rows=1 width=48) (actual time=0.000..0.000 rows=1 loops=1)
+Planning Time: 0.003 ms
+Trigger for constraint holds_seat_id_fkey: time=0.009 calls=1
+Trigger for constraint holds_buyer_id_fkey: time=0.003 calls=1
+Execution Time: 0.017 ms
+
+--- The hold of a taken seat
+
+UPDATE seats SET hold_id=%(hold_id)s::UUID, held_until=(clock_timestamp() + %(clock_timestamp_1)s) FROM shows WHERE seats.id = %(id_1)s::BIGINT AND seats.booked IS false AND (seats.held_until IS NULL OR seats.held_until <= clock_timestamp()) AND shows.id = seats.show_id AND shows.starts_at > clock_timestamp() RETURNING seats.held_until
+
+Update on seats  (cost=8.32..13.25 rows=1 width=36) (actual time=0.002..0.002 rows=0 loops=1)
+  Buffers: shared hit=4
+  ->  Hash Join  (cost=8.32..13.25 rows=1 width=36) (actual time=0.002..0.002 rows=0 loops=1)
+        Hash Cond: (shows.id = seats.show_id)
+        Buffers: shared hit=4
+        ->  Seq Scan on shows  (cost=0.00..4.76 rows=61 width=14) (actual time=0.001..0.001 rows=1 loops=1)
+              Filter: (starts_at > clock_timestamp())
+              Buffers: shared hit=1
+        ->  Hash  (cost=8.31..8.31 rows=1 width=14) (actual time=0.001..0.001 rows=0 loops=1)
+              Buckets: 1024  Batches: 1  Memory Usage: 8kB
+              Buffers: shared hit=3
+              ->  Index Scan using seats_pkey on seats  (cost=0.29..8.31 rows=1 width=14) (actual time=0.001..0.001 rows=0 loops=1)
+                    Index Cond: (id = '1'::bigint)
+                    Filter: ((booked IS FALSE) AND ((held_until IS NULL) OR (held_until <= clock_timestamp())))
+                    Rows Removed by Filter: 1
+                    Buffers: shared hit=3
+Planning:
+  Buffers: shared hit=12
+Planning Time: 0.025 ms
+Execution Time: 0.005 ms
+
+--- Refused buyer, question 1: is it their own hold?
+
+SELECT seats.hold_id, seats.held_until 
+FROM seats JOIN holds ON holds.id = seats.hold_id 
+WHERE seats.id = %(id_1)s::BIGINT AND holds.buyer_id = %(buyer_id_1)s::BIGINT AND seats.booked IS false AND seats.held_until > clock_timestamp()
+
+Nested Loop  (cost=0.56..17.45 rows=1 width=24) (actual time=0.002..0.002 rows=0 loops=1)
+  Buffers: shared hit=6
+  ->  Index Scan using seats_pkey on seats  (cost=0.29..8.31 rows=1 width=24) (actual time=0.001..0.001 rows=1 loops=1)
+        Index Cond: (id = '1'::bigint)
+        Filter: ((booked IS FALSE) AND (held_until > clock_timestamp()))
+        Buffers: shared hit=3
+  ->  Index Scan using holds_pkey on holds  (cost=0.28..8.29 rows=1 width=16) (actual time=0.001..0.001 rows=0 loops=1)
+        Index Cond: (id = seats.hold_id)
+        Filter: (buyer_id = '2'::bigint)
+        Rows Removed by Filter: 1
+        Buffers: shared hit=3
+Planning:
+  Buffers: shared hit=6
+Planning Time: 0.026 ms
+Execution Time: 0.004 ms
+
+--- Refused buyer, question 2: why not?
+
+SELECT shows.starts_at <= clock_timestamp() AS anon_1 
+FROM shows JOIN seats ON shows.id = seats.show_id 
+WHERE seats.id = %(id_1)s::BIGINT
+
+Hash Join  (cost=8.32..12.66 rows=1 width=1) (actual time=0.004..0.014 rows=1 loops=1)
+  Hash Cond: (shows.id = seats.show_id)
+  Buffers: shared hit=5
+  ->  Seq Scan on shows  (cost=0.00..3.84 rows=184 width=16) (actual time=0.001..0.006 rows=184 loops=1)
+        Buffers: shared hit=2
+  ->  Hash  (cost=8.31..8.31 rows=1 width=8) (actual time=0.002..0.002 rows=1 loops=1)
+        Buckets: 1024  Batches: 1  Memory Usage: 9kB
+        Buffers: shared hit=3
+        ->  Index Scan using seats_pkey on seats  (cost=0.29..8.31 rows=1 width=8) (actual time=0.001..0.001 rows=1 loops=1)
+              Index Cond: (id = '1'::bigint)
+              Buffers: shared hit=3
+Planning:
+  Buffers: shared hit=12
+Planning Time: 0.041 ms
+Execution Time: 0.018 ms
+
+--- /shows: the next 14 evenings
+
+SELECT shows.id, shows.title, shows.starts_at, (SELECT count(*) AS count_1 
+FROM seats 
+WHERE seats.show_id = shows.id AND CASE WHEN seats.booked THEN %(param_1)s::VARCHAR WHEN (seats.held_until > now()) THEN %(param_2)s::VARCHAR ELSE %(param_3)s::VARCHAR END = %(param_4)s::VARCHAR) AS free_seats 
+FROM shows 
+WHERE shows.hall = %(hall_1)s::VARCHAR AND shows.starts_at > now() ORDER BY shows.starts_at 
+ LIMIT %(param_5)s::INTEGER
+
+Limit  (cost=0.15..4334.64 rows=14 width=40) (actual time=0.025..0.290 rows=14 loops=1)
+  Buffers: shared hit=73
+  ->  Index Scan using shows_hall_starts_at_key on shows  (cost=0.15..56658.13 rows=183 width=40) (actual time=0.025..0.289 rows=14 loops=1)
+        Index Cond: ((hall = 'small'::text) AND (starts_at > now()))
+        Buffers: shared hit=73
+        SubPlan 1
+          ->  Aggregate  (cost=309.50..309.51 rows=1 width=8) (actual time=0.020..0.020 rows=1 loops=14)
+                Buffers: shared hit=71
+                ->  Bitmap Heap Scan on seats  (cost=5.99..309.50 rows=1 width=0) (actual time=0.004..0.015 rows=200 loops=14)
+                      Recheck Cond: (show_id = shows.id)
+                      Filter: ((CASE WHEN booked THEN 'booked'::character varying WHEN (held_until > now()) THEN 'held'::character varying ELSE 'free'::character varying END)::text = 'free'::text)
+                      Heap Blocks: exact=34
+                      Buffers: shared hit=71
+                      ->  Bitmap Index Scan on seats_show_id_row_name_number_key  (cost=0.00..5.99 rows=226 width=0) (actual time=0.003..0.003 rows=200 loops=14)
+                            Index Cond: (show_id = shows.id)
+                            Buffers: shared hit=37
+Planning Time: 0.017 ms
+Execution Time: 0.294 ms

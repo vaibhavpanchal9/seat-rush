@@ -9,7 +9,8 @@ and the order of cutting (part 9). Every decision is in `docs/decisions.md`.
 Stages 0 to 3 of 7 are done and live. Since 27 December 2026 the service is live at
 https://seat-rush.onrender.com. Buyers can make an account there, hold a seat and confirm the hold.
 The checking script was green on the live tables on 27 December. Stage 4 is being built on the
-branch `stage-4`: the load runs first (4.1 to 4.5), then the seat map in Redis, and the limits.
+branch `stage-4`. The load runs are done (4.1 to 4.5), and the service keeps 15 database connections.
+This is not live yet. Next come the seat map in Redis (4.6) and the limits.
 
 Built so far: the six tables with their Alembic step, the seeds for both halls, reading (`/shows`,
 one show, its seats), compressed answers, the start as one process, accounts, the checking script,

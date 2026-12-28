@@ -674,3 +674,36 @@ others it was 0.28 or less.
 **What this does not show.** Whether it matters on the live service. There every new connection goes
 to a database on another machine and is encrypted, so opening one should cost more than here. That
 was not measured.
+
+## 27. EXPLAIN ANALYZE: no index is missing (29 December 2026)
+
+`load/explain.py` lets Postgres explain the statements that the service really sends. The big hall
+is there, 40 buyers hold 720 seats, and all rows are already in the memory. The whole output is in
+`results/explain.txt`.
+
+| Statement | How Postgres finds the rows | Time in Postgres |
+|---|---|---|
+| The map of the big hall, 5,000 seats | index of the seats (show, row, number), already in the right order, so nothing is sorted | 0.452 ms |
+| The hold of a free seat | the seat by its primary key, and all 184 shows are read | 0.032 ms, and 0.017 ms for the row in `holds` |
+| The hold of a taken seat | the same | 0.005 ms |
+| Refused buyer, question 1: own hold? | seat and hold by their primary keys | 0.004 ms |
+| Refused buyer, question 2: why not? | the seat by its primary key, and all 184 shows are read | 0.018 ms |
+| `/shows`, 14 evenings | index of the shows (hall, start), then the same index of the seats for each evening | 0.294 ms |
+
+**What we see.** Every seat and every hold is found by an index. Only the table of shows is read
+whole, because it has 184 rows on 2 pages, and for so little that is the cheapest way. So no index
+is missing, and none is changed.
+
+**Where the time of the map goes.** In the middle run of browsing with B the service used 1.14
+processors for 64.0 maps in a second. That is about 18 ms of processor time for one map, and
+Postgres needs less than half a millisecond to find the seats. Most of the work is in Python: 5,000
+rows become objects, then JSON, then gzip. So a copy in Redis (4.6) helps only if it saves this work
+too, and not only the question to Postgres.
+
+**A mistake on the way.** In my first try all holds belonged to one buyer. Then Postgres read the
+whole table of holds for question 1, and it looked like a missing index. With 40 buyers, as in the
+sale, it uses the primary key.
+
+**What this does not show.** Times under load, when statements wait for each other, and times when
+the rows are not in the memory. On the live service the way to the database and back is longer than
+all these times.
