@@ -29,6 +29,8 @@ one_run() { # script, round, version, file
   LOAD_SCRIPT=warmup compose run --rm -T k6 > "$temporary/warmup" 2>&1
   sleep "$PAUSE"
 
+  LOW_POWER_MODE=$(low_power_mode)
+  export LOW_POWER_MODE
   LOAD_SCRIPT=$script compose create k6
   WATCH="$(compose ps -q service) $(compose ps -q postgres) $(compose ps -aq k6)"
   export WATCH
@@ -60,6 +62,13 @@ else
 fi
 export COMMIT MACHINE
 
+# In Low Power Mode the Mac is slower on purpose. Some Macs call the setting powermode: 1 is low.
+low_power_mode() {
+  local value
+  value=$(pmset -g 2> /dev/null | awk '$1 == "lowpowermode" || $1 == "powermode" { print $2 }')
+  case $value in 0 | 2) echo off ;; 1) echo on ;; *) echo unknown ;; esac
+}
+
 case "${1:-}" in
   try)
     compose build service race
@@ -76,6 +85,9 @@ case "${1:-}" in
     if [ "$(uname)" = Darwin ]; then
       if ! pmset -g batt | grep -q "AC Power"; then
         echo "The charger is not in." >&2 && exit 1
+      fi
+      if [ "$(low_power_mode)" != off ]; then
+        echo "Low Power Mode must be off. It is: $(low_power_mode)." >&2 && exit 1
       fi
       caffeinate -is -w $$ & # the Mac stays awake until this script ends
     fi

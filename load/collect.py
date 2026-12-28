@@ -19,6 +19,8 @@ from app.check import count_cases, one_moment
 from app.db import engine
 from app.tables import bookings
 
+TOGETHER = 50  # percent, see entry 24 of the log
+
 WORK = json.loads((Path(__file__).parent / "work.json").read_text())
 
 
@@ -58,6 +60,11 @@ def what_is_wrong(run: dict) -> list[str]:
         wrong.append(f"{run['wrong_answers']} wrong answers")
     if sum(run["errors"].values()) != run["wrong_answers"]:
         wrong.append("not every wrong answer was written down")
+    if run["script"] == "rush" and (run["together_percent"] or 0) < TOGETHER:
+        wrong.append(
+            "the buyers were not together: in the middle wave the slowest hold took "
+            f"{run['together_percent'] or 0:.0f} percent of the time of the wave"
+        )
     if run["requests"] == 0:
         wrong.append("no requests")
     if run["planned_requests"] not in (None, run["requests"]):
@@ -89,6 +96,7 @@ def collect(about: dict, lines: list[str]) -> dict:
         "requests_per_second": requests / seconds if seconds else 0,
         "kinds": k6["kinds"],
         "wrong_answers": k6["wrong_answers"],
+        "together_percent": k6.get("together_percent"),
         "errors": dict(errors),
         "new_connections": watch["connections"],
         "processors_used": {
@@ -117,6 +125,7 @@ def main() -> None:
         "date": f"{datetime.now(UTC):%Y-%m-%d %H:%M} UTC",
         "commit": os.environ["COMMIT"],
         "machine": os.environ["MACHINE"],
+        "low_power_mode": os.environ["LOW_POWER_MODE"],
         "processors_in_docker": os.cpu_count(),
         "software": {
             "k6": "2.4.0",

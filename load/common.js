@@ -20,6 +20,7 @@ for (const kind of Object.keys(RIGHT)) {
   }
 }
 const errors = new Counter('wrong_answers');
+const together = new Trend('together'); // one number for each wave of the rush, see allHold()
 const clock = new Trend('clock'); // from the first request (smallest) to the last answer (largest)
 
 // One measured request. An error also writes a line, so that load/collect.py can count each kind.
@@ -37,14 +38,21 @@ export function ask(kind, method, path, body, token, headers = {}) {
 }
 
 // Many buyers ask for the same seat at the same moment. Gives back their answers, in their order.
+//
+// Were they really together? Then the slowest one waited about as long as the whole wave took. If k6
+// sends them in small groups, everyone waits only a short part of it. load/collect.py looks at that.
 export function allHold(seat, tokens) {
   const requests = tokens.map((token) => {
     const params = { headers: { Authorization: `Bearer ${token}` }, responseType: 'text' };
     return ['POST', `${SERVICE}/seats/${seat}/hold`, null, params];
   });
-  clock.add(Date.now());
+  const begin = Date.now();
   const answers = http.batch(requests);
-  clock.add(Date.now());
+  const end = Date.now();
+  clock.add(begin);
+  clock.add(end);
+  const slowest = Math.max(...answers.map((answer) => answer.timings.duration));
+  together.add((100 * slowest) / (end - begin));
   answers.forEach((answer) => count('hold', answer));
   return answers;
 }
@@ -91,8 +99,10 @@ export function confirm(seat, held, token) {
 
 export const shared = {
   discardResponseBodies: true,
-  batch: 200, // how many requests of one http.batch may be on their way together
-  batchPerHost: 200,
+  // How many requests of one http.batch may be on their way together. Without these two lines k6
+  // sends only 6 at once to one server, and the rush is no rush.
+  batch: work.rush.buyers,
+  batchPerHost: work.rush.buyers,
   setupTimeout: '120s',
   summaryTrendStats: ['min', 'med', 'p(95)', 'p(99)', 'max', 'count'],
 };
@@ -119,6 +129,7 @@ export function handleSummary(data) {
     begin_ms: value('clock', 'min'),
     end_ms: value('clock', 'max'),
     wrong_answers: value('wrong_answers', 'count'),
+    together_percent: data.metrics.together ? value('together', 'med') : null,
     kinds,
   };
   return { stdout: `${JSON.stringify({ k6: numbers })}\n` };

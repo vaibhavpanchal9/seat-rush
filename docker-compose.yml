@@ -114,6 +114,7 @@ services:
       TOKEN_KEY: only-for-the-tests-and-never-for-the-live-service
       COMMIT: ${COMMIT:-unknown} # race/run.sh sets these two
       MACHINE: ${MACHINE:-unknown}
+      LOW_POWER_MODE: ${LOW_POWER_MODE:-unknown} # only load/run.sh knows it
     volumes:
       - ./results:/srv/results # the only folder of this computer that a container can write to
     depends_on:

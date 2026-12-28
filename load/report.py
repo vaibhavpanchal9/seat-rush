@@ -70,6 +70,18 @@ def kind_lines(run: dict) -> list[str]:
     return lines
 
 
+def together_line(runs: list[dict]) -> list[str]:
+    """Only for the rush: whether the buyers of a wave were together."""
+    shares = [
+        f"{run['version']}{run['round']} {run['together_percent']:.0f}"
+        for run in runs
+        if run.get("together_percent") is not None
+    ]
+    if not shares:
+        return []
+    return ["", f"The slowest hold in percent of its wave, middle wave: {', '.join(shares)}"]
+
+
 def problems(runs: list[dict]) -> list[str]:
     lines = []
     for run in runs:
@@ -80,7 +92,7 @@ def problems(runs: list[dict]) -> list[str]:
 
 
 def script_part(title: str, runs: list[dict]) -> list[str]:
-    lines = ["", title, "", HEAD, *map(run_line, runs), *problems(runs)]
+    lines = ["", title, "", HEAD, *map(run_line, runs), *together_line(runs), *problems(runs)]
     by_version = {name: [run for run in runs if run["version"] == name] for name in "AB"}
     by_version = {name: found for name, found in by_version.items() if found}
     if any(len(found) != 3 for found in by_version.values()):
@@ -107,6 +119,7 @@ def report(runs: list[dict]) -> list[str]:
     first = runs[0]
     dates = sorted(run["date"] for run in runs)
     software = ", ".join(f"{name} {number}" for name, number in first["software"].items())
+    low_power = ", ".join(sorted({run["low_power_mode"] for run in runs}))
     commits = ", ".join(sorted({run["commit"] for run in runs}))
     lines = [
         "The load runs: the number of database connections (entry 24 in docs/decisions.md)",
@@ -115,6 +128,7 @@ def report(runs: list[dict]) -> list[str]:
         f"Commit:    {commits}",
         f"Machine:   {first['machine']}. Docker has {first['processors_in_docker']} processors.",
         "           The buyers, the service and Postgres run on this one machine.",
+        f"           Low Power Mode: {low_power}.",
         f"Software:  {software}",
         "Versions:  A as built: 5 connections are kept, up to 10 extra ones are thrown away",
         "           after use. B: 15 are kept, no extra ones.",

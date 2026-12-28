@@ -533,6 +533,12 @@ of each version, and a rehearsal of all 21 runs with a tenth of the work or less
 of 60 seats opened 635 new connections. With B, one of 70 seats opened none. No script showed a clear
 difference in speed.
 
+Later the rush was tried three more times with each version, on battery and with Low Power Mode on.
+A had 532, 351 and 406 requests per second, and B had 350, 365 and 344. The pairs do not agree.
+After the last run a program of macOS that analyses photos was using more than one processor. So
+these trials say nothing about speed. They show how much this Mac varies, and why the runs that
+count need the charger and a quiet Mac.
+
 **The tool.** k6 2.4.0 in Docker, in the same network as the service, with its usage report off. No
 load goes to the live service.
 
@@ -553,7 +559,8 @@ confirmed.
 
 **Before each run.** The tables of the test database are set back, the service is started anew, a
 warm-up of 5 seconds loads the map and does not count, and then there is a pause of 60 seconds,
-because this Mac has no fan. The charger is in, and nothing else runs.
+because this Mac has no fan. The charger is in, and nothing else runs. The script refuses to start
+without the charger or in Low Power Mode, and the result file says which mode it was.
 
 **The order.** Three runs of each script and version, in turns: A, B, A, B, A, B. In Vaibhav's trial
 the same version was 13 percent slower a few minutes later, so all of A first would be unfair.
@@ -572,6 +579,15 @@ needs alone.
 **A run is valid** only if there was no error, the number of bookings (and of requests, where the
 work is fixed) is the one from the table, and the checking script is green. A run that is not valid
 is kept and shown, and everything stops there. No run is repeated.
+
+**A guard for the rush.** `http.batch()` in k6 does not send 200 requests together by itself:
+without two options it sends only 6 at once to one server. Then the rush is no rush. Vaibhav saw in
+a trial that B then even looked slower than A. Our scripts set both options to the number of buyers.
+To prove it in every run, the time of the slowest hold of a wave is divided by the time of the whole
+wave. If all are together, the last one waits as long as the wave takes. The middle of these numbers
+must be at least 50 percent, or the run is not valid. In Vaibhav's trials it was about 12 percent
+with 6 at once and about 100 percent with 200. Here a rush with the default options had 6 percent
+and was refused, and the six trials with both options had between 99 and 100 percent.
 
 **The middle run** is the one with the middle number of requests per second. All its other numbers
 come from the same run.

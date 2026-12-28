@@ -125,6 +125,8 @@ def test_busy_between_two_samples():
 
 
 GOOD = {
+    "script": "rush",
+    "together_percent": 50,
     "k6_exit_code": 0,
     "wrong_answers": 0,
     "errors": {},
@@ -155,6 +157,13 @@ def test_a_good_run_is_valid():
 )
 def test_a_run_that_is_not_valid(changed, reason):
     assert what_is_wrong(GOOD | changed) == [reason]
+
+
+@pytest.mark.parametrize("percent", [49.9, 12, None])
+def test_a_rush_that_is_not_together_is_not_valid(percent):
+    [reason] = what_is_wrong(GOOD | {"together_percent": percent})
+    assert reason.startswith("the buyers were not together")
+    assert what_is_wrong(GOOD | {"script": "sale", "together_percent": None}) == []
 
 
 def test_the_planned_bookings_follow_from_the_list():
@@ -221,6 +230,8 @@ def test_the_report_shows_every_run_and_every_problem():
         "date": "2026-12-28 10:00 UTC",
         "commit": "abc1234",
         "machine": "a Mac",
+        "low_power_mode": "off",
+        "together_percent": 98.0,
         "processors_in_docker": 10,
         "software": {"k6": "2.4.0"},
         "requests": 10,
@@ -236,6 +247,8 @@ def test_the_report_shows_every_run_and_every_problem():
     text = "\n".join(report(good))
     assert "A 101.0, B 121.0 requests per second (+19.8 percent)" in text
     assert "The rule says about B: faster." in text
+    assert "Low Power Mode: off." in text
+    assert "middle wave: A1 98, B1 98, A2 98, B2 98, A3 98, B3 98" in text
 
     good[4] |= {"not_valid_because": ["2 wrong answers"], "errors": {"hold: answer 503": 2}}
     text = "\n".join(report(good))
