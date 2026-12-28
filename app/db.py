@@ -6,7 +6,7 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine
 
-# DATABASE_URL is the address, just as Neon gives it. The engine keeps a few connections open and
+# DATABASE_URL is the address, just as Neon gives it. The engine keeps some connections open and
 # lends them out. With pool_pre_ping it tests a connection before it lends it: Neon closes idle ones
 # after five quiet minutes, and without the test the next request would fail.
 #
@@ -15,9 +15,10 @@ from sqlalchemy import create_engine
 # values of a query, like the hash of a password.
 #
 # The pool keeps this many connections open. If all are lent out, it opens this many extra ones, and
-# throws each of them away after use. Together they are the most that are open at one time.
-KEPT = int(os.environ.get("DB_CONNECTIONS_KEPT") or 5)
-EXTRA = int(os.environ.get("DB_CONNECTIONS_EXTRA") or 10)
+# throws each of them away after use. Together they are the most that are open at one time. With 0
+# extra ones, a request waits until a connection comes back. Entry 26 of the log says why.
+KEPT = int(os.environ.get("DB_CONNECTIONS_KEPT") or 15)
+EXTRA = int(os.environ.get("DB_CONNECTIONS_EXTRA") or 0)
 
 engine = create_engine(
     os.environ["DATABASE_URL"],

@@ -640,3 +640,37 @@ So only browsing and logging in take 30 seconds.
 **What this does not catch.** A program that begins only after the look. Then the number of the run
 shows it, but the run counts. Very short programs that begin and end between two looks are not seen
 at all. And the heat of the Mac is not measured.
+
+## 26. The service keeps 15 database connections (29 December 2026)
+
+All 21 runs of entry 24 were valid, with no error, and none was repeated. The report is
+`results/load_connections.txt`. These are the middle runs, in requests per second:
+
+| Script | A: 5 kept, 10 extra | B: 15 kept | Difference | Pairs in which B was faster | The rule says about B |
+|---|---|---|---|---|---|
+| Rush | 824.7 | 836.6 | +1.4 percent | 2 of 3 | no clear difference |
+| Sale | 168.7 | 161.3 | -4.3 percent | 2 of 3 | no clear difference |
+| Browsing | 69.4 | 64.0 | -7.8 percent | 0 of 3 | no clear difference |
+
+So by the rule B is the default now. **Not because of speed:** it was not faster anywhere by the
+rule. The reason is that it opens fewer connections. In the rush A opened 786 to 878 new ones in
+each run, in the sale 80 to 110, in browsing 11 to 37, and B opened none.
+
+**What speaks against B.** In browsing B was slower in all three pairs. The middle runs are less
+than 10 percent apart, so the rule does not count it. But it is the one script where all pairs say
+the same, and it may be real. We do not know a reason. The rule was made before the runs, so it
+stays.
+
+**Who is at the limit: the service.** In the rush it used 1.3 processors, in the sale and in
+browsing 1.1 to 1.2, although Docker has 10. Postgres used at most 0.32 and k6 0.11. The service is
+one Python process, and Python runs its own code on one processor at a time. So more connections
+cannot help much. Logging in is different: there the service used 4.2 processors, because 4 hashes
+are made at the same time and hashing does not hold up the rest of Python.
+
+**How quiet the Mac was.** The script had to wait before 6 of the 21 runs, 20 times in all. In one
+run, rush A in round 1, the other programs used 0.58 processors, which is more than 0.5. In all
+others it was 0.28 or less.
+
+**What this does not show.** Whether it matters on the live service. There every new connection goes
+to a database on another machine and is encrypted, so opening one should cost more than here. That
+was not measured.

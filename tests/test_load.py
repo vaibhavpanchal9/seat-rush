@@ -60,7 +60,7 @@ def test_reset_gives_the_same_start_every_time():
 
 @pytest.mark.parametrize(
     ("kept", "extra", "expected"),
-    [(None, None, "5 10"), ("", "", "5 10"), ("15", "0", "15 0")],
+    [(None, None, "15 0"), ("", "", "15 0"), ("5", "10", "5 10")],
 )
 def test_the_number_of_connections_is_a_setting(kept, extra, expected):
     settings = {"DB_CONNECTIONS_KEPT": kept, "DB_CONNECTIONS_EXTRA": extra}
