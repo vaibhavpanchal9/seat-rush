@@ -13,8 +13,16 @@ from sqlalchemy import create_engine
 # A request borrows a connection inside its own function, "with engine.connect()", and never through
 # Depends. Entry 9 of the log says why. With hide_parameters an error in the log does not show the
 # values of a query, like the hash of a password.
+#
+# The pool keeps this many connections open. If all are lent out, it opens this many extra ones, and
+# throws each of them away after use. Together they are the most that are open at one time.
+KEPT = int(os.environ.get("DB_CONNECTIONS_KEPT") or 5)
+EXTRA = int(os.environ.get("DB_CONNECTIONS_EXTRA") or 10)
+
 engine = create_engine(
     os.environ["DATABASE_URL"],
+    pool_size=KEPT,
+    max_overflow=EXTRA,
     pool_pre_ping=True,
     hide_parameters=True,
     connect_args={"connect_timeout": 5},

@@ -1,0 +1,255 @@
+"""The load runs: the reset, the settings, the numbers of a run, and the rule for A and B."""
+
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from sqlalchemy import create_engine, func, select
+
+from app.db import engine
+from app.tables import bookings, buyers, holds, idempotency_keys, seats, shows
+from load.collect import WORK, busy, collect, planned, what_is_wrong
+from load.report import compare, middle, report
+from load.reset import reset
+from tests.database import add_booking, add_buyer, add_hold, add_show
+
+# --- The reset ------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "postgresql://owner:secret@cloud.invalid/neondb?sslmode=require",
+        "postgresql://seatrush@cloud.invalid:5432/seatrush_test",
+        "postgresql://seatrush@postgres:5432/seatrush_test?host=cloud.invalid",  # this host wins
+        "postgresql://seatrush@postgres:5432/seatrush",  # in Docker, but not for tests
+    ],
+)
+def test_reset_refuses_every_other_database(address):
+    with pytest.raises(SystemExit, match="Only the test database in Docker"):
+        reset(create_engine(address))
+
+
+def test_reset_gives_the_same_start_every_time():
+    with engine.begin() as connection:
+        _, [seat] = add_show(connection)
+        buyer = add_buyer(connection, "from the last run")
+        add_booking(connection, seat, add_hold(connection, seat, buyer), buyer)
+
+    reset(engine)
+
+    with engine.connect() as connection:
+
+        def count(table, *where):
+            return connection.scalar(select(func.count()).select_from(table).where(*where))
+
+        assert [count(table) for table in (holds, bookings, idempotency_keys)] == [0, 0, 0]
+        assert count(seats, seats.c.booked | seats.c.held_until.is_not(None)) == 0
+        assert count(seats, seats.c.show_id == 1) == 5000
+        assert count(shows) > 180  # the evenings of the small hall are there too
+        names = connection.scalars(select(buyers.c.name).order_by(buyers.c.id)).all()
+        assert names == [f"buyer-{n}" for n in range(1, 201)]
+
+
+# --- The settings and the scripts -----------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("kept", "extra", "expected"),
+    [(None, None, "5 10"), ("", "", "5 10"), ("15", "0", "15 0")],
+)
+def test_the_number_of_connections_is_a_setting(kept, extra, expected):
+    settings = {"DB_CONNECTIONS_KEPT": kept, "DB_CONNECTIONS_EXTRA": extra}
+    environment = {name: value for name, value in os.environ.items() if name not in settings}
+    environment |= {name: value for name, value in settings.items() if value is not None}
+    code = "from app.db import engine as e; print(e.pool.size(), e.pool._max_overflow)"
+    shown = subprocess.run(
+        [sys.executable, "-c", code], env=environment, capture_output=True, text=True, check=True
+    )
+    assert shown.stdout.strip() == expected
+
+
+def test_the_scripts_know_only_the_service_in_docker():
+    scripts = "".join(path.read_text() for path in Path("load").glob("*.js"))
+    assert re.findall(r"https?://[^'\"`\s]+", scripts) == ["http://service:8000"]
+
+
+def test_the_work_fits_the_hall_and_the_buyers():
+    sale = WORK["sale"]
+    assert sale["different"] < sale["buyers"] <= 200  # so some buyers meet at a seat
+    assert sale["rounds"] * sale["different"] <= 5000
+    assert WORK["rush"]["buyers"] == 200
+
+
+# --- The numbers of one run -----------------------------------------------------------------------
+
+
+def k6_line(**changed):
+    hold = {"requests": 8, "answers": {"201": 2, "409": 6}}
+    numbers = {"begin_ms": 1000, "end_ms": 3000, "wrong_answers": 0, "kinds": {"hold": hold}}
+    return json.dumps({"k6": numbers | changed})
+
+
+# The service uses 2 processors all the time, the others use nothing.
+SAMPLES = [
+    {"ms": ms, "service": ms / 500, "postgres": 1.0, "k6": 0.5} for ms in range(0, 4001, 100)
+]
+WATCH = json.dumps({"watch": {"connections": 7, "samples": SAMPLES}})
+
+
+def test_the_time_is_from_the_first_request_to_the_last_answer():
+    run = collect({"script": "rush"}, [k6_line(), "ready", WATCH])
+
+    assert (run["requests"], run["seconds"], run["requests_per_second"]) == (8, 2.0, 4.0)
+    assert run["new_connections"] == 7
+    assert run["processors_used"] == {"service": pytest.approx(2), "postgres": 0, "k6": 0}
+
+
+def test_every_kind_of_error_is_counted():
+    lines = ["LOAD-ERROR hold 503 1503", "LOAD-ERROR hold 0 1050", "LOAD-ERROR hold 503 1503"]
+    run = collect({"script": "rush"}, [k6_line(wrong_answers=3), WATCH, *lines])
+
+    assert run["errors"] == {
+        "hold: answer 503, k6 error code 1503": 2,
+        "hold: answer 0, k6 error code 1050": 1,
+    }
+
+
+def test_busy_between_two_samples():
+    samples = [{"ms": 0, "k6": 0.0}, {"ms": 1000, "k6": 1.0}, {"ms": 2000, "k6": 4.0}]
+    assert busy(samples, "k6", 500, 1500) == pytest.approx(2.0)  # half of 1 and half of 3
+
+
+GOOD = {
+    "k6_exit_code": 0,
+    "wrong_answers": 0,
+    "errors": {},
+    "requests": 100,
+    "planned_requests": 100,
+    "bookings": 5,
+    "planned_bookings": 5,
+    "check": {"a seat sold twice": 0},
+}
+
+
+def test_a_good_run_is_valid():
+    assert what_is_wrong(GOOD) == []
+    assert what_is_wrong(GOOD | {"planned_requests": None}) == []
+
+
+@pytest.mark.parametrize(
+    ("changed", "reason"),
+    [
+        ({"k6_exit_code": 99}, "k6 ended with 99"),
+        ({"wrong_answers": 1, "errors": {"x": 1}}, "1 wrong answers"),
+        ({"errors": {"x": 1}}, "not every wrong answer was written down"),
+        ({"requests": 99}, "99 requests instead of 100"),
+        ({"requests": 0, "planned_requests": None}, "no requests"),
+        ({"bookings": 4}, "4 bookings instead of 5"),
+        ({"check": {"a seat sold twice": 1}}, "the checking script is red"),
+    ],
+)
+def test_a_run_that_is_not_valid(changed, reason):
+    assert what_is_wrong(GOOD | changed) == [reason]
+
+
+def test_the_planned_bookings_follow_from_the_list():
+    rush, sale = WORK["rush"], WORK["sale"]
+    # The same list as in load/sale.js, written down seat by seat.
+    wanted = [
+        turn * sale["different"] + buyer % sale["different"] + 1
+        for turn in range(sale["rounds"])
+        for buyer in range(sale["buyers"])
+    ]
+    bookings_of_sale = len(set(wanted))
+    assert len(wanted) > bookings_of_sale  # with repeats
+    assert planned("sale") == (bookings_of_sale, 2 * len(wanted) + bookings_of_sale)
+    assert planned("rush") == (rush["seats"], (rush["buyers"] + 1) * rush["seats"])
+    assert planned("browse") == planned("login") == (0, None)
+
+
+# --- The rule -------------------------------------------------------------------------------------
+
+
+def runs(*speeds, version="A", **changed):
+    return [
+        {"round": n, "version": version, "requests_per_second": speed, "not_valid_because": []}
+        | changed
+        for n, speed in enumerate(speeds, start=1)
+    ]
+
+
+def test_the_middle_run_is_one_whole_run():
+    three = runs(300, 100, 200)
+    assert middle(three) is three[2]
+
+
+@pytest.mark.parametrize("speeds", [(100, 200), (100, 200, 300, 400)])
+def test_the_middle_needs_three_runs(speeds):
+    with pytest.raises(ValueError, match="three runs"):
+        middle(runs(*speeds))
+
+
+@pytest.mark.parametrize(
+    ("a", "b", "expected"),
+    [
+        ((100, 100, 100), (110, 110, 110), "faster"),  # exactly 10 percent
+        ((100, 100, 100), (109, 109, 109), "no clear difference"),
+        ((110, 110, 110), (100, 100, 100), "slower"),
+        ((109, 109, 109), (100, 100, 100), "no clear difference"),
+        ((100, 100, 200), (150, 150, 199), "no clear difference"),  # the third pair disagrees
+        ((200, 100, 100), (199, 80, 80), "slower"),
+        ((100, 100, 100), (150, 150, 100), "no clear difference"),  # the third pair is equal
+    ],
+)
+def test_the_rule_for_a_and_b(a, b, expected):
+    assert compare(runs(*a), runs(*b, version="B")) == expected
+
+
+def test_a_run_that_is_not_valid_is_never_compared():
+    with pytest.raises(ValueError, match="not valid"):
+        compare(runs(1, 1, 1), runs(2, 2, 2, not_valid_because=["1 wrong answers"]))
+
+
+def test_the_report_shows_every_run_and_every_problem():
+    a_whole_run = {
+        "script": "rush",
+        "date": "2026-12-28 10:00 UTC",
+        "commit": "abc1234",
+        "machine": "a Mac",
+        "processors_in_docker": 10,
+        "software": {"k6": "2.4.0"},
+        "requests": 10,
+        "seconds": 1.0,
+        "bookings": 1,
+        "wrong_answers": 0,
+        "errors": {},
+        "new_connections": 3,
+        "processors_used": {"service": 1.0, "postgres": 0.5, "k6": 0.1},
+        "kinds": {},
+    }
+    good = runs(100, 101, 102, **a_whole_run) + runs(120, 121, 122, version="B", **a_whole_run)
+    text = "\n".join(report(good))
+    assert "A 101.0, B 121.0 requests per second (+19.8 percent)" in text
+    assert "The rule says about B: faster." in text
+
+    good[4] |= {"not_valid_because": ["2 wrong answers"], "errors": {"hold: answer 503": 2}}
+    text = "\n".join(report(good))
+    assert "B, round 2: NOT VALID: 2 wrong answers" in text
+    assert "B, round 2: 2 times hold: answer 503" in text
+    assert "The rule says nothing, because a run is not valid." in text
+
+
+# --- No token gets out ----------------------------------------------------------------------------
+
+
+def test_no_file_in_results_contains_a_token():
+    # A token is three parts with dots between them, and the first one always begins with eyJ.
+    files = [path for path in Path("results").rglob("*") if path.is_file()]
+    assert files
+    found = [str(path) for path in files if re.search(r"eyJ[\w-]{10,}\.", path.read_text())]
+    assert found == []

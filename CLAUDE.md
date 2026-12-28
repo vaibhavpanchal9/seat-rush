@@ -8,8 +8,8 @@ and the order of cutting (part 9). Every decision is in `docs/decisions.md`.
 
 Stages 0 to 3 of 7 are done and live. Since 27 December 2026 the service is live at
 https://seat-rush.onrender.com. Buyers can make an account there, hold a seat and confirm the hold.
-The checking script was green on the live tables on 27 December. Stage 4 is being built on the branch
-`stage-4`: the load runs first (4.1 to 4.5), then the seat map in Redis, and the limits.
+The checking script was green on the live tables on 27 December. Stage 4 is being built on the
+branch `stage-4`: the load runs first (4.1 to 4.5), then the seat map in Redis, and the limits.
 
 Built so far: the six tables with their Alembic step, the seeds for both halls, reading (`/shows`,
 one show, its seats), compressed answers, the start as one process, accounts, the checking script,
@@ -35,6 +35,7 @@ CI runs lint and all tests on every push of every branch. Then it starts the liv
 | The checking script | `app/check.py` |
 | The simple hold with its mistake, fix A, the races and the big runs. Not in the live image | `race/` |
 | What they wrote. A test holds the README to these files | `results/` |
+| The load runs: k6 scripts, their fixed work, the reset, the report. Not in the live image | `load/` |
 | Emptying the test database and filling it with a few rows | `tests/database.py` |
 
 ## Commands
@@ -46,6 +47,8 @@ Everything runs in Docker. Nothing uses the Python of the computer.
 | Lint and all tests, inside the image | `docker compose run --rm test` |
 | Only some tests | `docker compose run --rm test pytest -k health` |
 | The races and the big runs. Each writes one file into `results/`. Commit first | `./race/run.sh simple`, `fixes` or `big` |
+| One load run that does not count. It writes no file | `./load/run.sh try rush A` |
+| All measured load runs. Only when Vaibhav says so, with the charger in. Commit first | `./load/run.sh all` |
 | Check the tables of the service in Docker | `docker compose run --rm app python -m app.check` |
 | The same for the live tables. Only Vaibhav runs it, and it asks for the address | `./check-live.sh` |
 | Start the service, Postgres and Redis | `docker compose up`, then open http://127.0.0.1:8010/shows |

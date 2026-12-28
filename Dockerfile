@@ -1,6 +1,6 @@
 # Three stages:
 #   base  Python and the packages of the service
-#   test  base, plus the tools for lint and tests, and the race
+#   test  base, plus the tools for lint and tests, the race and the load runs
 #   live  base, plus the service. It is last, so a plain "docker build ." makes this one.
 
 FROM python:3.12.16-slim-trixie AS base
@@ -17,6 +17,7 @@ RUN pip install --no-cache-dir --no-deps -r requirements-dev.txt && pip check
 COPY pyproject.toml .
 COPY app ./app
 COPY race ./race
+COPY load ./load
 COPY tests ./tests
 # A test compares the numbers in the README with the result files.
 COPY README.md .

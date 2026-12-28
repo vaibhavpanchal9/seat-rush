@@ -2,6 +2,7 @@
 # Lint and all tests, inside the image:              docker compose run --rm test
 #
 # The races and their result files:                  ./race/run.sh
+# The load runs:                                     ./load/run.sh
 #
 # Every port is bound to 127.0.0.1, so only this computer can reach it.
 
@@ -90,13 +91,16 @@ services:
       redis:
         condition: service_healthy
 
-  # The service once more, for the big runs: the live image, but with the test database.
+  # The service once more, for the big runs and the load runs: the live image, but with the test
+  # database.
   service:
     extends: app
     profiles: ["race"]
     environment:
       DATABASE_URL: postgresql://seatrush@postgres:5432/seatrush_test
       TOKEN_KEY: only-for-the-tests-and-never-for-the-live-service
+      DB_CONNECTIONS_KEPT: ${DB_CONNECTIONS_KEPT:-} # load/run.sh sets these two. Empty: as built
+      DB_CONNECTIONS_EXTRA: ${DB_CONNECTIONS_EXTRA:-}
     ports: !reset []
 
   race:
@@ -116,6 +120,28 @@ services:
       postgres:
         condition: service_healthy
 
+  # The load runs. k6 plays the buyers. It reaches the service by its name, never over the internet.
+  k6:
+    image: grafana/k6:2.4.0
+    profiles: ["load"]
+    command: ["run", "--quiet", "/load/${LOAD_SCRIPT:-warmup}.js"]
+    environment:
+      K6_NO_USAGE_REPORT: "true"
+    volumes:
+      - ./load:/load:ro
+
+  # Watches how busy the three containers are during a run. Linux counts that for each container in
+  # a folder, which is only readable here.
+  watch:
+    extends: race
+    profiles: ["load"]
+    cgroup: host
+    environment:
+      WATCH: ${WATCH:-} # the ids of the containers
+    volumes:
+      - /sys/fs/cgroup:/cgroup:ro
+
 volumes:
   postgres-data:
+
 

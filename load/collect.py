@@ -1,0 +1,138 @@
+"""After a load run: put its numbers together, look at the tables, and say if the run is valid.
+
+It reads the lines of k6 and of load/watch.py, and prints one JSON document. load/run.sh writes it
+to a file.
+"""
+
+import json
+import os
+import platform
+import sys
+from collections import Counter
+from datetime import UTC, datetime
+from importlib.metadata import version
+from pathlib import Path
+
+from sqlalchemy import func, select, text
+
+from app.check import count_cases, one_moment
+from app.db import engine
+from app.tables import bookings
+
+WORK = json.loads((Path(__file__).parent / "work.json").read_text())
+
+
+def planned(script: str) -> tuple[int, int | None]:
+    """How many bookings there must be, and how many requests. None: that depends on the speed."""
+    if script == "rush":
+        seats = WORK["rush"]["seats"]
+        return seats, WORK["rush"]["buyers"] * seats + seats
+    if script == "sale":
+        rounds = WORK["sale"]["rounds"]
+        booked = rounds * WORK["sale"]["different"]
+        return booked, 2 * rounds * WORK["sale"]["buyers"] + booked
+    return 0, None
+
+
+def busy(samples: list[dict], name: str, begin_ms: float, end_ms: float) -> float:
+    """How many processors this container used between the first request and the last answer."""
+
+    def used_at(moment: float) -> float:
+        earlier = [sample for sample in samples if sample["ms"] <= moment] or samples[:1]
+        later = [sample for sample in samples if sample["ms"] > moment] or samples[-1:]
+        a, b = earlier[-1], later[0]
+        if a["ms"] == b["ms"]:
+            return a[name]
+        share = (moment - a["ms"]) / (b["ms"] - a["ms"])
+        return a[name] + min(max(share, 0), 1) * (b[name] - a[name])
+
+    return (used_at(end_ms) - used_at(begin_ms)) / ((end_ms - begin_ms) / 1000)
+
+
+def what_is_wrong(run: dict) -> list[str]:
+    """Why this run is not valid. Empty: it is. The rule is in the log."""
+    wrong = []
+    if run["k6_exit_code"] != 0:
+        wrong.append(f"k6 ended with {run['k6_exit_code']}")
+    if run["wrong_answers"]:
+        wrong.append(f"{run['wrong_answers']} wrong answers")
+    if sum(run["errors"].values()) != run["wrong_answers"]:
+        wrong.append("not every wrong answer was written down")
+    if run["requests"] == 0:
+        wrong.append("no requests")
+    if run["planned_requests"] not in (None, run["requests"]):
+        wrong.append(f"{run['requests']} requests instead of {run['planned_requests']}")
+    if run["bookings"] != run["planned_bookings"]:
+        wrong.append(f"{run['bookings']} bookings instead of {run['planned_bookings']}")
+    if any(run["check"].values()):
+        wrong.append("the checking script is red")
+    return wrong
+
+
+def collect(about: dict, lines: list[str]) -> dict:
+    """Everything about one run, except for what the tables say."""
+    found: dict = {"k6": {"begin_ms": 0, "end_ms": 0, "wrong_answers": 0, "kinds": {}}}
+    errors: Counter[str] = Counter()
+    for line in lines:
+        if line.startswith("LOAD-ERROR "):
+            kind, status, code = line.split()[1:]
+            errors[f"{kind}: answer {status}, k6 error code {code}"] += 1
+        elif line.startswith("{"):
+            found |= json.loads(line)
+    k6, watch = found["k6"], found["watch"]
+    seconds = (k6["end_ms"] - k6["begin_ms"]) / 1000
+    requests = sum(kind["requests"] for kind in k6["kinds"].values())
+    planned_bookings, planned_requests = planned(about["script"])
+    return about | {
+        "requests": requests,
+        "seconds": seconds,
+        "requests_per_second": requests / seconds if seconds else 0,
+        "kinds": k6["kinds"],
+        "wrong_answers": k6["wrong_answers"],
+        "errors": dict(errors),
+        "new_connections": watch["connections"],
+        "processors_used": {
+            name: busy(watch["samples"], name, k6["begin_ms"], k6["end_ms"]) if seconds else 0
+            for name in ("service", "postgres", "k6")
+        },
+        "planned_requests": planned_requests,
+        "planned_bookings": planned_bookings,
+    }
+
+
+def main() -> None:
+    script, number, name, kept, extra, exit_code = sys.argv[1:]
+    with one_moment(engine) as connection:
+        in_tables = {
+            "bookings": connection.scalar(select(func.count()).select_from(bookings)),
+            "check": count_cases(connection),
+        }
+        postgres = connection.scalar(text("SHOW server_version")).split()[0]
+    about = {
+        "script": script,
+        "round": int(number),
+        "version": name,
+        "connections_kept": int(kept),
+        "connections_extra": int(extra),
+        "date": f"{datetime.now(UTC):%Y-%m-%d %H:%M} UTC",
+        "commit": os.environ["COMMIT"],
+        "machine": os.environ["MACHINE"],
+        "processors_in_docker": os.cpu_count(),
+        "software": {
+            "k6": "2.4.0",
+            "Postgres": postgres,
+            "Python": platform.python_version(),
+            "FastAPI": version("fastapi"),
+            "uvicorn": version("uvicorn"),
+            "SQLAlchemy": version("SQLAlchemy"),
+            "psycopg": version("psycopg"),
+        },
+        "k6_exit_code": int(exit_code),
+    }
+    run = collect(about, sys.stdin.read().splitlines()) | in_tables
+    run["not_valid_because"] = what_is_wrong(run)
+    print(json.dumps(run, indent=1))
+
+
+if __name__ == "__main__":
+    main()

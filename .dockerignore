@@ -1,7 +1,8 @@
-# Nothing gets into an image unless it is named here. The folders app, race, results and tests go in
-# whole, except for the names at the end. So a file with secrets must never lie in those four.
+# Nothing gets into an image unless it is named here. The folders app, load, race, results and tests
+# go in whole, except for the names at the end. So a file with secrets must never lie in those five.
 *
 !app
+!load
 !race
 !results
 !tests

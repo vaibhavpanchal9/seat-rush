@@ -1,0 +1,125 @@
+// What the four scripts share: asking and counting, logging in, and the numbers at the end.
+import http from 'k6/http';
+import { Counter, Trend } from 'k6/metrics';
+
+export const work = JSON.parse(open('./work.json'));
+export const SHOW = 1; // load/reset.py makes the big hall first: show 1, with the seats 1 to 5000
+const SERVICE = 'http://service:8000';
+const PASSWORD = 'only-for-the-load-runs'; // of the made-up buyers in Docker, see load/reset.py
+
+// The right answers for each kind of request. Everything else is an error, also no answer at all.
+// By itself k6 counts every 409 as failed. Here it is right: somebody else has the seat.
+const RIGHT = { map: [200], hold: [200, 201, 409], confirm: [201], login: [200] };
+
+const times = {};
+const answers = {};
+for (const kind of Object.keys(RIGHT)) {
+  times[kind] = new Trend(`time_${kind}`);
+  for (const status of RIGHT[kind]) {
+    answers[`${kind} ${status}`] = new Counter(`answers_${kind}_${status}`);
+  }
+}
+const errors = new Counter('wrong_answers');
+const clock = new Trend('clock'); // from the first request (smallest) to the last answer (largest)
+
+// One measured request. An error also writes a line, so that load/collect.py can count each kind.
+export function ask(kind, method, path, body, token, headers = {}) {
+  const params = { headers: { ...headers }, responseType: kind === 'map' ? 'none' : 'text' };
+  if (token) params.headers.Authorization = `Bearer ${token}`;
+  if (kind === 'map') params.headers['Accept-Encoding'] = 'gzip'; // like a browser
+  if (body) params.headers['Content-Type'] = 'application/json';
+
+  clock.add(Date.now());
+  const answer = http.request(method, SERVICE + path, body ? JSON.stringify(body) : null, params);
+  clock.add(Date.now());
+  count(kind, answer);
+  return answer;
+}
+
+// Many buyers ask for the same seat at the same moment. Gives back their answers, in their order.
+export function allHold(seat, tokens) {
+  const requests = tokens.map((token) => {
+    const params = { headers: { Authorization: `Bearer ${token}` }, responseType: 'text' };
+    return ['POST', `${SERVICE}/seats/${seat}/hold`, null, params];
+  });
+  clock.add(Date.now());
+  const answers = http.batch(requests);
+  clock.add(Date.now());
+  answers.forEach((answer) => count('hold', answer));
+  return answers;
+}
+
+function count(kind, answer) {
+  times[kind].add(answer.timings.duration);
+  const packed = kind !== 'map' || answer.headers['Content-Encoding'] === 'gzip';
+  if (RIGHT[kind].includes(answer.status) && packed) {
+    answers[`${kind} ${answer.status}`].add(1);
+  } else {
+    errors.add(1);
+    console.error(`LOAD-ERROR ${kind} ${answer.status} ${answer.error_code}`);
+  }
+}
+
+export function credentials(number) {
+  return { name: `buyer-${number}`, password: PASSWORD };
+}
+
+// Before the measuring: the tokens of the first buyers. Only 4 log in at the same time, because the
+// service makes only 4 hashes at a time and lets nobody wait longer than 2 seconds.
+export function tokens(count) {
+  const found = [];
+  for (let first = 1; first <= count; first += 4) {
+    const batch = [];
+    for (let number = first; number < first + 4 && number <= count; number++) {
+      const headers = { 'Content-Type': 'application/json' };
+      const body = JSON.stringify(credentials(number));
+      batch.push(['POST', `${SERVICE}/auth/login`, body, { headers, responseType: 'text' }]);
+    }
+    for (const answer of http.batch(batch)) {
+      if (answer.status !== 200) throw new Error(`setup: a login answered ${answer.status}`);
+      found.push(answer.json('access_token'));
+    }
+  }
+  return found;
+}
+
+// The winner of a seat confirms the hold.
+export function confirm(seat, held, token) {
+  const key = { 'Idempotency-Key': `load-${seat}` };
+  ask('confirm', 'POST', `/holds/${held.json('hold_id')}/confirm`, null, token, key);
+}
+
+export const shared = {
+  discardResponseBodies: true,
+  batch: 200, // how many requests of one http.batch may be on their way together
+  batchPerHost: 200,
+  setupTimeout: '120s',
+  summaryTrendStats: ['min', 'med', 'p(95)', 'p(99)', 'max', 'count'],
+};
+
+// k6 gives everything it knows, also the tokens from setup(). Only these numbers go out.
+export function handleSummary(data) {
+  const value = (name, key) => (data.metrics[name] ? data.metrics[name].values[key] : 0);
+  const kinds = {};
+  for (const kind of Object.keys(RIGHT)) {
+    if (!value(`time_${kind}`, 'count')) continue;
+    kinds[kind] = {
+      requests: value(`time_${kind}`, 'count'),
+      middle_ms: value(`time_${kind}`, 'med'),
+      slowest_5_percent_ms: value(`time_${kind}`, 'p(95)'),
+      slowest_1_percent_ms: value(`time_${kind}`, 'p(99)'),
+      answers: {},
+    };
+    for (const status of RIGHT[kind]) {
+      const count = value(`answers_${kind}_${status}`, 'count');
+      if (count) kinds[kind].answers[status] = count;
+    }
+  }
+  const numbers = {
+    begin_ms: value('clock', 'min'),
+    end_ms: value('clock', 'max'),
+    wrong_answers: value('wrong_answers', 'count'),
+    kinds,
+  };
+  return { stdout: `${JSON.stringify({ k6: numbers })}\n` };
+}
