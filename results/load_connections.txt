@@ -1,0 +1,81 @@
+The load runs: the number of database connections (docs/decisions.md, 24 and 25)
+
+Date:      2026-12-28 19:10 UTC to 2026-12-28 19:54 UTC
+Commit:    c91472b
+Machine:   Apple M4, macOS 27.3.1. Docker has 10 processors.
+           The buyers, the service and Postgres run on this one machine.
+           Low Power Mode: off.
+Software:  k6 2.4.0, Postgres 16.16, Python 3.12.16, FastAPI 0.168.5, uvicorn 0.58.0, SQLAlchemy 2.1.10, psycopg 3.3.11
+Versions:  A as built: 5 connections are kept, up to 10 extra ones are thrown away
+           after use. B: 15 are kept, no extra ones.
+Busy:      how many processors a container used on average. 1.00 is one whole processor.
+Others:    how many processors the other programs of the Mac used during the run, without
+           Docker. Waited: how often the script found them too busy before the run.
+Order:     A, B in round 1, B, A in round 2, A, B in round 3.
+Times:     many buyers ask at the same time and wait in line. So the waiting time grows
+           with the number of buyers. It is not the time that one request needs alone.
+Runs:      one file for each in results/load/, also with the checking script's counts.
+
+The rush: all buyers want one seat after the other
+
+version  round  requests  seconds  requests/s  bookings  errors  new connections  busy: service  Postgres    k6  others  waited  valid
+A            1     14070     16.8       838.0        70       0              807           1.34      0.32  0.11    0.58       3    yes
+B            1     14070     16.9       834.7        70       0                0           1.35      0.23  0.11    0.28       3    yes
+A            2     14070     17.1       824.7        70       0              786           1.34      0.31  0.11    0.09       0    yes
+B            2     14070     16.8       838.4        70       0                0           1.34      0.22  0.11    0.13       0    yes
+A            3     14070     17.3       814.3        70       0              878           1.33      0.32  0.11    0.05       1    yes
+B            3     14070     16.8       836.6        70       0                0           1.35      0.23  0.11    0.06       1    yes
+
+The slowest hold in percent of its wave, middle wave: A1 100, B1 100, A2 99, B2 100, A3 100, B3 99
+  A, round 1: the other programs used 0.58 processors during this run. That is a lot.
+
+The middle run (A round 2, B round 3):
+  A  hold     middle   152.9 ms   slowest 5 percent from   234.9 ms   slowest 1 percent from   249.7 ms   70 times 201, 13930 times 409
+  A  confirm  middle     2.9 ms   slowest 5 percent from     3.5 ms   slowest 1 percent from     4.0 ms   70 times 201
+  B  hold     middle   151.4 ms   slowest 5 percent from   232.5 ms   slowest 1 percent from   245.3 ms   70 times 201, 13930 times 409
+  B  confirm  middle     2.5 ms   slowest 5 percent from     3.2 ms   slowest 1 percent from     4.3 ms   70 times 201
+The middle runs: A 824.7, B 836.6 requests per second (+1.4 percent). The rule says about B: no clear difference.
+
+The sale: map, hold and confirm in the big hall
+
+version  round  requests  seconds  requests/s  bookings  errors  new connections  busy: service  Postgres    k6  others  waited  valid
+A            1      2520     14.9       168.7       720       0               80           1.18      0.13  0.04    0.06       0    yes
+B            1      2520     15.6       161.3       720       0                0           1.18      0.12  0.03    0.06       0    yes
+A            2      2520     14.9       168.9       720       0               88           1.19      0.14  0.04    0.08       0    yes
+B            2      2520     14.8       170.6       720       0                0           1.19      0.12  0.04    0.06       0    yes
+A            3      2520     16.3       154.4       720       0              110           1.17      0.13  0.03    0.12       0    yes
+B            3      2520     16.2       155.3       720       0                0           1.18      0.11  0.03    0.10       8    yes
+
+The middle run (A round 1, B round 1):
+  A  map      middle   303.7 ms   slowest 5 percent from   583.0 ms   slowest 1 percent from   770.8 ms   900 times 200
+  A  hold     middle   233.0 ms   slowest 5 percent from   396.0 ms   slowest 1 percent from   485.6 ms   720 times 201, 180 times 409
+  A  confirm  middle   286.8 ms   slowest 5 percent from   455.8 ms   slowest 1 percent from   553.8 ms   720 times 201
+  B  map      middle   312.9 ms   slowest 5 percent from   572.2 ms   slowest 1 percent from   761.1 ms   900 times 200
+  B  hold     middle   248.3 ms   slowest 5 percent from   398.6 ms   slowest 1 percent from   501.1 ms   720 times 201, 180 times 409
+  B  confirm  middle   308.9 ms   slowest 5 percent from   472.8 ms   slowest 1 percent from   550.8 ms   720 times 201
+The middle runs: A 168.7, B 161.3 requests per second (-4.3 percent). The rule says about B: no clear difference.
+
+Browsing: the map of the big hall
+
+version  round  requests  seconds  requests/s  bookings  errors  new connections  busy: service  Postgres    k6  others  waited  valid
+A            1      2115     30.5        69.4         0       0               37           1.16      0.08  0.02    0.11       0    yes
+B            1      1929     30.6        63.1         0       0                0           1.14      0.07  0.02    0.06       4    yes
+A            2      2116     30.5        69.4         0       0               26           1.15      0.08  0.02    0.04       0    yes
+B            2      1955     30.5        64.0         0       0                0           1.14      0.07  0.02    0.07       0    yes
+A            3      2013     30.5        66.0         0       0               11           1.14      0.08  0.02    0.10       0    yes
+B            3      1952     30.5        64.0         0       0                0           1.14      0.07  0.02    0.10       0    yes
+
+The middle run (A round 1, B round 3):
+  A  map      middle   704.4 ms   slowest 5 percent from  1010.6 ms   slowest 1 percent from  1217.6 ms   2115 times 200
+  B  map      middle   765.2 ms   slowest 5 percent from  1119.0 ms   slowest 1 percent from  1411.0 ms   1952 times 200
+The middle runs: A 69.4, B 64.0 requests per second (-7.8 percent). The rule says about B: no clear difference.
+
+Logging in. Measured only as built
+
+version  round  requests  seconds  requests/s  bookings  errors  new connections  busy: service  Postgres    k6  others  waited  valid
+A            1      8082     30.2       267.7         0       0               11           4.25      0.08  0.10    0.05       0    yes
+A            2      8087     30.2       267.9         0       0               14           4.24      0.08  0.10    0.05       0    yes
+A            3      8034     30.2       266.1         0       0               12           4.24      0.08  0.10    0.04       0    yes
+
+The middle run (A round 1):
+  A  login    middle   185.9 ms   slowest 5 percent from   193.5 ms   slowest 1 percent from   197.3 ms   8082 times 200
