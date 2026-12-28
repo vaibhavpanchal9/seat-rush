@@ -4,12 +4,16 @@
 #   ./load/run.sh all                 all measured runs, by the method in the log
 #   ./load/run.sh try SCRIPT VERSION  one run that does not count. Shows its numbers, writes no file
 #
-# SCRIPT: rush, sale, browse or login. VERSION: A (5 connections kept, 10 extra) or B (15 and 0).
-set -euo pipefail
+# SCRIPT: rush, sale, browse or login. VERSION of the seat map: A (made anew for every request),
+# R (a copy in Redis) or M (a copy in the memory of the service).
+set -Eeuo pipefail
+# If a command fails, the script ends. This says which one it was.
+trap 'echo "run.sh ends: line $LINENO failed: $BASH_COMMAND" >&2' ERR
 cd "$(dirname "$0")/.."
 
 PAUSE=${PAUSE:-60} # seconds without work before a run. This Mac has no fan
 ROUNDS=3
+RESULTS=results/seat_map # the series before, about the connections, is in results/load
 LIMIT=0.5 # a run that counts begins only if the other programs use at most this many processors
 compose() { docker compose --progress quiet --profile load --profile race "$@"; }
 temporary=$(mktemp -d)
@@ -37,8 +41,9 @@ wait_for_a_quiet_mac() {
 one_run() { # script, round, version, file
   local script=$1 round=$2 version=$3 file=$4 exit_code=0
   case $version in
-    A) export DB_CONNECTIONS_KEPT=5 DB_CONNECTIONS_EXTRA=10 ;;
-    B) export DB_CONNECTIONS_KEPT=15 DB_CONNECTIONS_EXTRA=0 ;;
+    A) export SEAT_MAP_COPY= ;;
+    R) export SEAT_MAP_COPY=redis ;;
+    M) export SEAT_MAP_COPY=memory ;;
     *) echo "There is no version $version." >&2 && exit 1 ;;
   esac
 
@@ -46,7 +51,8 @@ one_run() { # script, round, version, file
   compose rm --stop --force service k6 > /dev/null 2>&1
   compose run --rm -T race python -m load.reset
   compose up --detach --no-build --wait service
-  LOAD_SCRIPT=warmup compose run --rm -T k6 > "$temporary/warmup" 2>&1
+  LOAD_SCRIPT=warmup compose run --rm -T k6 > "$temporary/warmup" 2>&1 ||
+    { echo "The warm-up failed:" >&2 && tail -5 "$temporary/warmup" >&2 && exit 1; }
   sleep "$PAUSE"
   waited=0
   if [ "$round" != 0 ]; then wait_for_a_quiet_mac; fi # round 0 is a trial and does not count
@@ -54,7 +60,8 @@ one_run() { # script, round, version, file
   LOW_POWER_MODE=$(low_power_mode)
   export LOW_POWER_MODE
   LOAD_SCRIPT=$script compose create k6
-  WATCH="$(compose ps -q service) $(compose ps -q postgres) $(compose ps -aq k6)"
+  WATCH="$(compose ps -q service) $(compose ps -q postgres) $(compose ps -q redis)"
+  WATCH="$WATCH $(compose ps -aq k6)"
   export WATCH
   : > "$temporary/watch"
   compose run --rm -T watch python -m load.watch > "$temporary/watch" &
@@ -72,10 +79,11 @@ one_run() { # script, round, version, file
   echo "          the busiest other programs: $(sed 1d "$temporary/others" | paste -sd , -)" >&2
 
   grep -oE 'LOAD-ERROR [a-z]+ [0-9]+ [0-9]+' "$temporary/k6-errors" > "$temporary/errors" || true
+  local pauses
+  pauses=$(compose logs service 2>&1 | grep -c "Nobody asks it" || true)
   cat "$temporary/k6" "$temporary/watch" "$temporary/errors" |
     compose run --rm -T race python -m load.collect "$script" "$round" "$version" \
-      "$DB_CONNECTIONS_KEPT" "$DB_CONNECTIONS_EXTRA" "$exit_code" \
-      "$(head -1 "$temporary/others")" "$waited" > "$file"
+      "$exit_code" "$(head -1 "$temporary/others")" "$waited" "$pauses" > "$file"
   if [ "$exit_code" != 0 ]; then
     grep -v LOAD-ERROR "$temporary/k6-errors" | tail -5 >&2 || true
   fi
@@ -106,8 +114,8 @@ case "${1:-}" in
     if [ -n "$(git status --porcelain)" ]; then
       echo "There are changes that are not committed. Commit them first." >&2 && exit 1
     fi
-    if [ -e results/load ]; then
-      echo "results/load is already there. No run is repeated." >&2 && exit 1
+    if [ -e $RESULTS ]; then
+      echo "$RESULTS is already there. No run is repeated." >&2 && exit 1
     fi
     if [ "$(uname)" = Darwin ]; then
       if ! pmset -g batt | grep -q "AC Power"; then
@@ -123,31 +131,33 @@ case "${1:-}" in
       echo "Other containers are running: $others" >&2 && exit 1
     fi
     compose build service race
-    mkdir -p results/load
-    for script in rush sale browse login; do
+    mkdir -p $RESULTS
+    for script in sale browse; do
       for round in $(seq $ROUNDS); do
-        order="A B"
-        if [ "$round" = 2 ]; then order="B A"; fi # so B does not always get the warmer Mac
+        case $round in # each version goes first once
+          1) order="A R M" ;;
+          2) order="R M A" ;;
+          3) order="M A R" ;;
+        esac
         for version in $order; do
-          if [ $script = login ] && [ $version = B ]; then continue; fi # measured only as built
-          file=results/load/$script-$round-$version.json
+          file=$RESULTS/$script-$round-$version.json
           echo "$(date '+%H:%M:%S')  $script, round $round, version $version"
           one_run $script "$round" $version "$file"
           # A run that is not valid is kept, and everything stops.
           if ! grep -q '"not_valid_because": \[\]' "$file"; then
             echo "This run is not valid:" >&2 && grep -A5 '"not_valid_because"' "$file" >&2
-            compose run --rm -T race python -m load.report > results/load_connections.txt || true
+            compose run --rm -T race python -m load.report seat_map > $RESULTS.txt || true
             exit 1
           fi
         done
       done
     done
     compose build race # the results are inside this image
-    compose run --rm -T race python -m load.report > results/load_connections.txt
-    cat results/load_connections.txt
+    compose run --rm -T race python -m load.report seat_map > $RESULTS.txt
+    cat $RESULTS.txt
     ;;
   *)
-    sed -n '2,8p' "$0" >&2
+    sed -n '2,9p' "$0" >&2
     exit 1
     ;;
 esac

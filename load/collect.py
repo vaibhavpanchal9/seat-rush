@@ -16,7 +16,7 @@ from pathlib import Path
 from sqlalchemy import func, select, text
 
 from app.check import count_cases, one_moment
-from app.db import engine
+from app.db import EXTRA, KEPT, engine
 from app.tables import bookings
 
 TOGETHER = 50  # percent, see entry 24 of the log
@@ -65,6 +65,12 @@ def what_is_wrong(run: dict) -> list[str]:
             "the buyers were not together: in the middle wave the slowest hold took "
             f"{run['together_percent'] or 0:.0f} percent of the time of the wave"
         )
+    if run["version"] == "A" and run["copies"]:
+        wrong.append(f"{run['copies']} seat maps were copies, and version A has none")
+    if run["version"] in ("R", "M") and "map" in run["kinds"] and not run["copies"]:
+        wrong.append("no seat map was a copy")
+    if run["redis_pauses"]:
+        wrong.append(f"Redis failed, and {run['redis_pauses']} times nobody asked it for a while")
     if run["requests"] == 0:
         wrong.append("no requests")
     if run["planned_requests"] not in (None, run["requests"]):
@@ -96,12 +102,13 @@ def collect(about: dict, lines: list[str]) -> dict:
         "requests_per_second": requests / seconds if seconds else 0,
         "kinds": k6["kinds"],
         "wrong_answers": k6["wrong_answers"],
+        "copies": k6.get("copies", 0),
         "together_percent": k6.get("together_percent"),
         "errors": dict(errors),
         "new_connections": watch["connections"],
         "processors_used": {
             name: busy(watch["samples"], name, k6["begin_ms"], k6["end_ms"]) if seconds else 0
-            for name in ("service", "postgres", "k6")
+            for name in ("service", "postgres", "redis", "k6")
         },
         "planned_requests": planned_requests,
         "planned_bookings": planned_bookings,
@@ -109,7 +116,7 @@ def collect(about: dict, lines: list[str]) -> dict:
 
 
 def main() -> None:
-    script, number, name, kept, extra, exit_code, others, waited = sys.argv[1:]
+    script, number, name, exit_code, others, waited, redis_pauses = sys.argv[1:]
     with one_moment(engine) as connection:
         in_tables = {
             "bookings": connection.scalar(select(func.count()).select_from(bookings)),
@@ -120,8 +127,8 @@ def main() -> None:
         "script": script,
         "round": int(number),
         "version": name,
-        "connections_kept": int(kept),
-        "connections_extra": int(extra),
+        "connections_kept": KEPT,
+        "connections_extra": EXTRA,
         "date": f"{datetime.now(UTC):%Y-%m-%d %H:%M} UTC",
         "commit": os.environ["COMMIT"],
         "machine": os.environ["MACHINE"],
@@ -135,10 +142,12 @@ def main() -> None:
             "uvicorn": version("uvicorn"),
             "SQLAlchemy": version("SQLAlchemy"),
             "psycopg": version("psycopg"),
+            "redis-py": version("redis"),
         },
         "k6_exit_code": int(exit_code),
         "other_programs_used": float(others),  # processors of the Mac, see load/mac.sh
         "waited_for_a_quiet_mac": int(waited),
+        "redis_pauses": int(redis_pauses),  # lines in the log of the service, app/redis_client.py
     }
     run = collect(about, sys.stdin.read().splitlines()) | in_tables
     run["not_valid_because"] = what_is_wrong(run)

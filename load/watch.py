@@ -1,4 +1,4 @@
-"""Beside a load run: how much processor time the three containers use, and new connections.
+"""Beside a load run: how much processor time the four containers use, and new connections.
 
 It begins before k6 and ends after it. It writes two lines: "ready", and at the end one with all
 numbers. load/run.sh starts it.
@@ -13,7 +13,7 @@ from sqlalchemy import create_engine, text
 
 from app.db import engine
 
-NAMES = ("service", "postgres", "k6")
+NAMES = ("service", "postgres", "redis", "k6")
 # It asks from the database "postgres", so that its own connection is not counted.
 beside = create_engine(engine.url.set(database="postgres"))
 

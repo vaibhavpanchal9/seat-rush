@@ -1,24 +1,45 @@
-"""Puts all measured load runs into one report. The entries 24 and 25 of the log have the method and
-the rule.
+"""Puts all measured load runs of one series into one report.
 
-    python -m load.report > results/load_connections.txt
+    python -m load.report seat_map > results/seat_map.txt
 
-load/run.sh does this at the end. It reads only the files in results/load/.
+load/run.sh does this at the end. It reads only the files in the folder of the series.
 """
 
 import json
+import sys
 from pathlib import Path
 
-RUNS = Path("results/load")
 SCRIPTS = {
     "rush": "The rush: all buyers want one seat after the other",
     "sale": "The sale: map, hold and confirm in the big hall",
     "browse": "Browsing: the map of the big hall",
     "login": "Logging in. Measured only as built",
 }
+
+# What is different in the two series. The method and the rules are in the log.
+SERIES = {
+    "connections": {
+        "folder": "results/load",
+        "title": "the number of database connections (docs/decisions.md, 24 and 25)",
+        "versions": [
+            "A as built: 5 connections are kept, up to 10 extra ones are thrown away",
+            "after use. B: 15 are kept, no extra ones.",
+        ],
+        "order": "A, B in round 1, B, A in round 2, A, B in round 3.",
+        "pairs": ["AB"],
+    },
+    "seat_map": {
+        "folder": "results/seat_map",
+        "title": "a copy of the seat map (docs/decisions.md, 28)",
+        "versions": [
+            "A: the map is made anew for every request. R: a copy in Redis, for one",
+            "second. M: a copy in the memory of the service, for one second.",
+        ],
+        "order": "A, R, M in round 1, R, M, A in round 2, M, A, R in round 3.",
+        "pairs": ["AR", "AM", "MR"],
+    },
+}
 APART = 110  # the faster middle run has at least 110 percent of the slower one
-
-
 LIMIT = 0.5  # load/run.sh waits before a run if the other programs use more processors
 
 
@@ -46,6 +67,23 @@ def compare(a_runs: list[dict], b_runs: list[dict]) -> str:
     return "no clear difference"
 
 
+def decide(runs: list[dict]) -> str:
+    """Which seat map stays: "A", "R" or "M". The rule is in entry 28 of the log."""
+
+    def clearly_faster(script: str, version: str, than: str) -> bool:
+        found = {
+            name: [run for run in runs if (run["script"], run["version"]) == (script, name)]
+            for name in (version, than)
+        }
+        return compare(found[than], found[version]) == "faster"
+
+    if not any(clearly_faster("browse", version, than="A") for version in "RM"):
+        return "A"
+    if any(clearly_faster(script, "R", than="M") for script in ("sale", "browse")):
+        return "R"
+    return "M"
+
+
 HEAD = (
     "version  round  requests  seconds  requests/s  bookings  errors  new connections  "
     "busy: service  Postgres    k6  others  waited  valid"
@@ -61,6 +99,19 @@ def run_line(run: dict) -> str:
         f"{busy['k6']:>4.2f}  {run['other_programs_used']:>6.2f}  "
         f"{run['waited_for_a_quiet_mac']:>6}  {'no' if run['not_valid_because'] else 'yes':>5}"
     )
+
+
+def copies_lines(runs: list[dict]) -> list[str]:
+    """Only for the seat map: how many of the maps were no copy, and how busy Redis was."""
+    lines = []
+    for run in runs:
+        if "copies" in run and "map" in run["kinds"]:
+            maps = run["kinds"]["map"]["requests"]
+            lines.append(
+                f"  {run['version']}, round {run['round']}: {maps - run['copies']} of {maps} maps "
+                f"were made anew, Redis used {run['processors_used']['redis']:.2f} processors"
+            )
+    return ["", *lines] if lines else []
 
 
 def kind_lines(run: dict) -> list[str]:
@@ -101,9 +152,10 @@ def problems(runs: list[dict]) -> list[str]:
     return lines
 
 
-def script_part(title: str, runs: list[dict]) -> list[str]:
-    lines = ["", title, "", HEAD, *map(run_line, runs), *together_line(runs), *problems(runs)]
-    by_version = {name: [run for run in runs if run["version"] == name] for name in "AB"}
+def script_part(title: str, runs: list[dict], pairs: list[str]) -> list[str]:
+    lines = ["", title, "", HEAD, *map(run_line, runs), *together_line(runs)]
+    lines += [*copies_lines(runs), *problems(runs)]
+    by_version = {name: [run for run in runs if run["version"] == name] for name in "ABRM"}
     by_version = {name: found for name, found in by_version.items() if found}
     if any(len(found) != 3 for found in by_version.values()):
         return [*lines, "", "Not all three runs are there, so there is no middle run."]
@@ -113,26 +165,30 @@ def script_part(title: str, runs: list[dict]) -> list[str]:
     lines += ["", f"The middle run ({names}):"]
     for run in middles.values():
         lines += kind_lines(run)
-    if len(by_version) == 2:
-        if any(run["not_valid_because"] for run in runs):
-            return [*lines, "The rule says nothing, because a run is not valid."]
-        a, b = (middles[name]["requests_per_second"] for name in "AB")
+    if len(by_version) == 1:
+        return lines
+    if any(run["not_valid_because"] for run in runs):
+        return [*lines, "The rule says nothing, because a run is not valid."]
+    for first, second in pairs:
+        a, b = (middles[name]["requests_per_second"] for name in (first, second))
         difference = (b / a - 1) * 100
         lines.append(
-            f"The middle runs: A {a:.1f}, B {b:.1f} requests per second ({difference:+.1f} "
-            f"percent). The rule says about B: {compare(by_version['A'], by_version['B'])}."
+            f"The middle runs: {first} {a:.1f}, {second} {b:.1f} requests per second "
+            f"({difference:+.1f} percent). The rule says about {second}: "
+            f"{compare(by_version[first], by_version[second])}."
         )
     return lines
 
 
-def report(runs: list[dict]) -> list[str]:
+def report(name: str, runs: list[dict]) -> list[str]:
+    series = SERIES[name]
     first = runs[0]
     dates = sorted(run["date"] for run in runs)
     software = ", ".join(f"{name} {number}" for name, number in first["software"].items())
     low_power = ", ".join(sorted({run["low_power_mode"] for run in runs}))
     commits = ", ".join(sorted({run["commit"] for run in runs}))
     lines = [
-        "The load runs: the number of database connections (docs/decisions.md, 24 and 25)",
+        f"The load runs: {series['title']}",
         "",
         f"Date:      {dates[0]} to {dates[-1]}",
         f"Commit:    {commits}",
@@ -140,24 +196,31 @@ def report(runs: list[dict]) -> list[str]:
         "           The buyers, the service and Postgres run on this one machine.",
         f"           Low Power Mode: {low_power}.",
         f"Software:  {software}",
-        "Versions:  A as built: 5 connections are kept, up to 10 extra ones are thrown away",
-        "           after use. B: 15 are kept, no extra ones.",
+        f"Versions:  {series['versions'][0]}",
+        f"           {series['versions'][1]}",
         "Busy:      how many processors a container used on average. 1.00 is one whole processor.",
         "Others:    how many processors the other programs of the Mac used during the run, without",
         "           Docker. Waited: how often the script found them too busy before the run.",
-        "Order:     A, B in round 1, B, A in round 2, A, B in round 3.",
+        f"Order:     {series['order']}",
         "Times:     many buyers ask at the same time and wait in line. So the waiting time grows",
         "           with the number of buyers. It is not the time that one request needs alone.",
-        "Runs:      one file for each in results/load/, also with the checking script's counts.",
+        f"Runs:      one file for each in {series['folder']}/, "
+        "also with the checking script's counts.",
     ]
     for script, title in SCRIPTS.items():
         found = [run for run in runs if run["script"] == script]
         if found:
-            lines += script_part(
-                title, sorted(found, key=lambda run: (run["round"], run["version"]))
-            )
+            found.sort(key=lambda run: (run["round"], run["version"]))
+            lines += script_part(title, found, series["pairs"])
+    if name == "seat_map" and len(runs) == 18 and not any(run["not_valid_because"] for run in runs):
+        lines += ["", f"By the rule of entry 28 this version stays: {decide(runs)}"]
     return lines
 
 
+def read_runs(name: str) -> list[dict]:
+    files = sorted(Path(SERIES[name]["folder"]).glob("*.json"))
+    return [json.loads(path.read_text()) for path in files]
+
+
 if __name__ == "__main__":
-    print("\n".join(report([json.loads(path.read_text()) for path in sorted(RUNS.glob("*.json"))])))
+    print("\n".join(report(sys.argv[1], read_runs(sys.argv[1]))))

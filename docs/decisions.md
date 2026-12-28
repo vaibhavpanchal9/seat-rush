@@ -707,3 +707,77 @@ sale, it uses the primary key.
 **What this does not show.** Times under load, when statements wait for each other, and times when
 the rows are not in the memory. On the live service the way to the database and back is longer than
 all these times.
+
+## 28. A copy of the seat map: three versions, and the rule that chooses (29 December 2026)
+
+This is written and committed before any run that counts (4.6).
+
+**Since today the first half of stage 4 is live**, with 15 kept database connections (entry 26).
+`/health`, `/shows` and one seat map answered once each.
+
+**The three versions.** The setting `SEAT_MAP_COPY` chooses, so one image runs all three.
+
+| Version | Setting | The seat map |
+|---|---|---|
+| A | empty | is made anew for every request, as before |
+| R | `redis` | a copy in Redis |
+| M | `memory` | a copy in the memory of the service |
+
+**What R and M have in common.** The copy is the finished answer, JSON and compressed, because
+almost all the time goes into making it (entry 27). For a client that does not accept gzip it is
+unpacked. It lives for one second after it was made. Only one request makes a new map at a time, and
+the others wait and take the same one. An unknown show answers 404, and nothing is kept. The header
+`X-Seat-Map` says `copy` or `new`.
+
+**A change of the plan.** SPEC.md said that the copy is thrown away when a seat changes. It is not.
+In a trial of Vaibhav on another machine the sale had about 150 requests per second when every hold
+and booking threw the copy away, and about 250 when it simply lived for one second. A map that is a
+second old sells nothing twice, because Postgres decides. The buyer of a seat that is already taken
+gets 409.
+
+**When Redis is in trouble.** redis-py 8.2.1 can try again and again by itself. In Vaibhav's trials
+one question took 4.3 seconds when Redis was stopped, and 7.5 seconds when it hung, even with a time
+limit of 0.3 seconds. A trial here showed that this depends on how the client is made:
+`Redis(host=...)` tries again, and `Redis.from_url(...)`, which we use, does not. We switch it off
+anyway, so that a new version of the package cannot change it. So every question to Redis has a time
+limit, is asked only once, and after any error nobody asks for 5 seconds. One line in the log says
+when such a pause begins. A refused command counts as an error too, for example when the free limit
+is used up. The two time limits are settings, `REDIS_CONNECT_SECONDS` and `REDIS_ANSWER_SECONDS`,
+0.3 seconds each, because the live server may need longer ones. The limits of 4.7 will use the same
+part, `app/redis_client.py`.
+
+**What is measured.** The sale and browsing, three runs of each version, 18 runs in all. Each
+version goes first once: A, R, M in round 1, then R, M, A, then M, A, R. A is measured again, so
+nothing is compared with the runs of entry 26. The method of the entries 24 and 25 stays. The
+results get a folder of their own, `results/seat_map/`.
+
+**The work.** Browsing stays: 50 visitors for 30 seconds. The sale was chosen again, because it
+would be too short with a copy. The fastest version needs at least 10 seconds, and at most half of
+the big hall is sold. Now it is 50 buyers, 100 rounds and 25 different seats in every round: 12,500
+requests and 2,500 bookings. So every seat is wanted by two buyers. With 40 different seats, as
+before, half of the hall is sold after 62 rounds. In trials with Low Power Mode on that took 16
+seconds with M. Without this mode the Mac was almost twice as fast in entry 25, so it would have
+been less than 10.
+
+**A run is also not valid** if A had a copy, if R or M had none, or if Redis failed during the run.
+
+**The rule.** "Clearly faster" means the same as in entry 24: more requests per second in all three
+pairs of a round, and at least 110 percent in the middle runs.
+
+- If neither R nor M is clearly faster than A in browsing, A stays.
+- Otherwise M is taken, unless R is clearly faster than M in the sale or in browsing. The reason: M
+  has fewer parts. It needs no network, no time limit and no command of the free Redis, and nothing
+  happens to the map when Redis is down.
+
+After the runs the other versions are taken out of `app/`. The history keeps them. If M is taken,
+Redis stays in the project for the limits.
+
+**What we know already.** Vaibhav's trial on another machine already pointed to M. Browsing had 26
+requests per second with A, 1,083 with R and 2,026 with M. The sale had 61, 247 and 237. One trial
+of each version here, on battery and in Low Power Mode, pointed the same way in browsing: 34, 1,951
+and 2,835. In the sale R had 509 and M 532. A rehearsal of all 18 runs with tiny work, also in Low
+Power Mode, would have chosen M.
+
+**What this will not show.** Many shows at the same time: every visitor asks for the same map, and
+that is the best case for a copy. Two copies of the service: then M would have two maps, but only
+one copy of the service is planned. And the live service, where Redis is on another machine.

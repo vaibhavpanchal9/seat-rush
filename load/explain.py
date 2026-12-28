@@ -13,7 +13,7 @@ from sqlalchemy import Connection, event, text
 
 from app.booking import hold_seat, own_hold, why_not
 from app.db import engine
-from app.shows import coming_evenings, seat_map
+from app.shows import coming_evenings, seats_of_show
 from load.reset import reset
 
 HELD = 720
@@ -70,7 +70,7 @@ def main() -> None:
     print(f"Tables:    as before every load run, and 40 buyers hold the seats 1 to {HELD}")
 
     parts = {
-        "The map of the big hall": lambda: seat_map(1),
+        "The map of the big hall": lambda: seats_of_show(1),
         "The hold of a free seat": in_transaction(hold_seat, HELD + 1, 2),
         "The hold of a taken seat": in_transaction(hold_seat, 1, 2),
         "Refused buyer, question 1: is it their own hold?": in_transaction(own_hold, 1, 2),

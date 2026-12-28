@@ -13,7 +13,7 @@ from sqlalchemy import create_engine, func, select
 from app.db import engine
 from app.tables import bookings, buyers, holds, idempotency_keys, seats, shows
 from load.collect import WORK, busy, collect, planned, what_is_wrong
-from load.report import LIMIT, compare, middle, report
+from load.report import LIMIT, compare, copies_lines, decide, middle, read_runs, report
 from load.reset import reset
 from tests.database import add_booking, add_buyer, add_hold, add_show
 
@@ -81,7 +81,7 @@ def test_the_scripts_know_only_the_service_in_docker():
 def test_the_work_fits_the_hall_and_the_buyers():
     sale = WORK["sale"]
     assert sale["different"] < sale["buyers"] <= 200  # so some buyers meet at a seat
-    assert sale["rounds"] * sale["different"] <= 5000
+    assert sale["rounds"] * sale["different"] <= 2500  # at most half of the hall
     assert WORK["rush"]["buyers"] == 200
 
 
@@ -95,9 +95,8 @@ def k6_line(**changed):
 
 
 # The service uses 2 processors all the time, the others use nothing.
-SAMPLES = [
-    {"ms": ms, "service": ms / 500, "postgres": 1.0, "k6": 0.5} for ms in range(0, 4001, 100)
-]
+NOTHING = {"postgres": 1.0, "redis": 1.0, "k6": 0.5}
+SAMPLES = [{"ms": ms, "service": ms / 500} | NOTHING for ms in range(0, 4001, 100)]
 WATCH = json.dumps({"watch": {"connections": 7, "samples": SAMPLES}})
 
 
@@ -106,7 +105,12 @@ def test_the_time_is_from_the_first_request_to_the_last_answer():
 
     assert (run["requests"], run["seconds"], run["requests_per_second"]) == (8, 2.0, 4.0)
     assert run["new_connections"] == 7
-    assert run["processors_used"] == {"service": pytest.approx(2), "postgres": 0, "k6": 0}
+    assert run["processors_used"] == {
+        "service": pytest.approx(2),
+        "postgres": 0,
+        "redis": 0,
+        "k6": 0,
+    }
 
 
 def test_every_kind_of_error_is_counted():
@@ -126,6 +130,10 @@ def test_busy_between_two_samples():
 
 GOOD = {
     "script": "rush",
+    "version": "A",
+    "copies": 0,
+    "redis_pauses": 0,
+    "kinds": {"hold": {}},
     "together_percent": 50,
     "k6_exit_code": 0,
     "wrong_answers": 0,
@@ -157,6 +165,26 @@ def test_a_good_run_is_valid():
 )
 def test_a_run_that_is_not_valid(changed, reason):
     assert what_is_wrong(GOOD | changed) == [reason]
+
+
+MAPS = {"script": "browse", "kinds": {"map": {}}}
+
+
+@pytest.mark.parametrize(
+    ("changed", "reason"),
+    [
+        ({"version": "A", "copies": 3}, "3 seat maps were copies, and version A has none"),
+        ({"version": "R", "copies": 0}, "no seat map was a copy"),
+        ({"version": "M", "copies": 0}, "no seat map was a copy"),
+        (
+            {"version": "R", "copies": 3, "redis_pauses": 1},
+            "Redis failed, and 1 times nobody asked it for a while",
+        ),
+    ],
+)
+def test_a_run_that_did_not_measure_its_version_is_not_valid(changed, reason):
+    assert what_is_wrong(GOOD | MAPS | changed) == [reason]
+    assert what_is_wrong(GOOD | MAPS | {"version": "R", "copies": 3}) == []
 
 
 @pytest.mark.parametrize("percent", [49.9, 12, None])
@@ -246,7 +274,7 @@ def test_the_report_shows_every_run_and_every_problem():
         "waited_for_a_quiet_mac": 0,
     }
     good = runs(100, 101, 102, **a_whole_run) + runs(120, 121, 122, version="B", **a_whole_run)
-    text = "\n".join(report(good))
+    text = "\n".join(report("connections", good))
     assert "A 101.0, B 121.0 requests per second (+19.8 percent)" in text
     assert "The rule says about B: faster." in text
     assert "Low Power Mode: off." in text
@@ -256,11 +284,50 @@ def test_the_report_shows_every_run_and_every_problem():
 
     good[0] |= {"other_programs_used": 0.51}
     good[4] |= {"not_valid_because": ["2 wrong answers"], "errors": {"hold: answer 503": 2}}
-    text = "\n".join(report(good))
+    text = "\n".join(report("connections", good))
     assert "A, round 1: the other programs used 0.51 processors during this run." in text
     assert "B, round 2: NOT VALID: 2 wrong answers" in text
     assert "B, round 2: 2 times hold: answer 503" in text
     assert "The rule says nothing, because a run is not valid." in text
+
+
+def test_the_report_of_the_connections_still_comes_from_its_21_files():
+    old = Path("results/load_connections.txt").read_text()
+    assert "\n".join(report("connections", read_runs("connections"))) + "\n" == old
+
+
+def test_the_report_counts_the_new_maps_and_rounds_nothing():
+    run = {
+        "version": "M",
+        "round": 1,
+        "copies": 8513,
+        "kinds": {"map": {"requests": 8516}},
+        "processors_used": {"redis": 0.01},
+    }
+    assert copies_lines([run]) == [
+        "",
+        "  M, round 1: 3 of 8516 maps were made anew, Redis used 0.01 processors",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("browse", "sale", "stays"),
+    [  # requests per second of A, R and M
+        ((100, 109, 109), (100, 200, 200), "A"),  # not clearly faster in browsing
+        ((100, 200, 200), (100, 100, 100), "M"),  # equal, and M has fewer parts
+        ((100, 218, 200), (100, 109, 100), "M"),  # R is a little faster, but not clearly
+        ((100, 220, 200), (100, 100, 100), "R"),
+        ((100, 200, 200), (100, 110, 100), "R"),  # in one of the two is enough
+        ((100, 200, 105), (100, 100, 100), "R"),
+        ((100, 105, 200), (100, 100, 100), "M"),
+    ],
+)
+def test_the_rule_for_the_seat_map(browse, sale, stays):
+    found = []
+    for script, speeds in (("browse", browse), ("sale", sale)):
+        for version, speed in zip("ARM", speeds, strict=True):
+            found += runs(speed, speed, speed, version=version, script=script)
+    assert decide(found) == stays
 
 
 # --- The other programs of the Mac ----------------------------------------------------------------

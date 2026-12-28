@@ -93,7 +93,8 @@ With the token from the login a buyer can do two more things:
 
 All answers and their reasons are in the entries 19 and 21 of [docs/decisions.md](docs/decisions.md).
 
-Redis starts as well, but so far only the tests talk to it.
+Redis starts as well. The service asks it only if it is started with `SEAT_MAP_COPY=redis`, which
+keeps a copy of the seat map there for one second. This is still being measured.
 
 Lint and all tests, inside the image:
 
@@ -107,7 +108,7 @@ The races and the big runs. Each one writes its result file anew:
 
 One load run with k6 that does not count. It shows its numbers and writes no file:
 
-    ./load/run.sh try rush B
+    ./load/run.sh try rush M
 
 Stop everything with `docker compose down`.
 

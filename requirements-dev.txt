@@ -5,9 +5,6 @@ httpx2==2.18.2
 pytest==9.2.0
 ruff==0.17.8
 
-# So far only the tests talk to Redis. When the service does, this one moves to requirements.txt.
-redis==8.2.1
-
 # Needed by the ones above
 httpcore2==2.18.2
 iniconfig==2.3.1

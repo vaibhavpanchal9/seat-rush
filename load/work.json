@@ -1,6 +1,6 @@
 {
   "rush": { "buyers": 200, "seats": 70 },
-  "sale": { "buyers": 50, "rounds": 18, "different": 40 },
+  "sale": { "buyers": 50, "rounds": 100, "different": 25 },
   "browse": { "visitors": 50, "seconds": 30 },
   "login": { "buyers": 50, "seconds": 30 }
 }

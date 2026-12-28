@@ -20,6 +20,7 @@ for (const kind of Object.keys(RIGHT)) {
   }
 }
 const errors = new Counter('wrong_answers');
+const copies = new Counter('copies'); // seat maps that were a copy, says their header
 const together = new Trend('together'); // one number for each wave of the rush, see allHold()
 const clock = new Trend('clock'); // from the first request (smallest) to the last answer (largest)
 
@@ -59,8 +60,13 @@ export function allHold(seat, tokens) {
 
 function count(kind, answer) {
   times[kind].add(answer.timings.duration);
-  const packed = kind !== 'map' || answer.headers['Content-Encoding'] === 'gzip';
-  if (RIGHT[kind].includes(answer.status) && packed) {
+  let complete = true;
+  if (kind === 'map') {
+    const word = answer.headers['X-Seat-Map'];
+    if (word === 'copy') copies.add(1);
+    complete = answer.headers['Content-Encoding'] === 'gzip' && ['copy', 'new'].includes(word);
+  }
+  if (RIGHT[kind].includes(answer.status) && complete) {
     answers[`${kind} ${answer.status}`].add(1);
   } else {
     errors.add(1);
@@ -129,6 +135,7 @@ export function handleSummary(data) {
     begin_ms: value('clock', 'min'),
     end_ms: value('clock', 'max'),
     wrong_answers: value('wrong_answers', 'count'),
+    copies: value('copies', 'count'),
     together_percent: data.metrics.together ? value('together', 'med') : null,
     kinds,
   };
