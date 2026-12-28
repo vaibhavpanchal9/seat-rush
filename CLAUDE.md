@@ -48,6 +48,7 @@ Everything runs in Docker. Nothing uses the Python of the computer.
 | Only some tests | `docker compose run --rm test pytest -k health` |
 | The races and the big runs. Each writes one file into `results/`. Commit first | `./race/run.sh simple`, `fixes` or `big` |
 | One load run that does not count. It writes no file | `./load/run.sh try rush A` |
+| How Postgres runs the statements that matter | `COMMIT=$(git rev-parse --short HEAD) docker compose run --rm race python -m load.explain > results/explain.txt` |
 | All measured load runs. Only when Vaibhav says so, with the charger in. Commit first | `./load/run.sh all` |
 | Check the tables of the service in Docker | `docker compose run --rm app python -m app.check` |
 | The same for the live tables. Only Vaibhav runs it, and it asks for the address | `./check-live.sh` |
