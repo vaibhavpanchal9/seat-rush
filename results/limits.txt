@@ -1,0 +1,70 @@
+The load runs: the limits, and Redis that goes away (docs/decisions.md, 30 and 31)
+
+Date:      2026-12-29 12:57 UTC to 2026-12-29 13:27 UTC
+Commit:    5068809
+Machine:   Apple M4, macOS 27.3.1. Docker has 10 processors.
+           The buyers, the service and Postgres run on this one machine.
+           Low Power Mode: off.
+Software:  k6 2.4.0, Postgres 16.16, Python 3.12.16, FastAPI 0.168.5, uvicorn 0.58.0, SQLAlchemy 2.1.10, psycopg 3.3.11, redis-py 8.2.1
+Versions:  G0: no greedy client. G1: with it, without limits. G2: with it, with limits.
+           O: without limits. H: limits so high that nobody is refused.
+           S: like H, and Redis is stopped in the middle. P: it is paused, so it hangs.
+Busy:      how many processors a container used on average. 1.00 is one whole processor.
+Others:    how many processors the other programs of the Mac used during the run, without
+           Docker. Waited: how often the script found them too busy before the run.
+Order:     G0, G1, G2, then G1, G2, G0, then G2, G0, G1. O, H, then H, O, then O, H. S, P.
+Times:     many buyers ask at the same time and wait in line. So the waiting time grows
+           with the number of buyers. It is not the time that one request needs alone.
+Runs:      one file for each in results/limits/, also with the checking script's counts.
+
+The greedy client: 50 connections that never wait, beside 20 normal buyers
+
+version  round  normal holds: middle  slowest 5 percent  slowest  greedy: requests/s  refused  Redis commands  errors  busy: service  others  valid
+G0           1                8.4 ms            12.1 ms    32 ms                 0.0        0            2080       0           0.11    0.40    yes
+G1           1               55.9 ms            79.8 ms   101 ms               929.5        0              19       0           1.36    0.04    yes
+G2           1                8.2 ms            14.7 ms    52 ms                50.1     1600            2397       0           0.11    0.09    yes
+G0           2                8.3 ms            14.4 ms    59 ms                 0.0        0            2079       0           0.10    0.11    yes
+G1           2               54.2 ms            69.8 ms   100 ms               932.6        0              18       0           1.35    0.05    yes
+G2           2                8.2 ms            26.3 ms    48 ms                49.8     1600            2396       0           0.11    0.15    yes
+G0           3                7.6 ms            13.2 ms    33 ms                 0.0        0            2080       0           0.10    0.11    yes
+G1           3               55.4 ms            75.6 ms    87 ms               927.4        0              18       0           1.35    0.04    yes
+G2           3                8.5 ms            15.8 ms    46 ms                50.7     1600            2559       0           0.11    0.15    yes
+
+The middle time of a normal hold in the middle runs: G0 8.3 ms, G1 55.4 ms, G2 8.2 ms.
+No normal buyer was refused. G2 has 0.99 times the time of G0, and 2 times is allowed.
+The rule says: the limits do their work.
+
+The rush: all buyers want one seat after the other
+
+version  round  requests  seconds  requests/s  bookings  errors  new connections  busy: service  Postgres    k6  others  waited  valid
+H            1     14070     18.4       765.2        70       0               14           1.35      0.21  0.10    0.05       0    yes
+O            1     14070     16.4       858.1        70       0               14           1.35      0.24  0.11    0.39       0    yes
+H            2     14070     18.4       765.2        70       0               14           1.35      0.21  0.10    0.05       0    yes
+O            2     14070     16.5       853.3        70       0               14           1.35      0.23  0.11    0.05       0    yes
+H            3     14070     18.5       758.6        70       0               14           1.34      0.21  0.10    0.04       0    yes
+O            3     14070     16.4       855.3        70       0               14           1.35      0.23  0.11    0.04       0    yes
+
+The slowest hold in percent of its wave, middle wave: H1 99, O1 99, H2 100, O2 99, H3 100, O3 100
+
+The middle run (O round 3, H round 2):
+  O  hold     middle   145.3 ms   slowest 5 percent from   227.6 ms   slowest 1 percent from   241.4 ms   70 times 201, 13930 times 409
+  O  confirm  middle     2.5 ms   slowest 5 percent from     3.0 ms   slowest 1 percent from     4.8 ms   70 times 201
+  H  hold     middle   171.3 ms   slowest 5 percent from   254.5 ms   slowest 1 percent from   270.4 ms   70 times 201, 13930 times 409
+  H  confirm  middle     2.7 ms   slowest 5 percent from     3.0 ms   slowest 1 percent from     5.6 ms   70 times 201
+The price of the limits, in the middle runs: O 855.3, H 765.2 requests per second (-10.5 percent). H sent 85664 commands to Redis. No rule: the limits stay.
+
+The drill: Redis goes away in the middle of the sale
+
+  P: Redis paused after 1277 of 2500 bookings
+    12500 requests in 12.6 s, 0 errors, 2500 bookings, checking script green, valid: yes
+    map      middle    25.4 ms   slowest 1 percent from    52.1 ms   slowest   101.1 ms
+    hold     middle    56.5 ms   slowest 1 percent from   351.1 ms   slowest   413.0 ms
+    confirm  middle    71.0 ms   slowest 1 percent from   122.4 ms   slowest   413.3 ms
+    log, 2 times: Redis failed (TimeoutError). Nobody asks it for 5 s.
+
+  S: Redis stopped after 1338 of 2500 bookings
+    12500 requests in 12.3 s, 0 errors, 2500 bookings, checking script green, valid: yes
+    map      middle    26.0 ms   slowest 1 percent from    54.6 ms   slowest    81.2 ms
+    hold     middle    57.3 ms   slowest 1 percent from    97.4 ms   slowest   119.3 ms
+    confirm  middle    72.9 ms   slowest 1 percent from   112.8 ms   slowest   142.3 ms
+    log, 2 times: Redis failed (ConnectionError). Nobody asks it for 5 s.

@@ -1,0 +1,102 @@
+{
+ "script": "greedy",
+ "round": 2,
+ "version": "G2",
+ "connections_kept": 15,
+ "connections_extra": 0,
+ "date": "2026-12-29 13:05 UTC",
+ "commit": "5068809",
+ "machine": "Apple M4, macOS 27.3.1",
+ "low_power_mode": "off",
+ "processors_in_docker": 10,
+ "software": {
+  "k6": "2.4.0",
+  "Postgres": "16.16",
+  "Python": "3.12.16",
+  "FastAPI": "0.168.5",
+  "uvicorn": "0.58.0",
+  "SQLAlchemy": "2.1.10",
+  "psycopg": "3.3.11",
+  "redis-py": "8.2.1"
+ },
+ "k6_exit_code": 0,
+ "other_programs_used": 0.15,
+ "waited_for_a_quiet_mac": 0,
+ "redis_pauses": 0,
+ "requests": 2100,
+ "seconds": 32.519,
+ "requests_per_second": 64.57763153848519,
+ "kinds": {
+  "map": {
+   "requests": 160,
+   "middle_ms": 2.4868965000000003,
+   "slowest_5_percent_ms": 36.1601569,
+   "slowest_1_percent_ms": 60.933366469999996,
+   "slowest_ms": 62.000916,
+   "answers": {
+    "200": 160
+   }
+  },
+  "hold": {
+   "requests": 160,
+   "middle_ms": 8.186499999999999,
+   "slowest_5_percent_ms": 26.25609825,
+   "slowest_1_percent_ms": 29.19102375,
+   "slowest_ms": 47.8245,
+   "answers": {
+    "201": 160
+   }
+  },
+  "confirm": {
+   "requests": 160,
+   "middle_ms": 10.910479,
+   "slowest_5_percent_ms": 27.250729149999977,
+   "slowest_1_percent_ms": 37.10571446999999,
+   "slowest_ms": 41,
+   "answers": {
+    "201": 160
+   }
+  },
+  "greedy": {
+   "requests": 1620,
+   "middle_ms": 1013.409313,
+   "slowest_5_percent_ms": 1025.32224195,
+   "slowest_1_percent_ms": 1035.83350273,
+   "slowest_ms": 1043.397584,
+   "answers": {
+    "201": 20,
+    "429": 1600
+   }
+  }
+ },
+ "wrong_answers": 0,
+ "copies": 136,
+ "together_percent": null,
+ "errors": {},
+ "service_log": {},
+ "redis_commands": 2396,
+ "redis_broken": null,
+ "new_connections": 13,
+ "processors_used": {
+  "service": 0.10949267746461479,
+  "postgres": 0.028059143446333392,
+  "redis": 0.013155956913803056,
+  "k6": 0.03415117101955866
+ },
+ "planned_requests": null,
+ "planned_bookings": 160,
+ "bookings": 160,
+ "check": {
+  "a seat sold twice": 0,
+  "a booking without a hold": 0,
+  "an evening with more seats sold than exist": 0,
+  "two holds of one seat at the same moment": 0,
+  "a hold that began after the hold that was booked": 0,
+  "a booking whose seat or buyer is not the one of its hold": 0,
+  "a seat whose row does not agree with holds and bookings": 0,
+  "a booking made before or after the time of its hold": 0,
+  "a hold that began after its evening had begun": 0,
+  "a stored answer that does not fit its booking": 0
+ },
+ "not_valid_because": []
+}
