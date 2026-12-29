@@ -6,6 +6,7 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.exc import OperationalError
 
+from app import start
 from app.start import wait_for_database
 
 
@@ -39,3 +40,14 @@ def test_start_ends_with_a_clear_line_if_no_database_answers():
     assert line.startswith("The database did not answer after 2 tries, so the service ends.")
     assert "Connection refused" in line
     assert "top-secret" not in line
+
+
+def test_uvicorn_neither_believes_nor_writes_an_address(monkeypatch):
+    called = {}
+    for name in ("wait_for_database", "upgrade_tables", "seed_small_hall"):
+        monkeypatch.setattr(start, name, lambda *_: 0)
+    monkeypatch.setattr(start.uvicorn, "run", lambda app, **settings: called.update(settings))
+    start.main()
+
+    assert called["proxy_headers"] is False
+    assert "client_addr" not in called["log_config"]["formatters"]["access"]["fmt"]

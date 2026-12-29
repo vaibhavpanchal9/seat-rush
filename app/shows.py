@@ -6,15 +6,16 @@ from datetime import datetime
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import AfterValidator, BaseModel, TypeAdapter
 from sqlalchemy import RowMapping, Select, case, func, select
 
 from app.copies import Copies
 from app.db import engine
+from app.limits import reading
 from app.tables import seats, shows
 
-router = APIRouter(prefix="/shows")
+router = APIRouter(prefix="/shows", dependencies=[Depends(reading)])
 
 INDIA = ZoneInfo("Asia/Kolkata")
 IndiaTime = Annotated[datetime, AfterValidator(lambda moment: moment.astimezone(INDIA))]

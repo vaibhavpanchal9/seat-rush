@@ -189,7 +189,8 @@ def test_waiting_logins_do_not_block_the_seat_map(monkeypatch):
     monkeypatch.setattr(accounts, "hash_turns", asyncio.Semaphore(4))
     with TestClient(app) as shared, ThreadPoolExecutor(60) as threads:
         begin = monotonic()
-        logins = [threads.submit(log_in, client=shared) for _ in range(60)]
+        # Every one with a name of its own. One name may log in only 10 times a minute.
+        logins = [threads.submit(log_in, f"buyer-{n}", client=shared) for n in range(60)]
         wait_until(lambda: len(running) == 4)
         sleep(0.3)  # the other 56 are waiting now, more than there are threads
 

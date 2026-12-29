@@ -1,7 +1,7 @@
 """Two things for every test run.
 
 The tables: they are built once from nothing, with the Alembic steps, and they are empty before
-every test. The copies of the seat map are thrown away too.
+every test. The copies of the seat map and all counters are thrown away too.
 
 A skipped test makes the run red. It has checked nothing, but the run would still look green.
 Nothing here has a reason to be skipped: the tests run inside the image, with Postgres and Redis
@@ -11,8 +11,9 @@ beside them.
 import pytest
 from sqlalchemy import text
 
-from app import shows
+from app import ready, shows
 from app.db import engine, upgrade_tables
+from app.limits import limits
 from tests.database import empty_tables, refuse_other_databases
 
 
@@ -29,6 +30,10 @@ def tables():
 def clean_tables(tables):
     empty_tables(engine)
     shows.copies.finished.clear()  # the ids begin at 1 again, so an old copy would look right
+    limits.forget_everything()
+    limits.redis.pause_until = 0
+    limits.redis.client.flushdb()  # number 1, only for the tests (test_connections.py)
+    ready.state.until = 0
 
 
 def skipped(reporter):

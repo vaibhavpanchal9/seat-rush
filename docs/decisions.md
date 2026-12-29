@@ -823,3 +823,88 @@ browsing. Postgres used at most 0.25, Redis 0.06 and k6 0.39.
 is a big one with 5,000 seats. An evening on the live service has 200 seats, so a new map costs less
 there and the copy saves less. When visitors look at many evenings, there are more new maps. And the
 live service was not measured.
+
+## 30. The limits, and what happens without Redis (29 December 2026)
+
+This is tasks 4.7 and 4.8, and `/ready` from 5.2. The copy of the seat map (entry 29) is live since
+today. Asked twice within a second, the live service said `new` and then `copy`.
+
+**The numbers**
+
+| What | For one buyer or one name | For one internet address | Window |
+|---|---|---|---|
+| Signing up | | 20 | 10 minutes |
+| Logging in | 10 for a name | 30 | 1 minute |
+| Holding | 20 for a buyer | 120 | 1 minute |
+| Confirming | 20 for a buyer | 120 | 1 minute |
+| Reading: `/shows`, everything below it, and `/me` | | 120 | 1 minute |
+
+- A person who chooses seats needs a few holds a minute, not 20. A program needs hundreds.
+- The numbers for an address are higher, because a whole hostel or a mobile network can be behind
+  one address.
+- 20 new accounts in 10 minutes are enough for a group of friends. A new account means one hash,
+  and a hash is the most expensive thing that the service does.
+- `/me` is counted as reading, because it asks Postgres too.
+
+**How it counts.** In fixed windows: every minute begins at zero. The number of the window is part
+of the counter's name, and every counter ends with its window. All counters of one request go to
+Redis together, in one transaction, so no counter can stay without an end. Reading is counted only
+in the memory of the service: there it costs almost nothing, and Redis has a monthly limit. **The
+weak side:** around the edge of two windows twice as many can get through, 20 in the last second of
+one minute and 20 in the first second of the next. A sliding window would not allow that, but it
+needs more commands and is harder to explain. Here the exact number is not important.
+
+**A refusal** is 429 with a sentence and `Retry-After`, the seconds until the window ends. The check
+comes before the hash and before Postgres.
+
+**A refused client waits one second before it gets its 429.** Vaibhav measured why. One client with
+50 connections that never waits asked beside 20 normal buyers. The middle time of a normal hold was
+6 ms without the greedy client, about 130 ms with it and without limits, about 80 ms when it was
+refused at once, and 6 ms when the refusal came after one second. Refused at once, it only asked
+more often: about 1,000 times per second instead of 380. With the wait it was 53. The wait takes no
+thread. At most 200 clients wait at the same time, and the others are refused at once.
+
+**Who is over a limit is remembered** in the memory of the service until the window ends, and Redis
+is not asked again. In Vaibhav's trial the greedy client caused about 100,000 commands in 25 seconds
+without this, and about 1,000 with it. The free Redis gives 500,000 a month. It remembers exactly
+who was over: for a buyer the token as it was sent, and not the address. When the address was
+remembered, all 138 holds of the normal buyers behind the same address were refused.
+
+**The address of a visitor.** The setting `CLIENT_ADDRESS_HEADER` names the header that has it.
+Without the setting it is the address of the connection. On Render it is `CF-Connecting-IP`. Others
+have measured that Cloudflare sets it and refuses a forged one. Render does not document this, so it
+is tested live before we rely on it. `X-Forwarded-For` is never read, because anybody can write into
+it, and uvicorn is told not to read it either. If the setting is there and the header is missing,
+nothing is counted per address, and the log says so once. Otherwise all visitors would share one
+counter. With IPv6 one visitor has very many addresses, so the first 64 bits count as one.
+
+**No address in the log.** uvicorn writes a line for every request, and it began with the address of
+the connection. That part is gone. An address is kept at most until its window ends, so for at most
+ten minutes. In the memory of the service a timer removes it, also when nobody asks.
+
+**When Redis is down the limits do not open.** This changes the plan (4.8 in SPEC.md said "the
+limits are open"). The service counts in its own memory until Redis answers again. That code is
+needed for reading anyway. When Redis goes away or comes back, the counting begins again at zero, so
+in that minute twice as many can get through. Redis has eight threads of its own: if it hangs, the
+threads that make the seat map stay free.
+
+**`/ready`** came earlier than planned, because otherwise nobody would notice that Redis is down. It
+says for Postgres and for Redis if they answer: 200 if both do, 503 if one does not. The answer is
+kept for 10 seconds. The host still asks `/health`: a restart does not repair Redis.
+
+**On the live server** a question to Redis may take longer, because it has a tenth of a processor: 2
+seconds for connecting and 1 second for an answer, in `render.yaml`. It is not live yet.
+
+**What speaks against this**
+
+- **Somebody can lock another person out.** Who sends ten wrong passwords a minute for a name uses
+  up the limit of that name, and its owner cannot log in during that minute. Without the limit,
+  somebody could try many passwords. A token that is already there goes on working.
+- Who uses many addresses is not stopped. That needs protection in front of the service.
+- Many buyers behind one address can use it up together. Then all of them wait for the next minute.
+- Requests that are refused before any real work are not counted: a hold without a good token, a
+  login with a wrong form, an unknown address of the service. `/health` and `/ready` have no limit.
+- Every counted request costs about six commands. So the free Redis is enough for about 80,000
+  logins, holds and confirmations a month. After that Redis refuses, and the service counts in its
+  memory. `/ready` costs at most one command in 10 seconds.
+- The memory of the service is lost at a restart, and with it who was over a limit.

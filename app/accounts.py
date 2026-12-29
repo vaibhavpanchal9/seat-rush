@@ -11,7 +11,7 @@ from typing import Annotated
 import jwt
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import AfterValidator, BaseModel, Field, SecretStr, StringConstraints
@@ -19,6 +19,7 @@ from sqlalchemy import Row, select
 from sqlalchemy.dialects.postgresql import insert
 
 from app.db import engine
+from app.limits import Who, by_address, limits, reading, signing_up
 from app.tables import buyers
 
 router = APIRouter()
@@ -107,9 +108,10 @@ def make_token(buyer_id: int, lasts: timedelta = ONE_HOUR) -> str:
     return jwt.encode(content, os.environ["TOKEN_KEY"], algorithm="HS256")
 
 
-def logged_in_buyer(
-    sent: Annotated[HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))],
-) -> int:
+Sent = Annotated[HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))]
+
+
+def logged_in_buyer(sent: Sent) -> int:
     """The id of the buyer whose token came with the request. Without a good token: 401."""
     if sent is None:
         raise NOT_LOGGED_IN
@@ -123,6 +125,21 @@ def logged_in_buyer(
     except jwt.InvalidTokenError:
         raise NOT_LOGGED_IN from None
     return int(content["sub"])
+
+
+def buyer_within_limits(action: str) -> Callable:
+    """Like logged_in_buyer, but it also counts: this action for this buyer and for the address."""
+
+    async def buyer(request: Request, sent: Sent) -> int:
+        token = sent.credentials if sent else ""
+        if limits.times:
+            await limits.refuse_the_remembered([(f"{action} buyer", token)])
+        buyer_id = logged_in_buyer(sent)
+        this_buyer = Who(f"{action} buyer", str(buyer_id), sent=token)
+        await limits.check([this_buyer, *by_address(f"{action} address", request)])
+        return buyer_id
+
+    return buyer
 
 
 # --- The three addresses --------------------------------------------------------------------------
@@ -141,7 +158,12 @@ def find_buyer(condition) -> Row | None:
         return connection.execute(select(buyers).where(condition)).first()
 
 
-@router.post("/auth/signup", status_code=201)
+async def logging_in(request: Request, sent: Credentials) -> None:
+    this_name = Who("login name", sent.name, sent=sent.name)
+    await limits.check([this_name, *by_address("login address", request)])
+
+
+@router.post("/auth/signup", status_code=201, dependencies=[Depends(signing_up)])
 async def sign_up(sent: Credentials) -> Buyer:
     password_hash = await in_turn(hasher.hash, sent.password.get_secret_value())
     if not await run_in_threadpool(store_buyer, sent.name, password_hash):
@@ -149,7 +171,7 @@ async def sign_up(sent: Credentials) -> Buyer:
     return Buyer(name=sent.name)
 
 
-@router.post("/auth/login")
+@router.post("/auth/login", dependencies=[Depends(logging_in)])
 async def log_in(sent: Credentials) -> Token:
     """An unknown name and a wrong password get the same answer, after the same work."""
     buyer = await run_in_threadpool(find_buyer, buyers.c.name == sent.name)
@@ -160,7 +182,7 @@ async def log_in(sent: Credentials) -> Token:
     return Token(access_token=make_token(buyer.id))
 
 
-@router.get("/me")
+@router.get("/me", dependencies=[Depends(reading)])
 def me(buyer_id: Annotated[int, Depends(logged_in_buyer)]) -> Buyer:
     buyer = find_buyer(buyers.c.id == buyer_id)
     if buyer is None:

@@ -23,5 +23,13 @@ services:
         sync: false # Render asks for it in the dashboard, it is not kept in this file
       - key: REDIS_URL
         sync: false
+      # A tenth of a processor needs longer time limits for Redis than a laptop.
+      - key: REDIS_CONNECT_SECONDS
+        value: "2"
+      - key: REDIS_ANSWER_SECONDS
+        value: "1"
+      # Cloudflare, in front of Render, writes the address of the visitor into this header.
+      - key: CLIENT_ADDRESS_HEADER
+        value: CF-Connecting-IP
       - key: TOKEN_KEY # signs the notes that say who is logged in (task 2.1)
         generateValue: true # Render makes a random one itself, so nobody has to type or copy it

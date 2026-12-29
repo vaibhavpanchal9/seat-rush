@@ -65,7 +65,10 @@ class Buyer:
 
     def __init__(self, buyer_id: int, seat_id: int):
         self.id = buyer_id
-        self.headers = {"Authorization": f"Bearer {make_token(buyer_id)}"}
+        self.headers = {
+            "Authorization": f"Bearer {make_token(buyer_id)}",
+            "CF-Connecting-IP": f"10.0.{buyer_id // 250}.{buyer_id % 250 + 1}",  # of their own
+        }
         self.told_held = self.told_booked = None  # the answers, as rows to compare with the tables
         self.seat_id = seat_id
         self.connection = http.client.HTTPConnection(SERVICE, 8000, timeout=LONGEST_REQUEST)

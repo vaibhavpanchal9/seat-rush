@@ -82,6 +82,7 @@ months. Then it answers:
 | <http://127.0.0.1:8010/shows/1> | one evening |
 | <http://127.0.0.1:8010/shows/1/seats> | its 200 seats |
 | <http://127.0.0.1:8010/health> | `{"status":"up"}`: the process runs, and nothing more |
+| <http://127.0.0.1:8010/ready> | if Postgres and Redis answer. It can be 10 seconds old. Not live yet |
 | <http://127.0.0.1:8010/docs> | a page to try all addresses |
 
 With the token from the login a buyer can do two more things:
@@ -94,11 +95,24 @@ With the token from the login a buyer can do two more things:
 All answers and their reasons are in the entries 19 and 21 of [docs/decisions.md](docs/decisions.md).
 
 The seat map can be a second old: the service keeps the finished answer in its memory for that long.
-It sells nothing twice, because Postgres decides about every seat. This is not live yet. The runs
+It sells nothing twice, because Postgres decides about every seat. The runs
 that compare it with a copy in Redis and with no copy are in
 [results/seat_map.txt](results/seat_map.txt).
 
-Redis starts as well, but so far only the tests talk to it. The limits will need it.
+**Limits.** Who asks too often gets 429 and the seconds to wait. This is built, but not live yet.
+
+| What | For one buyer or one name | For one internet address | In |
+|---|---|---|---|
+| Signing up | | 20 | 10 minutes |
+| Logging in | 10 | 30 | 1 minute |
+| Holding | 20 | 120 | 1 minute |
+| Confirming | 20 | 120 | 1 minute |
+| Reading | | 120 | 1 minute |
+
+The counters lie in Redis. When Redis is down, the service counts in its own memory, and holding and
+booking go on. For the limits an internet address is kept for at most ten minutes, and it is not
+written into the log of the service. The reasons are in entry 30 of
+[docs/decisions.md](docs/decisions.md).
 
 Lint and all tests, inside the image:
 
@@ -112,24 +126,28 @@ The races and the big runs. Each one writes its result file anew:
 
 One load run with k6 that does not count. It shows its numbers and writes no file:
 
-    ./load/run.sh try rush M
+    ./load/run.sh try rush H
 
 Stop everything with `docker compose down`.
 
 ## What does not work yet
 
 - Nobody can let a hold go, or see their own holds and bookings.
-- One buyer can hold and book as many seats as they like. The limits come in stage 4.
+- One buyer can book as many seats as they like. The limits only make it slower: 20 a minute.
+- The limits are not live yet. Until then anybody can make many accounts there and ask without end.
+- The limits do not stop somebody who uses many internet addresses. Around the edge of two minutes,
+  twice as many requests can get through.
+- Somebody can use up the logins of another name, with ten wrong passwords a minute. During that
+  time its owner cannot log in.
 - The payment is pretended. A real one could not run where this one runs: inside the transaction,
   while the seat's row is locked.
-- Signing up has no limit, so somebody could make many accounts.
 - An account cannot be deleted, and a forgotten password cannot be replaced.
 - When many people log in at once, some of them get the answer "try again" (503). The free server is
   small.
 - There is no page. The answers are plain JSON.
 - How many requests per second the live service can answer has not been measured. The load runs were
   made on a laptop, against Docker: [the report](results/load_connections.txt) and [the
-  method](docs/decisions.md), entries 24 to 29. The live server has a tenth of a processor, so it is
+  method](docs/decisions.md), entries 24 to 31. The live server has a tenth of a processor, so it is
   much slower. A table for this page comes later in stage 4.
 
 ## What it will not do

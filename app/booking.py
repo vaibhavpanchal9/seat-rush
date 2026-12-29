@@ -14,14 +14,15 @@ from sqlalchemy import Connection, func, insert, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as insert_or_not
 from sqlalchemy.exc import IntegrityError
 
-from app.accounts import NOT_LOGGED_IN, logged_in_buyer
+from app.accounts import NOT_LOGGED_IN, buyer_within_limits
 from app.db import engine
 from app.payment import take_payment
 from app.shows import IndiaTime
 from app.tables import bookings, holds, idempotency_keys, seats, shows
 
 router = APIRouter()
-BuyerId = Annotated[int, Depends(logged_in_buyer)]
+HoldingBuyer = Annotated[int, Depends(buyer_within_limits("hold"))]
+ConfirmingBuyer = Annotated[int, Depends(buyer_within_limits("confirm"))]
 
 
 # --- Holding --------------------------------------------------------------------------------------
@@ -99,7 +100,7 @@ THE_SAME_HOLD = {200: {"model": HeldSeat, "description": "You already hold it: t
 
 
 @router.post("/seats/{seat_id}/hold", status_code=201, responses=THE_SAME_HOLD)
-def hold(seat_id: int, buyer_id: BuyerId, response: Response) -> HeldSeat:
+def hold(seat_id: int, buyer_id: HoldingBuyer, response: Response) -> HeldSeat:
     """Hold a free seat for two minutes. Who holds it already gets the same hold back."""
     if abs(seat_id) >= 2**63:  # Postgres stores no larger id, and would answer with an error
         raise HTTPException(404, "There is no such seat.")
@@ -197,7 +198,9 @@ def confirm_hold(connection: Connection, hold_id: UUID, buyer_id: int, key: str)
 
 @router.post("/holds/{hold_id}/confirm", status_code=201)
 def confirm(
-    hold_id: UUID, buyer_id: BuyerId, idempotency_key: Annotated[str | None, Header()] = None
+    hold_id: UUID,
+    buyer_id: ConfirmingBuyer,
+    idempotency_key: Annotated[str | None, Header()] = None,
 ) -> Booking:
     """Pay and book. The same request with the same key books and pays only once."""
     key = (idempotency_key or "").strip()

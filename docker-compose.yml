@@ -17,7 +17,7 @@ services:
       DATABASE_URL: postgresql://seatrush@postgres:5432/seatrush
       # Only for this computer. The live service has a key of its own, made by Render.
       TOKEN_KEY: only-for-this-computer-and-never-for-the-live-service
-      REDIS_URL: redis://redis:6379/0 # for the limits. So far nothing in the service asks Redis
+      REDIS_URL: redis://redis:6379/0 # for the limits
     depends_on:
       postgres:
         condition: service_healthy
@@ -103,6 +103,11 @@ services:
       DATABASE_URL: postgresql://seatrush@postgres:5432/seatrush_test
       TOKEN_KEY: only-for-the-tests-and-never-for-the-live-service
       REDIS_URL: redis://redis:6379/1
+      # Here every buyer sends an address of their own in this header. The buyers of the runs ask far
+      # more often than a person, so the limits are so high that nobody reaches them. load/run.sh
+      # sets them for the runs that measure the limits.
+      CLIENT_ADDRESS_HEADER: CF-Connecting-IP
+      LIMITS: ${LIMITS-high}
     ports: !reset []
 
   race:
@@ -130,6 +135,7 @@ services:
     command: ["run", "--quiet", "/load/${LOAD_SCRIPT:-warmup}.js"]
     environment:
       K6_NO_USAGE_REPORT: "true"
+      GREEDY: ${GREEDY:-yes} # only for load/greedy.js
     volumes:
       - ./load:/load:ro
 
