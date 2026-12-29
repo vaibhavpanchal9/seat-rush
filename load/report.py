@@ -1,6 +1,6 @@
 """Puts all measured load runs of one series into one report.
 
-    python -m load.report seat_map > results/seat_map.txt
+    python -m load.report limits > results/limits.txt
 
 load/run.sh does this at the end. It reads only the files in the folder of the series.
 """
@@ -9,6 +9,8 @@ import json
 import sys
 from pathlib import Path
 
+from load.report_limits import drill_part, greedy_part, price_line
+
 SCRIPTS = {
     "rush": "The rush: all buyers want one seat after the other",
     "sale": "The sale: map, hold and confirm in the big hall",
@@ -16,7 +18,7 @@ SCRIPTS = {
     "login": "Logging in. Measured only as built",
 }
 
-# What is different in the two series. The method and the rules are in the log.
+# What is different in the series. The method and the rules are in the log.
 SERIES = {
     "connections": {
         "folder": "results/load",
@@ -37,6 +39,17 @@ SERIES = {
         ],
         "order": "A, R, M in round 1, R, M, A in round 2, M, A, R in round 3.",
         "pairs": ["AR", "AM", "MR"],
+    },
+    "limits": {
+        "folder": "results/limits",
+        "title": "the limits, and Redis that goes away (docs/decisions.md, 30 and 31)",
+        "versions": [
+            "G0: no greedy client. G1: with it, without limits. G2: with it, with limits.",
+            "O: without limits. H: limits so high that nobody is refused.",
+            "S: like H, and Redis is stopped in the middle. P: it is paused, so it hangs.",
+        ],
+        "order": "G0, G1, G2, then G1, G2, G0, then G2, G0, G1. O, H, then H, O, then O, H. S, P.",
+        "pairs": [],
     },
 }
 APART = 110  # the faster middle run has at least 110 percent of the slower one
@@ -155,7 +168,7 @@ def problems(runs: list[dict]) -> list[str]:
 def script_part(title: str, runs: list[dict], pairs: list[str]) -> list[str]:
     lines = ["", title, "", HEAD, *map(run_line, runs), *together_line(runs)]
     lines += [*copies_lines(runs), *problems(runs)]
-    by_version = {name: [run for run in runs if run["version"] == name] for name in "ABRM"}
+    by_version = {name: [run for run in runs if run["version"] == name] for name in "ABRMOH"}
     by_version = {name: found for name, found in by_version.items() if found}
     if any(len(found) != 3 for found in by_version.values()):
         return [*lines, "", "Not all three runs are there, so there is no middle run."]
@@ -197,7 +210,7 @@ def report(name: str, runs: list[dict]) -> list[str]:
         f"           Low Power Mode: {low_power}.",
         f"Software:  {software}",
         f"Versions:  {series['versions'][0]}",
-        f"           {series['versions'][1]}",
+        *(f"           {line}" for line in series["versions"][1:]),
         "Busy:      how many processors a container used on average. 1.00 is one whole processor.",
         "Others:    how many processors the other programs of the Mac used during the run, without",
         "           Docker. Waited: how often the script found them too busy before the run.",
@@ -207,6 +220,8 @@ def report(name: str, runs: list[dict]) -> list[str]:
         f"Runs:      one file for each in {series['folder']}/, "
         "also with the checking script's counts.",
     ]
+    if name == "limits":
+        return lines + limits_parts(runs)
     for script, title in SCRIPTS.items():
         found = [run for run in runs if run["script"] == script]
         if found:
@@ -214,6 +229,23 @@ def report(name: str, runs: list[dict]) -> list[str]:
             lines += script_part(title, found, series["pairs"])
     if name == "seat_map" and len(runs) == 18 and not any(run["not_valid_because"] for run in runs):
         lines += ["", f"By the rule of entry 28 this version stays: {decide(runs)}"]
+    return lines
+
+
+def limits_parts(runs: list[dict]) -> list[str]:
+    runs = sorted(runs, key=lambda run: (run["round"], run["version"]))
+    by_script = {name: [run for run in runs if run["script"] == name] for name in SCRIPTS}
+    greedy = [run for run in runs if run["script"] == "greedy"]
+    lines = [*greedy_part(greedy), *problems(greedy)] if greedy else []
+    if rushes := by_script["rush"]:
+        lines += script_part(SCRIPTS["rush"], rushes, [])
+        if len(rushes) == 6:
+            without, with_limits = (
+                middle([run for run in rushes if run["version"] == version]) for version in "OH"
+            )
+            lines.append(price_line(without, with_limits))
+    if sales := by_script["sale"]:
+        lines += [*drill_part(sales), *problems(sales)]
     return lines
 
 

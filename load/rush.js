@@ -3,7 +3,7 @@
 //
 // For k6 this is one user that sends the requests of all buyers together. With one k6 user for each
 // buyer they drift apart: in a trial they asked for 3 or 4 different seats at one moment.
-import { allHold, confirm, shared, tokens, work } from './common.js';
+import { addressOf, allHold, confirm, shared, tokens, work } from './common.js';
 export { handleSummary } from './common.js';
 
 const { buyers, seats } = work.rush;
@@ -22,7 +22,7 @@ export function setup() {
 export default function (tokens) {
   for (let seat = 1; seat <= seats; seat++) {
     allHold(seat, tokens).forEach((held, buyer) => {
-      if (held.status === 201) confirm(seat, held, tokens[buyer]);
+      if (held.status === 201) confirm(seat, held, addressOf(buyer), tokens[buyer]);
     });
   }
 }

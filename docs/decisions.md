@@ -908,3 +908,68 @@ seconds for connecting and 1 second for an answer, in `render.yaml`. It is not l
   logins, holds and confirmations a month. After that Redis refuses, and the service counts in its
   memory. `/ready` costs at most one command in 10 seconds.
 - The memory of the service is lost at a restart, and with it who was over a limit.
+
+## 31. The method: the greedy client, the price of the limits, and the drill (29 December 2026)
+
+This is written and committed before any run that counts. The method of the entries 24 and 25 stays:
+a fresh service and the same rows before every run, a warm-up, a pause, a quiet Mac with the charger
+in and Low Power Mode off. No run is repeated. A run that is not valid is kept, and everything
+stops. The results go to `results/limits/`, and the report to `results/limits.txt`. There are 17
+runs.
+
+**1. Do the limits do their work?** Nine runs of `load/greedy.js`.
+
+| Version | Greedy client | Limits |
+|---|---|---|
+| G0 | no | yes |
+| G1 | yes | no |
+| G2 | yes | yes |
+
+- The greedy client is one buyer with 50 connections. For 32 seconds they ask to hold seats, one
+  after the other, and never wait. It goes round and round through 1,000 seats that nobody else
+  wants.
+- Beside it 20 normal buyers buy 8 seats each: they load the map, wait 1 second, hold, wait 1
+  second, confirm, and wait 1.5 seconds. So there are 160 normal holds and 160 bookings in every
+  run.
+- Three of the normal buyers are behind the same internet address as the greedy client. The others
+  have an address of their own.
+- Order: G0, G1, G2, then G1, G2, G0, then G2, G0, G1. Each version goes first once.
+- **The rule:** the limits do their work if in G2 no normal buyer is refused, and the middle time of
+  a normal hold is at most twice the one of G0. For each version the run with the middle one of the
+  three times counts. If not, we stop, and Vaibhav decides.
+- A 429 for a normal buyer is a wrong answer, so such a run is also not valid.
+
+**2. What do the limits cost?** Six runs of the rush: O without limits, and H with limits so high
+that nobody is refused. In H every hold and every confirmation is counted in Redis. Order: O, H,
+then H, O, then O, H. There is no rule. The limits stay, and we write down the price.
+
+**3. The drill.** Two runs of the sale, with limits like in H. As soon as half of the 2,500 bookings
+are there, Redis goes away and does not come back during the run. In S it is stopped. In P it is
+paused: its connections stay open, but it never answers. Each is done once, because this is not
+about speed. The run is valid if every answer is right, all 2,500 bookings are there, the checking
+script is green, and the log of the service says that Redis failed. We write down the slowest
+request and what the service logged.
+
+**A run is also not valid** if it did not measure its version: a greedy client in G0 or none in G1
+and G2, a refusal in G1 or none in G2, questions to Redis in O, fewer commands than requests in H,
+or a Redis that went away too late in S and P.
+
+**The setting `LIMITS`** is only for these runs: `off`, or `high` for a million times higher. The
+live service does not have it. In the other load runs and in the big runs every buyer has an address
+of their own, and the limits are `high`, because those buyers ask far more often than a person.
+
+**What we know already.** Vaibhav's trial is in entry 30. Here each version ran once as a trial, on
+battery and in Low Power Mode, so slower than the runs will be:
+
+- The middle time of a normal hold was 7.5 ms in G0, 106 ms in G1 and 10.0 ms in G2. No normal buyer
+  was refused. By the rule the limits would do their work.
+- The greedy client asked about 505 times per second in G1 and 51 in G2.
+- The rush had 473 requests per second in O and 421 in H. The first trial of O was spoiled, because
+  the Mac went to sleep in the middle, and it was done again.
+- The drill was right both times: 2,500 bookings, no error, the check green. The slowest request
+  took 266 ms with Redis stopped and 513 ms with Redis paused. The log had three lines "Redis
+  failed" each time.
+
+**What this will not show.** The live service, where Redis is on another machine and the time limits
+are longer. A greedy client with many addresses or many accounts. A Redis that comes back during a
+run. And real people, who do not think for exactly one second.

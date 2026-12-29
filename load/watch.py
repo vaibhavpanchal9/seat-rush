@@ -41,6 +41,8 @@ def main() -> None:
     samples, k6_has_run, begin = [], False, time()
     while k6_has_run or time() < begin + 30:  # if k6 fails at once, it may never be seen
         sample = {"ms": time() * 1000} | {name: used(id) for name, id in ids.items()}
+        if sample["redis"] is None:  # the drill has stopped it. From now on it uses nothing
+            sample["redis"] = samples[-1]["redis"] if samples else 0
         if sample["k6"] is not None:
             k6_has_run = True
             samples.append(sample)

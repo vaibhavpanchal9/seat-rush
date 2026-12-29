@@ -1,7 +1,7 @@
 """After a load run: put its numbers together, look at the tables, and say if the run is valid.
 
-It reads the lines of k6 and of load/watch.py, and prints one JSON document. load/run.sh writes it
-to a file.
+It reads the lines of k6, of load/watch.py and of load/run.sh, and prints one JSON document.
+load/run.sh writes it to a file.
 """
 
 import json
@@ -33,6 +33,8 @@ def planned(script: str) -> tuple[int, int | None]:
         rounds = WORK["sale"]["rounds"]
         booked = rounds * WORK["sale"]["different"]
         return booked, 2 * rounds * WORK["sale"]["buyers"] + booked
+    if script == "greedy":  # only the normal buyers book
+        return WORK["greedy"]["buyers"] * WORK["greedy"]["seats_each"], None
     return 0, None
 
 
@@ -51,6 +53,32 @@ def busy(samples: list[dict], name: str, begin_ms: float, end_ms: float) -> floa
     return (used_at(end_ms) - used_at(begin_ms)) / ((end_ms - begin_ms) / 1000)
 
 
+def wrong_version(run: dict) -> list[str]:
+    """Did the run measure what its version says? For the runs about the limits, entry 31."""
+    version, wrong = run["version"], []
+    greedy = run["kinds"].get("greedy", {"requests": 0, "answers": {}})
+    refused = greedy["answers"].get("429", 0)
+    if version == "G0" and greedy["requests"]:
+        wrong.append("there was a greedy client")
+    if version in ("G1", "G2") and not greedy["requests"]:
+        wrong.append("there was no greedy client")
+    if version == "G1" and refused:
+        wrong.append("the greedy client was refused, although there were no limits")
+    if version == "G2" and not refused:
+        wrong.append("the greedy client was never refused")
+    if version == "O" and run["redis_commands"] > run["requests"]:
+        wrong.append("Redis was asked, although there were no limits")
+    if version == "H" and run["redis_commands"] < run["requests"]:
+        wrong.append("Redis did not count every request")
+    if version in ("S", "P"):
+        broken = run["redis_broken"]
+        if not broken or not 0 < broken["after_bookings"] < run["planned_bookings"]:
+            wrong.append("Redis did not go away in the middle of the run")
+        if not run["redis_pauses"]:
+            wrong.append("the service did not notice that Redis was gone")
+    return wrong
+
+
 def what_is_wrong(run: dict) -> list[str]:
     """Why this run is not valid. Empty: it is. The rule is in the log."""
     wrong = []
@@ -67,9 +95,9 @@ def what_is_wrong(run: dict) -> list[str]:
         )
     if run["version"] == "A" and run["copies"]:
         wrong.append(f"{run['copies']} seat maps were copies, and version A has none")
-    if run["version"] in ("R", "M") and "map" in run["kinds"] and not run["copies"]:
+    if run["version"] != "A" and "map" in run["kinds"] and not run["copies"]:
         wrong.append("no seat map was a copy")
-    if run["redis_pauses"]:
+    if run["redis_pauses"] and run["version"] not in ("S", "P"):  # there it must fail
         wrong.append(f"Redis failed, and {run['redis_pauses']} times nobody asked it for a while")
     if run["requests"] == 0:
         wrong.append("no requests")
@@ -79,17 +107,20 @@ def what_is_wrong(run: dict) -> list[str]:
         wrong.append(f"{run['bookings']} bookings instead of {run['planned_bookings']}")
     if any(run["check"].values()):
         wrong.append("the checking script is red")
-    return wrong
+    return wrong + wrong_version(run)
 
 
 def collect(about: dict, lines: list[str]) -> dict:
     """Everything about one run, except for what the tables say."""
     found: dict = {"k6": {"begin_ms": 0, "end_ms": 0, "wrong_answers": 0, "kinds": {}}}
     errors: Counter[str] = Counter()
+    log: Counter[str] = Counter()
     for line in lines:
         if line.startswith("LOAD-ERROR "):
             kind, status, code = line.split()[1:]
             errors[f"{kind}: answer {status}, k6 error code {code}"] += 1
+        elif line.startswith("SERVICE-LOG "):
+            log[line.removeprefix("SERVICE-LOG ")] += 1
         elif line.startswith("{"):
             found |= json.loads(line)
     k6, watch = found["k6"], found["watch"]
@@ -105,6 +136,9 @@ def collect(about: dict, lines: list[str]) -> dict:
         "copies": k6.get("copies", 0),
         "together_percent": k6.get("together_percent"),
         "errors": dict(errors),
+        "service_log": dict(log),  # its warnings and errors
+        "redis_commands": found.get("redis_commands", 0),
+        "redis_broken": found.get("redis_broken"),
         "new_connections": watch["connections"],
         "processors_used": {
             name: busy(watch["samples"], name, k6["begin_ms"], k6["end_ms"]) if seconds else 0

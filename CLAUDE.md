@@ -10,8 +10,9 @@ Stages 0 to 3 of 7 are done and live. Since 27 December 2026 the service is live
 https://seat-rush.onrender.com. Buyers can make an account there, hold a seat and confirm the hold.
 The checking script was green on the live tables on 27 December. Stage 4 is being built on the
 branch `stage-4`. The load runs are done (4.1 to 4.5), and live: the service keeps 15 database
-connections. The copy of the seat map (4.6) is done too: it lies in the memory of the service for
-one second (entry 29). It is not live yet. Next come the limits (4.7).
+connections, and a copy of the seat map lies in its memory for one second (4.6, entry 29). The
+limits, the counting without Redis and `/ready` (4.7, 4.8) are built, but not live. Their 17 runs
+wait for Vaibhav's "go" (entry 31). Then come the README table (4.9) and the live test (4.10).
 
 Built so far: the six tables with their Alembic step, the seeds for both halls, reading (`/shows`,
 one show, its seats), compressed answers, the start as one process, accounts, the checking script,
@@ -32,7 +33,9 @@ CI runs lint and all tests on every push of every branch. Then it starts the liv
 | The seeds for the small and the big hall | `app/seed.py` |
 | Reading | `app/shows.py` |
 | The copy of the seat map, for one second | `app/copies.py` |
-| Asking Redis without waiting long. For the limits, not used yet | `app/redis_client.py` |
+| The limits: the address of a visitor, counting, refusing | `app/limits.py` |
+| `/ready`: do Postgres and Redis answer | `app/ready.py` |
+| Asking Redis without waiting long | `app/redis_client.py` |
 | Accounts: password, token, the three addresses | `app/accounts.py` |
 | Holding and confirming: here it is decided who gets a seat | `app/booking.py` |
 | The pretend payment | `app/payment.py` |
@@ -51,7 +54,7 @@ Everything runs in Docker. Nothing uses the Python of the computer.
 | Lint and all tests, inside the image | `docker compose run --rm test` |
 | Only some tests | `docker compose run --rm test pytest -k health` |
 | The races and the big runs. Each writes one file into `results/`. Commit first | `./race/run.sh simple`, `fixes` or `big` |
-| One load run that does not count. It writes no file | `./load/run.sh try rush M` |
+| One load run that does not count. It writes no file | `./load/run.sh try rush H` |
 | How Postgres runs the statements that matter | `COMMIT=$(git rev-parse --short HEAD) docker compose run --rm race python -m load.explain > results/explain.txt` |
 | All measured load runs. Only when Vaibhav says so, with the charger in. Commit first | `./load/run.sh all` |
 | Check the tables of the service in Docker | `docker compose run --rm app python -m app.check` |

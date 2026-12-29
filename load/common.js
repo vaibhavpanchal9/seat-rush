@@ -9,7 +9,14 @@ const PASSWORD = 'only-for-the-load-runs'; // of the made-up buyers in Docker, s
 
 // The right answers for each kind of request. Everything else is an error, also no answer at all.
 // By itself k6 counts every 409 as failed. Here it is right: somebody else has the seat.
-const RIGHT = { map: [200], hold: [200, 201, 409], confirm: [201], login: [200] };
+// A 429 is right only for the greedy client. A normal buyer that is refused is an error.
+const RIGHT = {
+  map: [200],
+  hold: [200, 201, 409],
+  confirm: [201],
+  login: [200],
+  greedy: [200, 201, 429],
+};
 
 const times = {};
 const answers = {};
@@ -24,9 +31,16 @@ const copies = new Counter('copies'); // seat maps that were a copy, says their 
 const together = new Trend('together'); // one number for each wave of the rush, see allHold()
 const clock = new Trend('clock'); // from the first request (smallest) to the last answer (largest)
 
+// Every buyer has an internet address of their own. In Docker the service reads it from the same
+// header as on the live server. The first buyer is number 0.
+export function addressOf(buyer) {
+  return `10.1.${Math.floor(buyer / 250)}.${(buyer % 250) + 1}`;
+}
+
 // One measured request. An error also writes a line, so that load/collect.py can count each kind.
-export function ask(kind, method, path, body, token, headers = {}) {
-  const params = { headers: { ...headers }, responseType: kind === 'map' ? 'none' : 'text' };
+export function ask(kind, method, path, address, body, token, more = {}) {
+  const headers = { ...more, 'CF-Connecting-IP': address };
+  const params = { headers, responseType: kind === 'map' ? 'none' : 'text' };
   if (token) params.headers.Authorization = `Bearer ${token}`;
   if (kind === 'map') params.headers['Accept-Encoding'] = 'gzip'; // like a browser
   if (body) params.headers['Content-Type'] = 'application/json';
@@ -43,8 +57,9 @@ export function ask(kind, method, path, body, token, headers = {}) {
 // Were they really together? Then the slowest one waited about as long as the whole wave took. If k6
 // sends them in small groups, everyone waits only a short part of it. load/collect.py looks at that.
 export function allHold(seat, tokens) {
-  const requests = tokens.map((token) => {
-    const params = { headers: { Authorization: `Bearer ${token}` }, responseType: 'text' };
+  const requests = tokens.map((token, buyer) => {
+    const headers = { Authorization: `Bearer ${token}`, 'CF-Connecting-IP': addressOf(buyer) };
+    const params = { headers, responseType: 'text' };
     return ['POST', `${SERVICE}/seats/${seat}/hold`, null, params];
   });
   const begin = Date.now();
@@ -85,7 +100,8 @@ export function tokens(count) {
   for (let first = 1; first <= count; first += 4) {
     const batch = [];
     for (let number = first; number < first + 4 && number <= count; number++) {
-      const headers = { 'Content-Type': 'application/json' };
+      const address = addressOf(number - 1);
+      const headers = { 'Content-Type': 'application/json', 'CF-Connecting-IP': address };
       const body = JSON.stringify(credentials(number));
       batch.push(['POST', `${SERVICE}/auth/login`, body, { headers, responseType: 'text' }]);
     }
@@ -98,9 +114,9 @@ export function tokens(count) {
 }
 
 // The winner of a seat confirms the hold.
-export function confirm(seat, held, token) {
+export function confirm(seat, held, address, token) {
   const key = { 'Idempotency-Key': `load-${seat}` };
-  ask('confirm', 'POST', `/holds/${held.json('hold_id')}/confirm`, null, token, key);
+  ask('confirm', 'POST', `/holds/${held.json('hold_id')}/confirm`, address, null, token, key);
 }
 
 export const shared = {
@@ -124,6 +140,7 @@ export function handleSummary(data) {
       middle_ms: value(`time_${kind}`, 'med'),
       slowest_5_percent_ms: value(`time_${kind}`, 'p(95)'),
       slowest_1_percent_ms: value(`time_${kind}`, 'p(99)'),
+      slowest_ms: value(`time_${kind}`, 'max'),
       answers: {},
     };
     for (const status of RIGHT[kind]) {

@@ -11,9 +11,11 @@ import pytest
 from sqlalchemy import create_engine, func, select
 
 from app.db import engine
+from app.limits import LIMITS
 from app.tables import bookings, buyers, holds, idempotency_keys, seats, shows
 from load.collect import WORK, busy, collect, planned, what_is_wrong
 from load.report import LIMIT, compare, copies_lines, decide, middle, read_runs, report
+from load.report_limits import drill_part, greedy_part, limits_work, price_line
 from load.reset import reset
 from tests.database import add_booking, add_buyer, add_hold, add_show
 
@@ -83,6 +85,14 @@ def test_the_work_fits_the_hall_and_the_buyers():
     assert sale["different"] < sale["buyers"] <= 200  # so some buyers meet at a seat
     assert sale["rounds"] * sale["different"] <= 2500  # at most half of the hall
     assert WORK["rush"]["buyers"] == 200
+    greedy = WORK["greedy"]
+    assert greedy["buyers"] * greedy["seats_each"] < greedy["first_seat"]  # they never meet
+    assert greedy["first_seat"] + greedy["seats"] - 1 <= 5000
+    # A normal buyer stays under every limit, and so do those behind the greedy client's address.
+    assert greedy["seats_each"] < LIMITS["hold buyer"].most
+    together = greedy["behind_the_same_address"] * greedy["seats_each"]
+    first_moment = LIMITS["hold buyer"].most + greedy["connections"]
+    assert together + first_moment < LIMITS["hold address"].most
 
 
 # --- The numbers of one run -----------------------------------------------------------------------
@@ -207,6 +217,53 @@ def test_the_planned_bookings_follow_from_the_list():
     assert planned("sale") == (bookings_of_sale, 2 * len(wanted) + bookings_of_sale)
     assert planned("rush") == (rush["seats"], (rush["buyers"] + 1) * rush["seats"])
     assert planned("browse") == planned("login") == (0, None)
+    assert planned("greedy") == (20 * 8, None)
+
+
+GREEDY = {"requests": 90, "answers": {"200": 20, "429": 70}}
+NEVER_REFUSED = {"requests": 90, "answers": {"200": 90}}
+BROKEN = {"how": "stopped", "after_bookings": 3}
+ABOUT = {"redis_commands": 100, "redis_broken": None, "kinds": {"hold": {}}, "redis_pauses": 0}
+
+
+@pytest.mark.parametrize(
+    ("version", "good", "bad", "reason"),
+    [
+        ("G0", {}, {"kinds": {"greedy": GREEDY}}, "there was a greedy client"),
+        ("G1", {"kinds": {"greedy": NEVER_REFUSED}}, {"kinds": {}}, "there was no greedy client"),
+        ("G2", {"kinds": {"greedy": GREEDY}}, {"kinds": {}}, "there was no greedy client"),
+        (
+            "G1",
+            {"kinds": {"greedy": NEVER_REFUSED}},
+            {"kinds": {"greedy": GREEDY}},
+            "the greedy client was refused, although there were no limits",
+        ),
+        (
+            "G2",
+            {"kinds": {"greedy": GREEDY}},
+            {"kinds": {"greedy": NEVER_REFUSED}},
+            "the greedy client was never refused",
+        ),
+        ("O", {}, {"redis_commands": 101}, "Redis was asked, although there were no limits"),
+        ("H", {}, {"redis_commands": 99}, "Redis did not count every request"),
+        (
+            "S",
+            {"redis_broken": BROKEN, "redis_pauses": 1},
+            {"redis_broken": BROKEN | {"after_bookings": 5}, "redis_pauses": 1},
+            "Redis did not go away in the middle of the run",
+        ),
+        (
+            "P",
+            {"redis_broken": BROKEN, "redis_pauses": 1},
+            {"redis_broken": BROKEN},
+            "the service did not notice that Redis was gone",
+        ),
+    ],
+)
+def test_a_run_about_the_limits_must_measure_its_version(version, good, bad, reason):
+    run = GOOD | ABOUT | {"version": version}
+    assert what_is_wrong(run | good) == []
+    assert reason in what_is_wrong(run | bad)
 
 
 # --- The rule -------------------------------------------------------------------------------------
@@ -328,6 +385,67 @@ def test_the_rule_for_the_seat_map(browse, sale, stays):
         for version, speed in zip("ARM", speeds, strict=True):
             found += runs(speed, speed, speed, version=version, script=script)
     assert decide(found) == stays
+
+
+def greedy_runs(g0, g1, g2, **changed):
+    """Nine runs. The numbers are the middle times of a normal hold."""
+    found = []
+    for version, times in (("G0", g0), ("G1", g1), ("G2", g2)):
+        for run, time in zip(runs(1, 2, 3, version=version, **changed), times, strict=True):
+            hold = {"middle_ms": time, "slowest_5_percent_ms": time, "slowest_ms": time}
+            found.append(
+                run
+                | {"kinds": {"hold": hold}, "seconds": 30.0, "redis_commands": 5}
+                | {"wrong_answers": 0, "processors_used": {"service": 1.0}}
+                | {"other_programs_used": 0.1}
+            )
+    return found
+
+
+@pytest.mark.parametrize(
+    ("g2", "works"),
+    [((12, 12, 12), True), ((12.1, 12.1, 12.1), False), ((99, 1, 12), True), ((99, 99, 1), False)],
+)
+def test_the_rule_for_the_limits(g2, works):
+    nine = greedy_runs((5, 6, 7), (130, 130, 130), g2)
+    assert limits_work(nine) is works
+    assert greedy_part(nine)[-1] == (
+        f"The rule says: the limits {'do' if works else 'DO NOT do'} their work."
+    )
+
+
+def test_the_limits_do_not_work_if_a_run_is_not_valid():
+    nine = greedy_runs((6, 6, 6), (6, 6, 6), (6, 6, 6), not_valid_because=["1 wrong answers"])
+    assert limits_work(nine) is False
+    assert "The rule says nothing" in greedy_part(nine)[-1]
+
+
+def test_the_price_and_the_drill_in_the_report():
+    line = price_line(
+        {"requests_per_second": 800}, {"requests_per_second": 600, "redis_commands": 9}
+    )
+    assert "O 800.0, H 600.0 requests per second (-25.0 percent)" in line
+    kind = {"middle_ms": 5, "slowest_1_percent_ms": 9, "slowest_ms": 312.3}
+    run = GOOD | {
+        "version": "S",
+        "redis_broken": BROKEN,
+        "seconds": 10,
+        "kinds": {"hold": kind},
+        "service_log": {"Redis failed": 2},
+        "not_valid_because": [],
+    }
+    text = "\n".join(drill_part([run]))
+    assert "S: Redis stopped after 3 of 5 bookings" in text
+    assert "5 bookings, checking script green, valid: yes" in text
+    assert "slowest   312.3 ms" in text
+    assert "log, 2 times: Redis failed" in text
+
+
+def test_the_lines_of_the_service_and_of_redis_are_collected():
+    lines = ["SERVICE-LOG Redis failed", "SERVICE-LOG Redis failed", '{"redis_commands": 7}']
+    run = collect({"script": "sale"}, [k6_line(), WATCH, *lines])
+    assert run["service_log"] == {"Redis failed": 2}
+    assert (run["redis_commands"], run["redis_broken"]) == (7, None)
 
 
 # --- The other programs of the Mac ----------------------------------------------------------------

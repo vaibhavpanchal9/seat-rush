@@ -2,5 +2,14 @@
   "rush": { "buyers": 200, "seats": 70 },
   "sale": { "buyers": 50, "rounds": 100, "different": 25 },
   "browse": { "visitors": 50, "seconds": 30 },
-  "login": { "buyers": 50, "seconds": 30 }
+  "login": { "buyers": 50, "seconds": 30 },
+  "greedy": {
+    "buyers": 20,
+    "seats_each": 8,
+    "behind_the_same_address": 3,
+    "connections": 50,
+    "seconds": 32,
+    "first_seat": 4001,
+    "seats": 1000
+  }
 }
