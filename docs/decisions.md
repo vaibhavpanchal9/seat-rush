@@ -973,3 +973,54 @@ battery and in Low Power Mode, so slower than the runs will be:
 **What this will not show.** The live service, where Redis is on another machine and the time limits
 are longer. A greedy client with many addresses or many accounts. A Redis that comes back during a
 run. And real people, who do not think for exactly one second.
+
+## 32. The limits do their work, and what they cost (29 December 2026)
+
+All 17 runs of entry 31 were valid, with no wrong answer, and none was repeated. They ran on commit
+`5068809`. The report is `results/limits.txt`.
+
+**The greedy client.** The middle time of a normal hold, in milliseconds:
+
+| Version | Round 1 | Round 2 | Round 3 | Middle | Greedy client, requests per second | Redis commands |
+|---|---|---|---|---|---|---|
+| G0, without it | 8.4 | 8.3 | 7.6 | 8.3 | 0 | 2,079 to 2,080 |
+| G1, with it, no limits | 55.9 | 54.2 | 55.4 | 55.4 | 927.4 to 932.6 | 18 to 19 |
+| G2, with it and with limits | 8.2 | 8.2 | 8.5 | 8.2 | 49.8 to 50.7 | 2,396 to 2,559 |
+
+**What the rule says.** No normal buyer was refused, and G2 has 0.99 times the time of G0. Twice was
+allowed. So the limits do their work. That G2 is a little faster than G0 means nothing: the runs of
+one version differ by more than that.
+
+**The price.** The rush without limits had 858.1, 853.3 and 855.3 requests per second, and with every
+request counted in Redis 765.2, 765.2 and 758.6. In the middle runs that is 10.5 percent fewer. The
+rounds 1 and 2 with limits look the same, but they are two different runs (765.21 and 765.17).
+
+**The drill.** Redis went away in the middle of the sale and did not come back during the run.
+
+| Redis | Gone after | Bookings | Errors | Checking script | Slowest request | Log of the service |
+|---|---|---|---|---|---|---|
+| stopped | 1,338 bookings | 2,500 of 2,500 | 0 | green | 142.3 ms | 2 times "Redis failed (ConnectionError)" |
+| paused | 1,277 bookings | 2,500 of 2,500 | 0 | green | 413.3 ms | 2 times "Redis failed (TimeoutError)" |
+
+When Redis hangs, a few requests wait for its time limit of 0.3 seconds. Then nobody asks it for five
+seconds.
+
+**How quiet the Mac was.** The script had to wait once, before round 2 of G0, because a program of
+macOS was busy. During the runs the other programs used 0.04 to 0.40 processors.
+
+**What speaks against the limits**
+
+- They cost about a tenth of the speed when many people hold at the same time, and every hold and
+  confirmation now needs a second server. On the live service Redis is further away, so there it may
+  cost more.
+- The greedy client still got what the limit allows: 20 holds in every minute. It is slowed, not
+  shut out.
+- The slowest 5 percent of the normal holds began at 14.7 to 26.3 ms in G2, and at 12.1 to 14.4 ms
+  in G0. So a few buyers may notice a little.
+- What entry 30 says stays true: somebody can block the login of another name, many addresses are
+  not stopped, and around the edge of two windows twice as many get through.
+
+**What this does not show.** Everything ran on one laptop. The live service has a tenth of a
+processor and longer time limits for Redis. The drill was done once each, so its slowest times are
+examples and not limits. Nobody tested a greedy client with many addresses, or a Redis that comes
+back during a run. Whether the header with the address can be trusted on Render is tested later.

@@ -11,8 +11,9 @@ https://seat-rush.onrender.com. Buyers can make an account there, hold a seat an
 The checking script was green on the live tables on 27 December. Stage 4 is being built on the
 branch `stage-4`. The load runs are done (4.1 to 4.5), and live: the service keeps 15 database
 connections, and a copy of the seat map lies in its memory for one second (4.6, entry 29). The
-limits, the counting without Redis and `/ready` (4.7, 4.8) are built, but not live. Their 17 runs
-wait for Vaibhav's "go" (entry 31). Then come the README table (4.9) and the live test (4.10).
+limits, the counting without Redis and `/ready` (4.7, 4.8) are built, but not live. By the
+rule of their 17 runs they do their work (entry 32). Next come the README table (4.9) and the live
+test (4.10).
 
 Built so far: the six tables with their Alembic step, the seeds for both halls, reading (`/shows`,
 one show, its seats), compressed answers, the start as one process, accounts, the checking script,
