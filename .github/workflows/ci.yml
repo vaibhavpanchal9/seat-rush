@@ -1,5 +1,10 @@
 # On every push of every branch: lint and all tests, by the same command as on the Mac. Then the live
-# image is built and started with an empty database, and it has to answer /health and /shows.
+# image is built and started with an empty database, and it has to answer /health and /shows. A second
+# job checks the page and builds it. Only on main, and only if both are green, a third job brings the
+# page to GitHub Pages.
+#
+# Render waits for all three. If the page cannot go live, the service stays as it was too (entry 53
+# of the log).
 
 name: CI
 
@@ -48,3 +53,48 @@ jobs:
             docker compose logs app
             exit 1
           fi
+
+  page:
+    name: The page
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Lint, type check, tests, build and size, inside the image
+        run: docker compose run --rm web-test
+
+      # The same build once more, only to take the files out of the image. If they are too big, this
+      # fails too.
+      - name: Take out the finished files
+        run: docker build --target files --output page web
+
+      - name: Keep them for the next job
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: page
+
+  deploy-page:
+    name: Bring the page to GitHub Pages
+    needs: [check, page]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Only this job may do more than read. It runs no code of ours and none from npm.
+    permissions:
+      pages: write # bring the files to GitHub Pages
+      id-token: write # show GitHub Pages that they come from this workflow
+    # One after the other. A deploy that has begun is not cancelled.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
