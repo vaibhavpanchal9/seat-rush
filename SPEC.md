@@ -245,16 +245,16 @@ A task that moves to another day keeps its number. So 3.3 is done on Monday, 3.9
 
 | No. | Task | When |
 |---|---|---|
-| 3.5 | `DELETE /holds/{id}` lets a hold go. Only the buyer who has the hold may do this, and a test shows that another buyer cannot. It locks the seat's row first, like confirming. | morning |
-| 3.8 | `GET /me/bookings`. | morning |
-| 5.1 | Logs as one JSON line per request, with a request number and the time it took. No password, no token and no full address of a visitor in any log. | morning |
-| 5.2 | `/health` says the process is up. `/ready` says the database and Redis answer. `/ready` was built earlier, together with 4.8: without it nobody would notice that Redis is down. | morning |
+| 3.5 | `DELETE /holds/{id}` lets a hold go. Only the buyer who has the hold may do this, and a test shows that another buyer cannot. It locks the seat's row first, like confirming (entry 37 of the log). | morning |
+| 3.8 | `GET /me/bookings`. No new table step (entry 38 of the log). | morning |
+| 5.1 | Logs as one JSON line per request, with a request number and the time it took. No password, no token and no address of a visitor in any log. | morning |
+| 5.2 | `/health` says the process is up, and which commit runs. `/ready` says the database and Redis answer. `/ready` was built earlier, together with 4.8: without it nobody would notice that Redis is down. | morning |
 | 5.4 | One shape for every error. A time limit on database statements. All settings from the environment. `.env.example` with names only. | afternoon |
 | 5.6 | Proof of claim 6, before 5.5: a commit with a failing test is pushed to main on purpose and does not go live. Then it is taken back by a normal commit, and that one goes live. This is the only exception from the rule that main moves only when CI is green. It is in the log. | afternoon |
 | 5.5 | The deploy gate, on since the first deploy (1.2), is checked and written down. The Alembic steps run at the start. The way back is written and tried once. Render's rollback switches automatic deploys off, so "After CI Checks Pass" is switched on again after it. | afternoon |
 | 5.7 | Safety basics, checked and written down: hashing, the token's end, which page may call the service, checked inputs, the limit on logging in, and that a buyer reaches only their own holds and bookings. | evening |
 | 5.8 | `docs/runbook.md`: what to do when the service sleeps, the database cannot be reached, Redis is down, a deploy is bad, a free limit is hit, or Upstash has deleted the free Redis (part 12). | evening |
-| 5.3 | `/metrics`: counts and times by route, holds won and lost, bookings, refusals by the limits. Plain text. No dashboard. | evening, last |
+| 5.3 | `/metrics`: counts and times for each method, route and status. Holds won and lost and refusals can be read from that, bookings only roughly (entry 41 of the log). Plain text. No dashboard. | evening, last |
 
 **Done when:** letting a hold go and my bookings work live, `/ready` and `/metrics` answer live, the failing commit did not deploy, and the runbook holds each drill with what was seen.
 

@@ -11,8 +11,10 @@ https://seat-rush.onrender.com. Buyers can make an account there, hold a seat an
 The checking script was green on the live tables on 27 December. Stage 4 measured the load on the
 laptop: 15 kept database connections (entry 26), a copy of the seat map for one second (entry 29),
 and limits that go on counting without Redis (entries 30 to 33). The limit for an address was tested
-live (entry 34), and ten buyers used the live service for a minute (entry 35). Next comes stage 5.
-`/ready` from it is already built.
+live (entry 34), and ten buyers used the live service for a minute (entry 35). The first half of
+stage 5 is on the branch `stage-5` and not live: letting a hold go, my bookings, one shape for
+errors, time limits for Postgres, the JSON log and `/metrics` (entries 37 to 42). It waits for
+Vaibhav's review. Then come 5.5 to 5.8.
 
 Built so far: the six tables with their Alembic step, the seeds for both halls, reading (`/shows`,
 one show, its seats), compressed answers, the start as one process, accounts, the checking script,
@@ -28,7 +30,7 @@ CI runs lint and all tests on every push of every branch. Then it starts the liv
 | What | File |
 |---|---|
 | The start: Alembic steps, evenings, service | `app/start.py` |
-| The connection to Postgres | `app/db.py` |
+| The connection to Postgres, and its time limits. A request uses `for_request(engine)` | `app/db.py` |
 | The tables for the queries, and the steps that make them | `app/tables.py`, `app/migrations/versions/` |
 | The seeds for the small and the big hall | `app/seed.py` |
 | Reading | `app/shows.py` |
@@ -37,7 +39,12 @@ CI runs lint and all tests on every push of every branch. Then it starts the liv
 | `/ready`: do Postgres and Redis answer | `app/ready.py` |
 | Asking Redis without waiting long | `app/redis_client.py` |
 | Accounts: password, token, the three addresses | `app/accounts.py` |
-| Holding and confirming: here it is decided who gets a seat | `app/booking.py` |
+| Holding, confirming and letting go: here it is decided who gets a seat | `app/booking.py` |
+| My bookings | `app/bookings.py` |
+| All errors with their code words | `app/errors.py` |
+| The line in the log for each request, and its number | `app/log.py` |
+| `/metrics` | `app/metrics.py` |
+| The names of all settings. A test compares them with `app/` | `.env.example` |
 | The pretend payment | `app/payment.py` |
 | The checking script | `app/check.py` |
 | The simple hold with its mistake, fix A, the races and the big runs. Not in the live image | `race/` |
@@ -82,6 +89,7 @@ another name, and ends with `docker compose down --volumes`.
   push to main starts a deploy.
 - When a test decides something, its rule is committed before the test runs.
 - No test may be skipped. Break a copy on purpose to see that a new test or guard can fail.
+- An error is a new `Problem("code_word")` each time, never one object for all.
 - A step in `app/migrations/versions/` that has been pushed is never changed. A change is a new
   step.
 - Tests and the big load tests never touch a cloud service. The only exception was one small check

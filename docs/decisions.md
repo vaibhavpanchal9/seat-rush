@@ -1106,3 +1106,147 @@ to 7.8 percent apart. "Times as many" is rounded down. The live check stands apa
 because it was measured on another machine and with other work.
 
 With this, stage 4 is done.
+
+## 37. Letting a hold go (30 December 2026)
+
+Task 3.5, `DELETE /holds/{id}`. Like confirming it is one transaction: it locks the seat's row, and
+only then reads the clock of Postgres. Then the end of the hold moves to now, in `holds` and in the
+seat's row (entry 8, c).
+
+| Answer | When |
+|---|---|
+| 204 | The hold is let go. Also if it had already ended, and then nothing changes. |
+| 404 | There is no such hold, or it belongs to somebody else. |
+| 409 | It is booked, and a booking is final. |
+
+- The same request twice does no harm, and an old one never touches the hold of the next buyer.
+- The limits are those of holding, 20 a minute for a buyer and 120 for an address, with counters of
+  their own.
+- If letting go and confirming come at the same moment, exactly one works. A test tries it 40 times.
+
+**A new rule for the checking script:** a hold that is longer than two minutes, or that ends before
+it begins. In a trial of the review an ended hold was let go by mistake and became too long, and the
+script stayed green. Some old tests had pretend holds of 2 minutes and 59 seconds. The service never
+makes such holds, so they are shorter now.
+
+**What it changes for others.** A buyer can let a seat go and hold it again at once, and so get two
+new minutes. Entry 21 says that the end never moves. That is still true for one hold, but not for
+the seat. In between somebody else can get it.
+
+## 38. My bookings, and no new table step (30 December 2026)
+
+Task 3.8, `GET /me/bookings`: the newest first, at most 200, and `more` says if there are others. It
+counts as reading.
+
+**There is no index for it.** In a trial of the review with all 36,600 seats sold, the query took
+2.4 ms without one. And a new table step would block the way back. When the tables were one step
+newer than the code, the service did not start: "Can't locate revision identified by '0002'". So
+after a step, an older version cannot simply be started again. The runbook needs this (5.8).
+
+## 39. One shape for errors, time limits, and settings (30 December 2026)
+
+**Every error** has `detail`, a sentence for people, `code`, a fixed word for the page, and
+`request`, the number of the request. All code words stand in `app/errors.py`. A 422 also has
+`fields`: where the mistake is and what kind it is. The message of pydantic is left out, because for
+a wrong id it names a character of what was sent. `/ready` keeps its own answer.
+
+**When Postgres is slow or away** a buyer gets 503 with `Retry-After: 5`. Before, it was 500 as
+plain text, with about 190 lines in the log for each request (trial of the review).
+
+| Limit | Seconds | Setting |
+|---|---|---|
+| One statement | 5 | `DB_STATEMENT_SECONDS` |
+| Waiting for a free connection | 5 | `DB_WAIT_SECONDS` |
+| A cut way is noticed | about 10 | none |
+
+- They are only for requests. The table steps, the evenings at the start and the checking script may
+  take longer.
+- The limit for statements is set with `SET LOCAL` in every transaction. Our address at Neon may go
+  through a pool, and a pool does not take such a setting for a whole connection. The price is one
+  more question to Postgres in every transaction: about 8 percent in the rush, in a trial of the
+  review.
+- It is for one statement, not for a whole request. A request with several slow ones can take
+  longer.
+- **After a 503 at "confirm" the buyer does not know if the seat is booked.** The answer may have
+  been lost after the booking was stored. The same request with the same key gives the right answer.
+
+**`/health`** needs no thread any more. In a trial of the review Postgres hung, 60 requests came,
+and `/health` did not answer. The host would have restarted the service, although `render.yaml` said
+that this cannot happen. Now it also names the commit that runs.
+
+**A mistake that was found on the way.** The error "Please log in" was one object, made once and
+raised for every request without a good token. Python hangs the places of every raise onto the
+object: after 1,000 raises there were 2,000. So the memory grew with every such request, and nothing
+gave it back until a restart. The same was true for the error about a key of another hold. Both are
+live since stage 3 and stage 2. Now each request gets a new object, and a test looks for errors that
+are made once for all.
+
+## 40. The log (30 December 2026)
+
+Task 5.1. One line of JSON for each request: time, number, method, pattern of the address, status
+and milliseconds. The line of uvicorn is gone, because it showed the whole address, for example
+`/me?token=...`.
+
+- The pattern is written, like `/shows/{show_id}`, and never the address. If nothing fits, it says
+  `unknown`. The page `/docs` of FastAPI has no pattern either, so it is `unknown` too.
+- The method is written only if it is a usual one. A visitor can send any word there.
+- The number is made by the service and is in the answer as `X-Request-ID`. A number that a visitor
+  sends is not taken.
+- A good answer of `/health` writes no line, because the host asks all the time.
+- An unexpected error adds its kind and the places in our code, but not its text. In a trial of the
+  review the text of a database error showed a whole row with the hash of the password, although
+  `hide_parameters` is on. If Postgres does not answer, only the kind is added.
+- It is a plain ASGI class around everything. In a trial of the review it was at least as fast as
+  the line of uvicorn. With `@app.middleware("http")` browsing lost about a quarter of its speed.
+
+The warnings about Redis and about a missing header stay plain text.
+
+## 41. `/metrics` (30 December 2026)
+
+Task 5.3. For each method, pattern and status: how many requests, and all their seconds together,
+since the service started. It is small, so it stays. It counts as reading, and everybody can read
+it, because it names nobody.
+
+- Holds won are 201 at `/seats/{seat_id}/hold`, and lost ones 409. 429 is a refusal by the limits.
+- **Bookings can only be read roughly.** The same confirm with the same key answers 201 again, and
+  that counts again. The exact number is in the tables.
+- The seconds of a 429 contain the wait of one second. After a restart all numbers begin at zero.
+
+## 42. The drill with Postgres, and two trials (30 December 2026)
+
+In Docker, on battery. 60 requests came at the same moment, 30 for `/shows` and 30 to hold a seat,
+while Postgres was away for about 30 seconds. `/health` was asked all the time. The scripts of this
+drill are not in the repository, so these numbers are a trial.
+
+| Postgres | What the 60 got | After | In the log |
+|---|---|---|---|
+| Stopped | 60 times 503 | at most 0.09 s | `OperationalError` |
+| Paused | 45 times 503 | 5.0 to 10.0 s | `TimeoutError`: no free connection |
+| | 15 times the right answer | 28.7 s, when Postgres was back | |
+| Taken out of the network of Docker | 60 times 503 | at most 0.06 s | `OperationalError` |
+| Its network card switched off before the requests | 60 times 503 | 5.0 to 15.5 s | `TimeoutError` or `ConnectionTimeout` |
+| The card switched off while 15 requests waited for an answer | 34 times 503 | 5.0 to 10.4 s | `TimeoutError` or `OperationalError` |
+| | 26 times the right answer | at most 0.08 s, before the card was off | |
+
+`/health` always answered, in 0.01 seconds at most. Each 503 was one line in the log. When Postgres
+was back, the first request got a good answer at once, and the next 60 too. The checking script was
+green after every part.
+
+**The weakness that stays.** If Postgres hangs but its computer still answers, the requests that
+already have a connection wait until it is back. Here that were 15, one for each connection. The
+time limit for statements does not help, because Postgres itself has to keep it. The keepalives do
+not help either, because Linux on the other side still answers. The other requests get 503. We do
+not build around it.
+
+**Taking Postgres out of the network was not enough as a test.** Docker reports at once that nobody
+is there. Only with the network card off the packets vanish without a word, and only then the
+settings for a cut way have something to do.
+
+**Two trials with load**, one each, on battery and in Low Power Mode, so they say nothing about the
+speed: the rush had 14,070 requests and 70 bookings, the sale 12,500 and 2,500. No answer was wrong,
+so the time limits refused no normal buyer.
+
+**What this does not show.** The live service, with Neon and its pool. What the log lines and the
+time limits cost was not measured by the method of entry 24.
+
+**Not live yet.** All of the entries 37 to 42 is on the branch `stage-5` and waits for a review.

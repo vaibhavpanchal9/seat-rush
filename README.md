@@ -15,7 +15,7 @@ Then ask again.
 | [/shows](https://seat-rush.onrender.com/shows) | the next 14 evenings, with the number of free seats |
 | [/shows/1](https://seat-rush.onrender.com/shows/1) | one evening, by its id from the list |
 | [/shows/1/seats](https://seat-rush.onrender.com/shows/1/seats) | the 200 seats of this evening |
-| [/health](https://seat-rush.onrender.com/health) | `{"status":"up"}`: the process runs, and nothing more |
+| [/health](https://seat-rush.onrender.com/health) | the process runs, and nothing more |
 
 The accounts are `POST /auth/signup`, `POST /auth/login` and `GET /me`. Take a made-up name. The
 service stores the name, a hash of the password, when the account was made, and the holds and
@@ -91,6 +91,8 @@ seat sold twice.
 
 How to read this:
 
+- All of this was measured before stage 5. What the log lines and the time limits for Postgres cost
+  is not in it.
 - Only the two numbers of one row can be compared. The work changed between the series.
 - Everything ran on one laptop, with the buyers and Postgres on the same machine.
 - The gain of the copy is the best case. The big hall has 5,000 seats, and everybody asked for the
@@ -131,19 +133,31 @@ months. Then it answers:
 | <http://127.0.0.1:8010/shows> | the next 14 evenings, with the number of free seats |
 | <http://127.0.0.1:8010/shows/1> | one evening |
 | <http://127.0.0.1:8010/shows/1/seats> | its 200 seats |
-| <http://127.0.0.1:8010/health> | `{"status":"up"}`: the process runs, and nothing more |
+| <http://127.0.0.1:8010/health> | the process runs, and which commit |
 | <http://127.0.0.1:8010/ready> | if Postgres and Redis answer. It can be 10 seconds old |
+| <http://127.0.0.1:8010/metrics> | how many requests there were, and how long they took. Not live yet |
 | <http://127.0.0.1:8010/docs> | a page to try all addresses |
 
-With the token from the login a buyer can do two more things:
+With the token from the login a buyer can do four more things. The last two are not live yet:
 
 | Request | Answer |
 |---|---|
 | `POST /seats/{id}/hold` | The seat is held for two minutes. Who holds it already gets the same hold back, with the same end. 409 if it is taken, 410 if its evening has begun. |
 | `POST /holds/{id}/confirm` with a header `Idempotency-Key` | A pretend payment, and the seat is booked. The same request with the same key pays and books only once. 410 if the hold has ended. |
+| `DELETE /holds/{id}` | The hold is let go, and the seat is free at once. The same request twice does no harm. 409 if the seat is booked. |
+| `GET /me/bookings` | The bookings of this buyer, the newest first. At most 200, and `more` says if there are others. |
 
-All answers and their reasons are in the entries 19 and 21 of
+All answers and their reasons are in the entries 19, 21, 37 and 38 of
 [docs/decisions.md](docs/decisions.md).
+
+**Errors.** Every error has the same shape. This is not live yet:
+
+    {"detail": "This seat is taken.", "code": "seat_taken", "request": "54a9cd2dec63524e"}
+
+`detail` is a sentence for people, `code` is a fixed word for a program, and `request` is the number
+of the request in the log. All code words are in [app/errors.py](app/errors.py). If Postgres does
+not answer, a buyer gets 503 after some seconds. After a 503 at "confirm", send the same request
+with the same key again: it says if the seat is booked.
 
 The seat map can be a second old: the service keeps the finished answer in its memory for that long.
 It sells nothing twice, because Postgres decides about every seat. The runs
@@ -160,6 +174,7 @@ address headers did not help it, and a phone with another address still got the 
 | Logging in | 10 | 30 | 1 minute |
 | Holding | 20 | 120 | 1 minute |
 | Confirming | 20 | 120 | 1 minute |
+| Letting go (not live yet) | 20 | 120 | 1 minute |
 | Reading | | 120 | 1 minute |
 
 The counters lie in Redis. When Redis is down, the service counts in its own memory, and holding and
@@ -186,7 +201,11 @@ Stop everything with `docker compose down`.
 
 ## What does not work yet
 
-- Nobody can let a hold go, or see their own holds and bookings.
+- Five accounts can keep all 200 seats of an evening blocked without paying: each one can hold 20
+  seats a minute, and every hold lasts two minutes.
+- Nobody can see a list of their own holds, only of their bookings.
+- If Postgres hangs but its computer still answers, up to 15 requests wait until it is back. The
+  others get 503.
 - One buyer can book as many seats as they like. The limits only make it slower: 20 a minute.
 - The limits do not stop somebody who uses many internet addresses. Around the edge of two minutes,
   twice as many requests can get through.
