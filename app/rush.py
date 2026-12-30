@@ -1,4 +1,4 @@
-"""POST /rush: 40 pretend buyers want the same seat at the same moment, and one gets it.
+"""POST /rush: 30 pretend buyers want the same seat at the same moment, and one gets it.
 
 The function that decides is hold_seat, the same one as for a real hold. Every pretend buyer has a
 thread and a transaction of its own, and gets its connection from the same pool as all requests. At

@@ -1,7 +1,7 @@
 #!/bin/bash
 # The trial of the rush: the live image with a tenth of a processor, only in Docker.
 #
-#   ./load/rush_trial.sh              20 rushes, and it writes results/rush_40.txt, with the number
+#   ./load/rush_trial.sh              20 rushes, and it writes results/rush_30.txt, with the number
 #                                     of buyers in its name. Commit first
 #   ROUNDS=2 ./load/rush_trial.sh try only to look. It writes no file
 set -Eeuo pipefail
