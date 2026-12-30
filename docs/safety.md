@@ -1,0 +1,36 @@
+# Safety basics
+
+What is protected, and what shows it. A thing without proof is not in this table. All tests run in
+CI on every push.
+
+| What | How | Shown by |
+|---|---|---|
+| Passwords | Only a hash is stored: Argon2id, with 19 MiB of memory for each one. | `test_only_a_hash_with_the_chosen_settings_is_stored` in `tests/test_accounts.py` |
+| Which names exist | At the login, a wrong name and a wrong password get the same answer after the same work. Signing up does tell that a name is taken. | `test_unknown_name_and_wrong_password_look_the_same` in `tests/test_accounts.py` |
+| The token | It ends after one hour. A token that has ended, has no end, or is signed with another key or method is refused. | `test_only_a_good_token_gets_in` in `tests/test_accounts.py` |
+| The key of the tokens | Without a key of at least 32 characters the service does not start. | `test_service_does_not_start_without_a_good_key` in `tests/test_accounts.py` |
+| Inputs | Names, passwords, ids and keys are checked first. An error says what is wrong and never repeats what was sent. | `test_422_never_repeats_what_was_sent` in `tests/test_accounts.py`, `test_422_does_not_repeat_a_part_of_the_address` in `tests/test_errors.py`, `test_bad_key` in `tests/test_booking.py` |
+| Guessing passwords | 10 logins a minute for one name, 30 for one internet address. | `test_every_limit` in `tests/test_limits.py` |
+| The address of a visitor | A forged header does not help. | `test_a_forged_header_changes_nothing` in `tests/test_limits.py`, and live in entry 34 of the [log](decisions.md) |
+| Holds of others | Nobody can confirm them or let them go. The answer is the same as for a hold that does not exist. | `test_hold_of_another_buyer_looks_like_no_hold` and `test_only_the_buyer_who_has_the_hold_can_let_it_go` in `tests/test_booking.py` |
+| Bookings of others | Everybody sees only their own. The seat map names nobody. | `test_each_buyer_sees_only_their_own_bookings` in `tests/test_bookings.py`, `test_no_answer_names_a_buyer_or_a_hold` in `tests/test_shows.py` |
+| Secrets | They come only from the environment. The repository has their names and no values, and git and Docker ignore `.env` files. | `test_the_example_names_every_setting_and_no_value` in `tests/test_errors.py`, [.gitignore](../.gitignore), [.dockerignore](../.dockerignore), [render.yaml](../render.yaml) |
+| CI | It can only read the repository and has no secrets. | [ci.yml](../.github/workflows/ci.yml) |
+| The log | No name, password, token or internet address, also after an error. | `test_nothing_secret_is_in_any_line` and `test_an_unexpected_error_is_one_line_without_its_text` in `tests/test_log.py` |
+| The container | The service runs as the user `seatrush`, without the rights of root. | The last lines of the [Dockerfile](../Dockerfile) |
+| Other pages | A browser shows our answers to no page of another address. From stage 6 on, exactly one page may read them. | `test_no_other_page_may_read_an_answer` in `tests/test_accounts.py` |
+
+On 30 December 2026 a review looked for known holes in the pinned packages with `pip-audit` and
+found none. That is true for this day only.
+
+## What is not covered
+
+- Nobody looks for new holes in the packages by itself.
+- A token cannot be taken back. Whoever steals one can use it until its hour is over. Only a new
+  `TOKEN_KEY` ends it, and that logs everybody out.
+- Somebody can use up the logins of another name with wrong passwords. Then its owner cannot log in
+  during that minute.
+- Many internet addresses together get around the limits. `/health` and `/ready` have no limit.
+- A few accounts can keep a whole evening blocked without paying.
+- A forgotten password cannot be replaced, and an account cannot be deleted.
+- Nobody from outside has tried to break in.

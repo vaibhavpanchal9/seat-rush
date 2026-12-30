@@ -215,3 +215,11 @@ def test_service_does_not_start_without_a_good_key(monkeypatch, key):
 
     with pytest.raises(SystemExit, match="^TOKEN_KEY is missing or shorter than 32 characters"):
         start.main()
+
+
+def test_no_other_page_may_read_an_answer():
+    """Without this header a browser does not show our answer to a page of another address."""
+    page = {"Origin": "https://example.com"}
+    asked_first = client.options("/shows", headers=page | {"Access-Control-Request-Method": "GET"})
+    for answer in (client.get("/shows", headers=page), asked_first):
+        assert "Access-Control-Allow-Origin" not in answer.headers
