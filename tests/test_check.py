@@ -1,5 +1,6 @@
 """The checking script: every rule finds its own case, and only that one."""
 
+from time import monotonic
 from uuid import uuid4
 
 import pytest
@@ -9,6 +10,7 @@ from sqlalchemy.exc import DBAPIError
 from app import check
 from app.check import RULES, count_cases, one_moment
 from app.db import engine
+from app.seed import SMALL_HALL
 from app.tables import bookings, holds, idempotency_keys, seats
 from tests.database import add_booking, add_buyer, add_hold, add_show, from_now
 
@@ -103,6 +105,65 @@ def test_two_holds_at_the_same_moment(connection):
     add_hold(connection, seat, buyer, "-4 minutes", "-2 minutes")
 
     assert broken(connection) == {"two holds of one seat at the same moment": 1}
+
+
+def test_a_long_hold_with_others_inside(connection):
+    _, [seat] = add_show(connection)
+    buyer = add_buyer(connection, "asha")
+    add_hold(connection, seat, buyer, "-9 minutes", "-7 minutes")
+    add_hold(connection, seat, buyer, "-8 minutes", "-7.9 minutes")
+    add_hold(connection, seat, buyer, "-7.5 minutes", "-6 minutes")  # only the first one is alive
+
+    assert broken(connection) == {"two holds of one seat at the same moment": 1}
+
+
+def many_old_holds(connection, seat, buyer, count):
+    """Holds of one second, one after the other, as the rush leaves them."""
+    connection.execute(
+        text("""
+            INSERT INTO holds (id, seat_id, buyer_id, started_at, ends_at)
+            SELECT gen_random_uuid(), :seat, :buyer, begin, begin + interval '1 second'
+            FROM generate_series(1, :count) AS n,
+                 LATERAL (SELECT now() - n * interval '20 seconds' AS begin) AS times
+        """),
+        {"seat": seat, "buyer": buyer, "count": count},
+    )
+    connection.execute(
+        text("""
+            UPDATE seats SET hold_id = last.id, held_until = last.ends_at
+            FROM (SELECT * FROM holds WHERE seat_id = :seat ORDER BY ends_at DESC LIMIT 1) AS last
+            WHERE seats.id = :seat
+        """),
+        {"seat": seat},
+    )
+
+
+def test_twenty_thousand_old_holds_of_one_seat(connection):
+    """The rule for the time is in entry 60 of the log. Before, two of the rules took a minute."""
+    connection.execute(SMALL_HALL)
+    _, [seat, other_seat] = add_show(connection, seat_count=2)
+    buyer = add_buyer(connection, "asha")
+    many_old_holds(connection, seat, buyer, 20_000)
+
+    begin = monotonic()
+    assert broken(connection) == {}
+    assert monotonic() - begin < 5
+
+    # And in this crowd it still finds one case of each of the two rules that were made faster.
+    add_hold(connection, other_seat, buyer)
+    change(connection, other_seat, hold_id=None, held_until=None)
+    middle = text("""
+        INSERT INTO holds SELECT gen_random_uuid(), seat_id, buyer_id,
+            started_at + interval '0.5 seconds', ends_at + interval '2 seconds'
+        FROM holds WHERE seat_id = :seat ORDER BY started_at OFFSET 10000 LIMIT 1
+    """)
+    connection.execute(middle, {"seat": seat})
+    begin = monotonic()
+    assert broken(connection) == {
+        "two holds of one seat at the same moment": 1,
+        "a seat whose row does not agree with holds and bookings": 1,
+    }
+    assert monotonic() - begin < 5
 
 
 def test_hold_that_began_after_the_booked_one(connection):

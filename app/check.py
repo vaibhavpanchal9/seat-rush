@@ -29,9 +29,15 @@ RULES = {
         GROUP BY s.show_id
         HAVING count(*) > (SELECT count(*) FROM seats x WHERE x.show_id = s.show_id)
     """,
+    # In the order of their beginnings, it is enough to compare each hold with the next one of the
+    # same seat: if a later one begins before this one has ended, then the next one does so too.
+    # Every hold with every other one would take very long at the seat of the rush (entry 61).
     "two holds of one seat at the same moment": """
-        SELECT a.id, b.id FROM holds a JOIN holds b ON b.seat_id = a.seat_id AND b.id > a.id
-        WHERE a.started_at < b.ends_at AND b.started_at < a.ends_at
+        SELECT id FROM (
+            SELECT id, ends_at, lead(started_at) OVER (
+                PARTITION BY seat_id ORDER BY started_at, ends_at) AS next_begins
+            FROM holds) AS in_order
+        WHERE next_begins < ends_at
     """,
     "a hold that began after the hold that was booked": """
         SELECT later.id FROM bookings b
@@ -45,20 +51,23 @@ RULES = {
     """,
     # If the seat is booked, its row names the hold of the booking. If not, its row names a hold of
     # this seat, or none, and then no hold of this seat may still be alive. No other hold may have
-    # begun after the end of the one that it names. The end is the same in both tables.
+    # begun after the end of the one that it names. The end is the same in both tables. The holds of
+    # each seat are collected once, and not again for every seat.
     "a seat whose row does not agree with holds and bookings": """
+        WITH of_seat AS (
+            SELECT seat_id, max(started_at) AS last_begin, max(ends_at) AS last_end
+            FROM holds GROUP BY seat_id)
         SELECT s.id FROM seats s
         LEFT JOIN holds h ON h.id = s.hold_id
+        LEFT JOIN of_seat ON of_seat.seat_id = s.id
         WHERE s.booked <> EXISTS (SELECT FROM bookings b WHERE b.seat_id = s.id)
            OR s.booked AND NOT EXISTS (
                   SELECT FROM bookings b WHERE b.seat_id = s.id AND b.hold_id = s.hold_id)
            OR NOT s.booked AND s.hold_id IS NOT NULL AND (h.id IS NULL OR h.seat_id <> s.id)
            OR h.ends_at <> s.held_until
            OR (s.hold_id IS NULL) <> (s.held_until IS NULL)
-           OR s.hold_id IS NULL AND EXISTS (
-                  SELECT FROM holds x WHERE x.seat_id = s.id AND x.ends_at > now())
-           OR NOT s.booked AND EXISTS (
-                  SELECT FROM holds x WHERE x.seat_id = s.id AND x.started_at >= h.ends_at)
+           OR s.hold_id IS NULL AND of_seat.last_end > now()
+           OR NOT s.booked AND of_seat.last_begin >= h.ends_at
     """,
     "a booking made before or after the time of its hold": """
         SELECT b.id FROM bookings b JOIN holds h ON h.id = b.hold_id
