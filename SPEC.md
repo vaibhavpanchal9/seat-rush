@@ -232,8 +232,8 @@ A task that moves to another day keeps its number. So 3.3 is done on Monday, 3.9
 | 4.6 | Friday starts with Thursday's last run once more, for the comparison within one day. Then a copy of the seat map for one second. The runs compared Redis with the memory of the service, and the memory was taken (entries 28 and 29 of the log). It is not thrown away when a seat changes. Every call to Redis gets a short time limit: with the default settings a request waits for seconds when Redis is stopped, and longer when it hangs. Run 3, with the share of reads that Redis answered. | Fri morning |
 | 4.7 | Limits in Redis: per buyer and per internet address, on signing up, logging in, holding and confirming. Reading gets a limit per internet address too, because the traffic at Render is limited (part 12). It is counted in the memory of the service, not in Redis. Too many requests get 429 and the time to wait. The service reads a visitor's address from a header only when a setting says so, and only the part that a visitor cannot fake. In the load test every buyer has an address of its own. The numbers are in entry 30 of the log. Run 4: a greedy client is slowed, the others are not (entry 31). | Fri afternoon |
 | 4.8 | Redis down: the map does not need Redis, and the limits do not open: the service counts in its own memory until Redis answers again (entry 30 of the log). A line in the log says it, and so does `/ready`. This is decided, and tested. The drill: stop Redis during a run, and let it hang during another one. Bookings stay correct, and the time limit (4.6) holds. | Fri afternoon |
-| 4.9 | A script builds the README's table from the result files. A test holds the README to those files. | Fri evening |
-| 4.10 | A small check against the live free service, on a demo show: about 10 buyers for a minute, labelled as such. First to be cut. | Fri evening |
+| 4.9 | A script (`load/table.py`) builds the README's table from the result files. A test holds the README to those files. | Fri evening |
+| 4.10 | A small check against the live free service, on the last evening on sale: 10 buyers for a minute, labelled as such. It was done on 30 December (entry 35 of the log). | Fri evening |
 
 **Done when:** the table has four measured rows from files (five if an index was missing), the checking script found nothing after any run, and the Redis drill is written down with what was seen.
 
@@ -330,7 +330,7 @@ Cut a feature. Never cut the tests, the checking script, the rules before result
 
 The order of cutting, first to last:
 
-1. The small load check against the live free service (4.10).
+1. The small load check against the live free service (4.10). It is done, so it cannot be cut any more.
 2. "The rush" on the page (6.6). The race test and the k6 run still prove the point.
 3. `/metrics` (5.3). The logs stay.
 4. The comparison of fix A and fix B (3.1, 3.4). Fix B, the guard in the database and the lock in confirming (3.7) stay. This cut does not wait for its turn: it is made on Wednesday if the comparison is not finished at noon.

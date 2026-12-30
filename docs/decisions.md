@@ -1034,3 +1034,75 @@ the longer time limits for Redis (entry 30). `/ready` answered 200: Postgres and
 **What this does not show.** No limit was reached on the live service. It is also not tested yet
 that Render really gives the visitor's address in `CF-Connecting-IP`, and that nobody can forge it.
 Until then we do not claim that the limits for an address work there.
+
+## 34. The limit for an address works on the live service (30 December 2026)
+
+Entry 30 left open if Render really gives the address of the visitor in `CF-Connecting-IP`, and if
+somebody can forge it. Today it was tested with one laptop and one phone, on `/shows/1`. No address
+was written down.
+
+| Who asked | What happened |
+|---|---|
+| The laptop, 125 requests in 18 seconds | 120 got the show. Number 121 was the first that was refused, with 429. |
+| The laptop over the limit, with a false `X-Forwarded-For`, `X-Real-IP`, `True-Client-IP` or `Forwarded` | 429 each time. The false headers did not help. |
+| The same laptop with a false `CF-Connecting-IP` | 403 with "error code: 1000". That is no answer of our service, so the request was stopped in front of it. |
+| A phone with mobile data, while the laptop was refused | Got the show every time. |
+| The same phone in the WiFi of the laptop | Was refused too: one network is one address. |
+
+The phone was looked at between 09:53:30 and 09:55:33. In this time the laptop got 429 again and
+again, except in the first seconds of every minute, when the limit begins anew. A first try with the
+phone came too late, after the requests of the laptop had ended, and was repeated.
+
+So the live service tells visitors apart, and they do not share one counter.
+
+**What this does not show.** Only one laptop, one phone and one network of a phone company were
+tried, and the laptop only over IPv4. The other limits were not reached on the live service. Render
+does not document the header, so it can change without a word. If it goes missing, the log says so
+once, and nothing is counted per address (entry 30).
+
+## 35. A small check of the live service, and four hashes stay (30 December 2026)
+
+**The check (4.10).** Ten new accounts, `live-check-01` to `live-check-10`, used the live service
+for a little more than a minute. It is the only exception from the rule that no load goes there, and
+Vaibhav allowed it. The script is `load/live_check.py`, and it was committed before it ran. The file
+is `results/live_check.txt`.
+
+- 80 of 80 seats were booked, each once, with no error.
+- The middle times: 107.2 ms for the map, 121.7 ms for a hold and 122.8 ms for a confirmation. The
+  slowest took 501.0, 451.9 and 414.4 ms.
+- `/health`, which does no work, took 117.9 ms before and 87.7 ms after. So most of these times is
+  the way to the server and back.
+- All ten logged in at the same moment. All got in at the first try, and nobody got 503. The slowest
+  one waited 2.74 seconds.
+- The seats are in the last evening on sale, 30 June 2027. The accounts and the bookings stay in the
+  live tables, because nobody can delete an account or give a seat back.
+
+**Four hashes at a time stay.** Entry 15 promised another look.
+
+- Ten logins at the same moment all got in on the live server. With 2 turns instead of 4, more of
+  them would have to wait in line, and who waits longer than 2 seconds for a turn gets 503. In the
+  trial of entry 15 fewer got in with 2: 6 and 6 of 40, and not 9 and 13.
+- Since entry 30 one address may log in only 30 times a minute. So a crowd of logins from one place
+  is rarer.
+
+**What speaks against it**
+
+- In entry 15 the slowest seat map was faster with 2 hashes: 3.6 and 2.5 seconds, and not 4.3 and
+  5.5. This check did not load a seat map during the logins, so it says nothing about that.
+- A login took up to 2.74 seconds with only ten people. With more at once, some will get 503.
+- Many logins from many addresses are not stopped by the limits.
+- This is one wave of ten, and 2 was not tried on the live server.
+
+**What the check does not show.** How many requests per second the live service can answer, and how
+it behaves with more than ten people. The checking script was not run on the live tables afterwards.
+The answers and the seat map fit together, and that is what the script compared.
+
+## 36. The table in the README comes from a script (30 December 2026)
+
+`load/table.py` makes it from the files in `results/load`, `results/seat_map` and `results/limits`
+and writes it between two marks. A test makes it again and compares it letter by letter (4.9). The
+words follow the rule of entry 24, so "no clear difference" stays, also where the middle runs are up
+to 7.8 percent apart. "Times as many" is rounded down. The live check stands apart from the table,
+because it was measured on another machine and with other work.
+
+With this, stage 4 is done.

@@ -24,17 +24,16 @@ bookings of this buyer. How to hold and confirm a seat is described
 
 ## What this will be
 
-A small ticket service for one show. The show plays every evening, and every evening has 200 seats of
-its own. Many buyers want the same seat at the same moment, and exactly one of them may get it.
+A small ticket service for one show. The show plays every evening, and every evening has 200 seats
+of its own. Many buyers want the same seat at the same moment, and exactly one of them may get it.
 
 The project wants to show two things, with tests and with measurements:
 
 - the service never sells a seat twice;
 - how fast it stays when many buyers come at once, and what each change did to its speed.
 
-The second one is not shown yet. A claim comes into this file only together with its proof: a test
-that a reader can run, or a file that a script in this repository wrote. A test compares the numbers
-below with these files.
+A claim comes into this file only together with its proof: a test that a reader can run, or a file
+that a script in this repository wrote. A test compares the numbers below with these files.
 
 ## One seat, one winner
 
@@ -67,6 +66,57 @@ correct, not how fast a server would be.
 **The last guard.** Even if the code were wrong, the database refuses a second booking of a seat:
 `test_second_booking_of_a_seat_is_refused` in [tests/test_tables.py](tests/test_tables.py).
 
+## How fast, and what each change did
+
+In the **rush** 200 buyers want the same seat at the same moment, 70 times. In the **sale** 50
+buyers load the seat map, hold and confirm. **Browsing** only loads the seat map. Before and after
+are the middle runs of three each, and the two versions ran in turns. "Per second" counts requests.
+
+<!-- Made by load/table.py. Do not change it by hand. -->
+
+| The change | The test | Before | After | In words |
+|---|---|---|---|---|
+| 15 kept database connections, not 5 and up to 10 extra | The rush | 824.7 per second | 836.6 per second | no clear difference (1.4 percent more) |
+| 15 kept database connections, not 5 and up to 10 extra | The sale | 168.7 per second | 161.3 per second | no clear difference (4.3 percent fewer) |
+| 15 kept database connections, not 5 and up to 10 extra | Browsing | 69.4 per second | 64.0 per second | no clear difference (7.8 percent fewer) |
+| A copy of the seat map for one second | The sale | 138.7 per second | 1,140.9 per second | 8.2 times as many |
+| A copy of the seat map for one second | Browsing | 67.6 per second | 5,263.9 per second | 77.8 times as many |
+| Limits | The rush | 855.3 per second | 765.2 per second | the price: 10.5 percent fewer |
+| Limits | One normal hold beside a greedy client, middle time | 55.4 ms | 8.2 ms | without limits 6.7 times as long. Without the greedy client it is 8.3 ms |
+
+All 56 load runs together had 1,262,036 requests and 34,100 bookings, with no wrong answer and no
+seat sold twice.
+
+<!-- The end of what load/table.py makes. -->
+
+How to read this:
+
+- Only the two numbers of one row can be compared. The work changed between the series.
+- Everything ran on one laptop, with the buyers and Postgres on the same machine.
+- The gain of the copy is the best case. The big hall has 5,000 seats, and everybody asked for the
+  same map. An evening on the live service has 200 seats.
+- What held the speed back was the one Python process of the service, and not Postgres.
+- "No clear difference" means less than 10 percent, or not in all three rounds.
+
+The reports with every run: [connections](results/load_connections.txt), [seat
+map](results/seat_map.txt), [limits](results/limits.txt). The method and its rules are in the
+entries 24 to 32 of [docs/decisions.md](docs/decisions.md).
+
+### A small check of the live service
+
+This is no load test, and its numbers do not belong to the table. Ten buyers from one laptop in
+India used the free server for a minute: [results/live_check.txt](results/live_check.txt).
+
+| | Requests | Middle time | Slowest |
+|---|---|---|---|
+| Seat map | 80 | 107.2 ms | 501.0 ms |
+| Hold | 80 | 121.7 ms | 451.9 ms |
+| Confirm | 80 | 122.8 ms | 414.4 ms |
+
+They booked 80 of 80 seats, with 0 errors. The way to the server and back is part of every time:
+`/health`, which does no work, took 117.9 ms before and 87.7 ms after. When all ten logged in at the
+same moment, 10 got in at the first try, and the slowest one waited 2.74 s.
+
 ## Run it on your computer
 
 You need Docker with Compose, and the ports 8010, 5434 and 6380 free.
@@ -92,7 +142,8 @@ With the token from the login a buyer can do two more things:
 | `POST /seats/{id}/hold` | The seat is held for two minutes. Who holds it already gets the same hold back, with the same end. 409 if it is taken, 410 if its evening has begun. |
 | `POST /holds/{id}/confirm` with a header `Idempotency-Key` | A pretend payment, and the seat is booked. The same request with the same key pays and books only once. 410 if the hold has ended. |
 
-All answers and their reasons are in the entries 19 and 21 of [docs/decisions.md](docs/decisions.md).
+All answers and their reasons are in the entries 19 and 21 of
+[docs/decisions.md](docs/decisions.md).
 
 The seat map can be a second old: the service keeps the finished answer in its memory for that long.
 It sells nothing twice, because Postgres decides about every seat. The runs
@@ -100,7 +151,8 @@ that compare it with a copy in Redis and with no copy are in
 [results/seat_map.txt](results/seat_map.txt).
 
 **Limits.** Who asks too often gets 429 and the seconds to wait. This is live since 30 December
-2026.
+2026. The limit for an internet address was tested there: a laptop over the limit was refused, false
+address headers did not help it, and a phone with another address still got the list.
 
 | What | For one buyer or one name | For one internet address | In |
 |---|---|---|---|
@@ -136,8 +188,6 @@ Stop everything with `docker compose down`.
 
 - Nobody can let a hold go, or see their own holds and bookings.
 - One buyer can book as many seats as they like. The limits only make it slower: 20 a minute.
-- The limits for an internet address are live, but not tested there yet. It is still open if the live
-  service always sees the right address.
 - The limits do not stop somebody who uses many internet addresses. Around the edge of two minutes,
   twice as many requests can get through.
 - Somebody can use up the logins of another name, with ten wrong passwords a minute. During that
@@ -149,9 +199,7 @@ Stop everything with `docker compose down`.
   small.
 - There is no page. The answers are plain JSON.
 - How many requests per second the live service can answer has not been measured. The load runs were
-  made on a laptop, against Docker: [the report](results/load_connections.txt) and [the
-  method](docs/decisions.md), entries 24 to 32. The live server has a tenth of a processor, so it is
-  much slower. A table for this page comes later in stage 4.
+  made on a laptop. The live server has a tenth of a processor, so it is much slower.
 
 ## What it will not do
 
@@ -160,6 +208,6 @@ only one copy of the service. The full list is in part 3 of the plan.
 
 ## Read more
 
-- [SPEC.md](SPEC.md): the plan. What is in, what is out, the stages with their dates, and what is cut
-  first if time is short.
+- [SPEC.md](SPEC.md): the plan. What is in, what is out, the stages with their dates, and what is
+  cut first if time is short.
 - [docs/decisions.md](docs/decisions.md): every decision, with its date and its reason.

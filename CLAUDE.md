@@ -6,20 +6,19 @@ and the order of cutting (part 9). Every decision is in `docs/decisions.md`.
 
 ## Where the work stands
 
-Stages 0 to 3 of 7 are done and live. Since 27 December 2026 the service is live at
+Stages 0 to 4 of 7 are done and live. Since 27 December 2026 the service is live at
 https://seat-rush.onrender.com. Buyers can make an account there, hold a seat and confirm the hold.
-The checking script was green on the live tables on 27 December. Stage 4 is being built on the
-branch `stage-4`. The load runs are done (4.1 to 4.5), and live: the service keeps 15 database
-connections, and a copy of the seat map lies in its memory for one second (4.6, entry 29). The
-limits, the counting without Redis and `/ready` (4.7, 4.8) are live since 30 December (entry 33) and
-not tested there. By the rule of their 17 runs they do their work (entry 32). Next come the README
-table (4.9) and the live test (4.10).
+The checking script was green on the live tables on 27 December. Stage 4 measured the load on the
+laptop: 15 kept database connections (entry 26), a copy of the seat map for one second (entry 29),
+and limits that go on counting without Redis (entries 30 to 33). The limit for an address was tested
+live (entry 34), and ten buyers used the live service for a minute (entry 35). Next comes stage 5.
+`/ready` from it is already built.
 
 Built so far: the six tables with their Alembic step, the seeds for both halls, reading (`/shows`,
 one show, its seats), compressed answers, the start as one process, accounts, the checking script,
-the races with the simple hold and with two fixes, holding, confirming, and the big runs over HTTP.
-`render.yaml` describes the live service. Render deploys every push to main after its CI run is
-green, also if only documents changed.
+the races with the simple hold and with two fixes, holding, confirming, the big runs over HTTP, the
+load runs, and the limits. `render.yaml` describes the live service. Render deploys every push to
+main after its CI run is green, also if only documents changed.
 
 CI runs lint and all tests on every push of every branch. Then it starts the live image and asks
 `/health` and `/shows`.
@@ -52,6 +51,7 @@ Everything runs in Docker. Nothing uses the Python of the computer.
 
 | What for | Command |
 |---|---|
+| Make the load table of the README again, after `docker compose build race` | `docker compose run --rm --no-deps -v ./README.md:/srv/README.md race python -m load.table` |
 | Lint and all tests, inside the image | `docker compose run --rm test` |
 | Only some tests | `docker compose run --rm test pytest -k health` |
 | The races and the big runs. Each writes one file into `results/`. Commit first | `./race/run.sh simple`, `fixes` or `big` |
@@ -78,13 +78,14 @@ another name, and ends with `docker compose down --volumes`.
 - A commit message has a first line of at most 72 characters, an empty line, then the reason.
 - After the first push, work on a branch. Main moves only when CI is green on that branch, and only
   fast-forward.
-- Before a push, check exactly the committed files in a fresh copy. Say which paths changed.
-  Every push to main starts a deploy.
+- Before a push, check exactly the committed files in a fresh copy. Say which paths changed. Every
+  push to main starts a deploy.
 - When a test decides something, its rule is committed before the test runs.
 - No test may be skipped. Break a copy on purpose to see that a new test or guard can fail.
 - A step in `app/migrations/versions/` that has been pushed is never changed. A change is a new
   step.
-- Tests and the big load tests never touch a cloud service.
+- Tests and the big load tests never touch a cloud service. The only exception was one small check
+  with ten buyers, `load/live_check.py`. It runs again only when Vaibhav says so.
 - If the Mac slept, compare its clock with the clock of the database container before a test run.
 - Every report says what it does not show.
 - A wrong statement is corrected openly in a new log entry. Old entries are not rewritten.

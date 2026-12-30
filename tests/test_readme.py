@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pytest
 
+from load.table import BEGIN, END, put_into, speed_row, table, times_as_many
+
 README = " ".join(Path("README.md").read_text().split())
 
 
@@ -56,3 +58,62 @@ def test_big_runs(kind, end):
         f"| {buyers} | {seats} | {runs} | {value('Correct runs')} | {value('Requests')} "
         f"| {bookings} | {different} | {value('Errors')} |"
     ) in README
+
+
+def test_the_table_of_the_load_runs_is_made_from_their_files():
+    text = Path("README.md").read_text()
+    assert put_into(text, table()) == text
+
+
+def test_the_table_is_put_between_its_marks():
+    old = f"before\n{BEGIN}\nold\n{END}\nafter\n"
+    assert put_into(old, f"{BEGIN}\nnew\n{END}") == old.replace("old", "new")
+    with pytest.raises(ValueError, match="two marks"):
+        put_into("no marks", "new")
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "price", "words"),
+    [
+        (100, 825.9, False, "8.2 times as many"),  # rounded down
+        (100, 109, False, "no clear difference (9.0 percent more)"),
+        (100, 92.2, False, "no clear difference (7.8 percent fewer)"),
+        (100, 80, False, "slower: 20.0 percent fewer"),
+        (100, 89.5, True, "the price: 10.5 percent fewer"),
+    ],
+)
+def test_what_a_row_says_in_words(before, after, price, words):
+    a, b = (
+        [{"round": n, "requests_per_second": speed, "not_valid_because": []} for n in (1, 2, 3)]
+        for speed in (before, after)
+    )
+    assert speed_row("x", "y", a, b, price).endswith(f"| {words} |")
+
+
+def test_times_are_rounded_down():
+    assert times_as_many(1.99, 1) == "1.9 times"
+
+
+def test_the_live_check():
+    number = r"(\d+) requests   middle +([\d.]+) ms   slowest +([\d.]+) ms"
+    for name, kind in (("Seat map", "map"), ("Hold", "hold"), ("Confirm", "confirm")):
+        [(requests, middle, slowest)] = result("live_check.txt", rf"^  {kind} +{number}")
+        assert f"| {name} | {requests} | {middle} ms | {slowest} ms |" in README
+
+    (booked, planned), errors, before, after, first_try, slowest = result(
+        "live_check.txt",
+        r"^Bookings: +(\d+) of (\d+)",
+        r"^Errors: +(\d+)",
+        rf"^  before +{number}",
+        rf"^  after +{number}",
+        r"^  Got in at the first try: +(\d+)",
+        r"^  Slowest first answer: +([\d.]+) s",
+    )
+    assert f"They booked {booked} of {planned} seats, with {errors} errors." in README
+    assert f"took {before[1]} ms before and {after[1]} ms after" in README
+    assert f"{first_try} got in at the first try, and the slowest one waited {slowest} s" in README
+
+
+def test_only_the_live_check_knows_the_live_service():
+    files = [path for folder in ("load", "race") for path in Path(folder).glob("*.*")]
+    assert [str(path) for path in files if "onrender" in path.read_text()] == ["load/live_check.py"]
