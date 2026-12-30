@@ -1495,3 +1495,16 @@ goes in two steps: first the service, then the page.
 Otherwise the third job fails, and Render deploys nothing.
 
 Nothing of the entries 48 to 53 is live yet. It is on the branch `stage-6`.
+
+## 54. Three changes after the review, and the page goes live (30 December 2026)
+
+- **Coming back to the page counts as a touch.** In a trial of the review somebody was in another
+  tab for 11 minutes, and the page said that nobody had touched it. Now it asks at once, also if it
+  was resting or had given up. This changes entry 51.
+- **"None free" and not "sold out".** If the last seats are only held, they can be free again, so
+  "sold out" would not always be true. This changes entry 51 too.
+- **The column says that one can only look for now.** In the review somebody clicked on the seats,
+  and nothing happened.
+
+With this the first screen goes live, and with it the entries 48 to 53. GitHub Pages is switched on,
+with GitHub Actions as its source.

@@ -14,9 +14,10 @@ the laptop: 15 kept database connections (entry 26), a copy of the seat map for 
 tested live (entry 34), and ten buyers used the live service for a minute (entry 35). Stage 5
 brought letting a hold go, my bookings, one shape for errors, time limits for Postgres, the JSON log
 and `/metrics` (entries 37 to 45). A commit with a failing test did not go live, and one rollback
-was tried (entry 46). Stage 6 is the page. What stage 5 costs in speed is measured in 7.5. The first
-screen of the page and the permission for it are on the branch `stage-6` and not live (entries 48 to
-53). Before main moves, GitHub Pages must be switched on. Then come 6.3 to 6.8.
+was tried (entry 46). Stage 6 is the page. What stage 5 costs in speed is measured in 7.5. The page
+is at https://vaibhavpanchal9.github.io/seat-rush/. Its first screen shows the evenings and the
+seats (entries 48 to 54). Nobody can choose a seat there yet: 6.3 and 6.4 come next, on the branch
+`stage-6`. Then come 6.6 to 6.8.
 
 Built so far: the six tables with their Alembic step, the seeds for both halls, reading (`/shows`,
 one show, its seats), compressed answers, the start as one process, accounts, the checking script,
