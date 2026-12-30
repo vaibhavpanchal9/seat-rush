@@ -77,7 +77,7 @@ function useFocus(view: string, ticket: Ticket | null) {
     if (changed && wasHere.current && lost) heading.current?.focus({ preventScroll: true })
   }, [view])
   useEffect(() => {
-    if (ticket) heading.current?.parentElement?.scrollIntoView?.({ block: 'nearest' })
+    if (ticket) heading.current?.parentElement?.scrollIntoView({ block: 'nearest' })
   }, [ticket])
   return heading
 }
@@ -116,7 +116,8 @@ function Held({ buyer, state }: Props) {
       <Seat place={hold.place} />
       {!hold.asked && (
         <p>
-          Held for {clock(left)}.<span className="after"> After that it is free again.</span>
+          Held for <b className="time">{clock(left)}</b>.
+          <span className="after"> After that it is free again.</span>
         </p>
       )}
       {busy === 'confirming' && <p>Booking the seat.</p>}
@@ -162,13 +163,22 @@ function Form({ buyer, state }: Props) {
   const fields = useRef<HTMLFormElement>(null)
 
   // On a phone the form stands below the map.
-  useEffect(() => fields.current?.scrollIntoView?.({ block: 'nearest' }), [])
-
-  // First to the name, and after a mistake to the first field that is wrong.
+  // The braces matter: in Chrome scrollIntoView gives back a promise, and an effect may only give
+  // back a function (entry 59).
   useEffect(() => {
-    const first = wrong.name || !wrong.password ? 'name' : 'password'
-    fields.current?.querySelector<HTMLInputElement>(`#${first}`)?.focus({ preventScroll: true })
-  }, [wrong])
+    fields.current?.scrollIntoView({ block: 'nearest' })
+    fields.current?.querySelector('input')?.focus({ preventScroll: true })
+  }, [])
+
+  // After a mistake to the first field that is wrong. If the focus is there already, a screen
+  // reader hears nothing new by itself. So the sentence is said.
+  useEffect(() => {
+    const sentence = wrong.name ?? wrong.password
+    if (!sentence) return
+    const field = fields.current?.querySelector('input[aria-invalid=true]') as HTMLInputElement
+    if (field === document.activeElement) buyer.say(sentence)
+    else field.focus()
+  }, [wrong, buyer])
 
   function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()

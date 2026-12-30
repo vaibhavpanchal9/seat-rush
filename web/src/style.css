@@ -351,6 +351,14 @@ button[aria-disabled='true'] {
   line-height: 1.2;
 }
 
+.time {
+  color: var(--text);
+  font-size: 32px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums; /* every digit is equally wide, so nothing jumps */
+  line-height: 1.2;
+}
+
 .news,
 .wrong {
   padding-left: 10px;
@@ -498,6 +506,10 @@ footer {
     display: inline;
     margin-right: 8px;
     font-size: 24px;
+  }
+
+  .stays .time {
+    font-size: 20px;
   }
 
   .stays .buttons {

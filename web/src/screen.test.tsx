@@ -103,6 +103,12 @@ test('text has only the colours that are checked above', () => {
   expect(new Set(used)).toEqual(new Set(['var(--text)', 'var(--second)', 'var(--field)']))
 })
 
+test('the time that is left is dark, bigger, and has digits of equal width', () => {
+  const [, rule] = css.match(/^\.time {([^}]+)}/m)!
+  for (const words of ['color: var(--text);', 'font-size: 32px;', 'font-variant-numeric: tabular-nums;'])
+    expect(rule).toContain(words)
+})
+
 // jsdom draws nothing. So this only holds the rule. The height was measured in Chrome.
 test('on a narrow screen the seat stays at the bottom, at most a quarter of the height', async () => {
   const [, bar] = css.match(/\.stays {([^}]+)}/)!

@@ -3,7 +3,7 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { vi } from 'vitest'
-import { App } from './App'
+import { Page } from './App'
 import { Board, SECOND } from './board'
 import { Buyer } from './buyer'
 import type { Evening, Seat } from './service'
@@ -131,15 +131,23 @@ export const press = (key: string, where: EventTarget = document.activeElement ?
 export const click = (element: Element | null | undefined) =>
   act(async () => (element as HTMLElement).click())
 
+// jsdom has no scrollIntoView. Since Chrome 150 it gives back a promise, so this one does it too.
+// An effect of React that gives this promise back takes the whole page away (entry 59).
+export const scrolled: Element[] = []
+Element.prototype.scrollIntoView = function (this: Element) {
+  scrolled.push(this)
+  return Promise.resolve() as unknown as void
+}
+
 let close = () => {}
 
-export async function open() {
+export async function open(again = () => {}) {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
   document.body.innerHTML = '<div id="page"></div>'
   const root = createRoot(document.getElementById('page')!)
   const board = new Board()
   const buyer = new Buyer(() => board.mapNow())
-  await act(async () => root.render(<App board={board} buyer={buyer} />))
+  await act(async () => root.render(<Page board={board} buyer={buyer} again={again} />))
   const stop = board.start()
   let leave = () => {}
   await act(async () => {

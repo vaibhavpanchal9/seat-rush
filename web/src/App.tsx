@@ -4,12 +4,24 @@ import type { Buyer } from './buyer'
 import { Column } from './Column'
 import { Evenings } from './Evenings'
 import { Hall, Legend, type Own } from './Hall'
+import { Safe } from './Safe'
 import type { Seat } from './service'
 import { longDay, time } from './time'
 
 const REPOSITORY = 'https://github.com/vaibhavpanchal9/seat-rush'
 
-export function App({ board, buyer }: { board: Board; buyer: Buyer }) {
+type Props = { board: Board; buyer: Buyer }
+
+// The whole page, with the net below it.
+export function Page({ again, ...props }: Props & { again: () => void }) {
+  return (
+    <Safe again={again}>
+      <App {...props} />
+    </Safe>
+  )
+}
+
+function App({ board, buyer }: Props) {
   const state = useSyncExternalStore(board.subscribe, board.read)
   const buying = useSyncExternalStore(buyer.subscribe, buyer.read)
   const { evenings, chosen, begun, seats } = state

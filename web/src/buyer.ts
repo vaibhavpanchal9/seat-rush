@@ -472,7 +472,7 @@ export class Buyer {
     this.say(news)
   }
 
-  private say(text: string) {
+  say(text: string) {
     this.show({ said: { text, times: this.state.said.times + 1 } })
   }
 
@@ -500,7 +500,7 @@ export class Buyer {
       const kept = JSON.parse(sessionStorage.getItem(STORED) ?? 'null')
       if (typeof kept?.token !== 'string' || typeof kept.name !== 'string') return
       this.token = kept.token
-      const hold: Hold | null = typeof kept.hold?.place?.row === 'string' ? kept.hold : null
+      const hold: Hold | null = isHold(kept.hold) ? kept.hold : null
       const left = hold ? secondsTo(hold.ends) : 0
       this.show({ name: kept.name, guest: kept.guest === true, hold, left })
     } catch {
@@ -518,6 +518,15 @@ type Rules = { until?: number; alsoAfterErrors?: boolean; quiet?: boolean }
 const isClear = (answer: Answer<unknown>) =>
   answer.kind === 'good' ||
   (answer.kind === 'error' && answer.status !== 429 && answer.status < 500)
+
+// Another page of the same address can write into sessionStorage. A broken hold would break the
+// page again after every reload.
+const isHold = (kept: Partial<Hold> | null | undefined) =>
+  typeof kept?.id === 'string' &&
+  typeof kept.key === 'string' &&
+  typeof kept.ends === 'number' &&
+  typeof kept.place?.row === 'string' &&
+  !Number.isNaN(Date.parse(kept.place.starts_at))
 
 const isLoginEnded = (answer: Answer<unknown>) =>
   answer.kind === 'error' && answer.code === 'not_logged_in'

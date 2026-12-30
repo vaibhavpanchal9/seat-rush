@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { MINUTE, SECOND } from './board'
 import {
   asGuestOn, buttons, click, closePage, column, evening, EVENINGS, hangs, heard, json, nobody, NOON,
-  now, open, pass, press, problem, push, radios, refuse, seat, seats, Service, type,
+  now, open, pass, press, problem, push, radios, refuse, scrolled, seat, seats, Service, type,
 } from './pretend'
 
 let service: Service
@@ -426,6 +426,49 @@ test('two quick clicks send one request', async () => {
   expect(keys()).toHaveLength(1)
 })
 
+// --- A mistake in the page (entry 59) ---
+
+test('"Back" and a finished form leave the page as it was', async () => {
+  await click(seat(2, 12))
+  for (const form of ['Sign up', 'Log in']) {
+    await push(form)
+    expect(scrolled.at(-1)?.tagName).toBe('FORM')
+    await push('Back')
+    expect(now()).toContain('Who is buying?')
+    expect(document.querySelectorAll('[role=gridcell]')).toHaveLength(200)
+  }
+})
+
+test('if drawing fails, there is a sentence and a button, and a reload brings the hold back', async () => {
+  await asGuestOn(2, 12)
+  vi.spyOn(console, 'error').mockImplementation(() => {}) // React writes the mistake there
+  service.evenings = () => json([evening(1, 'no time at all')])
+  let again = 0
+  await closePage()
+  await open(() => (again += 1))
+  expect(document.body.textContent).toBe(
+    'This page made a mistake and cannot go on. Load the page again',
+  )
+  await click(document.querySelector('[role=alert] button'))
+  expect(again).toBe(1)
+
+  service.evenings = () => json(EVENINGS)
+  await reload()
+  expect(now()).toContain('C 12')
+  expect(now()).toContain('Held for')
+})
+
+test('a broken hold in sessionStorage does not break the page', async () => {
+  await asGuestOn(2, 12)
+  const good = kept()
+  await closePage()
+  for (const place of [undefined, {}, { ...good.hold.place, starts_at: 'never' }]) {
+    sessionStorage.setItem('seat-rush', JSON.stringify({ ...good, hold: { ...good.hold, place } }))
+    await reload()
+    expect(now()).toContain('Choose a free seat.')
+  }
+})
+
 // --- The keyboard and a screen reader (part 5) ---
 
 test.each(['Enter', ' '])('the key "%s" on a seat does the same as a click', async (key) => {
@@ -444,6 +487,20 @@ test('the next Tab after the map reaches the buttons', async () => {
   expect(next()).toBe('Go on as a guest')
   await push('Go on as a guest')
   expect(next()).toBe('Confirm')
+})
+
+test('a screen reader hears an error at a field, also if the focus is there already', async () => {
+  await push('Log in')
+  expect(document.activeElement?.id).toBe('name')
+  service.logIn = refuse(401, 'wrong_login', 'Name or password is wrong.')
+  await type({ name: 'asha', password: 'long enough' })
+  const before = heard()
+  await push('Log in')
+  expect(document.activeElement?.id).toBe('password') // the focus went there and reads it
+  expect(heard()).toBe(before) // so it is not said twice
+  await push('Log in')
+  expect(document.activeElement?.id).toBe('password')
+  expect(heard()).toBe('Name or password is wrong.')
 })
 
 test('when the button is gone, the focus stays in the column', async () => {
