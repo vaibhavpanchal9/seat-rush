@@ -1,0 +1,23 @@
+Which commit was live, and when. Written by ./watch-deploys.sh report.
+Do not change it by hand.
+
+/health was asked every 30 seconds from this laptop. All times are UTC. The times of the
+pushes and of CI come from GitHub, those of /health from the clock of the laptop.
+
+From 2026-12-30T06:30:53Z to 2026-12-30T07:36:56Z: 133 times asked, 0 times no answer.
+Every answer is in results/deploys/health.txt.
+
+2026-12-30T06:30:53Z  live   unnamed  /health names it
+2026-12-30T06:33:18Z  push   32f6d9d  Write down the rule for a commit with a failing test
+2026-12-30T06:34:49Z  CI     32f6d9d  green
+2026-12-30T06:35:53Z  live   32f6d9d  /health names it, before that unnamed (last at 2026-12-30T06:35:23Z)
+2026-12-30T06:39:02Z  push   145e5c7  Break a test on purpose, to see that this does not go live
+2026-12-30T06:40:38Z  CI     145e5c7  red: 1 failed, 366 passed
+2026-12-30T07:02:20Z  push   7e805ea  Take back the test that failed on purpose
+2026-12-30T07:03:44Z  CI     7e805ea  green
+2026-12-30T07:16:55Z  live   7e805ea  /health names it, before that 32f6d9d (last at 2026-12-30T07:16:26Z)
+2026-12-30T07:33:55Z  live   32f6d9d  /health names it, before that 7e805ea (last at 2026-12-30T07:33:25Z)
+
+Commits with red CI
+145e5c7: from red CI until the next push /health was asked 43 times, over 21.0 minutes.
+         0 of these had no answer. In the whole file 0 answers name this commit.

@@ -1293,3 +1293,66 @@ If the broken commit goes live, it is taken back at once, and claim 6 of the pla
 **How we see it.** `./watch-deploys.sh` asks `/health` every 30 seconds, from before the push until
 the rollback of 5.5 is over. If it gets no answer in the 20 minutes, that is written too. Its report
 is `results/deploys.txt`.
+
+## 45. The first half of stage 5 is live (30 December 2026)
+
+After the review, commit `32f6d9d` went live 50 seconds after its green CI run, and with it all of
+the entries 37 to 41. A small test followed, with two new accounts and one seat of the last evening.
+
+| Tried on the live service | Answer |
+|---|---|
+| The first buyer holds the seat and lets it go, twice | 201, 204, 204 |
+| The second buyer holds the same seat | 201 |
+| The old request of the first buyer comes again | 204 |
+| The second buyer books, so the old request did not touch their hold | 201 |
+| The old request once more | 204, and the booking stays |
+| `/me/bookings` of both | none, and this one booking |
+| A wrong address, a wrong input | 404 `unknown_address`, 422 `wrong_input` with the two wrong fields and nothing that was sent |
+| `/metrics` | It showed these requests. |
+
+These were 22 requests. Three of them were a first try that stopped early: the script had guessed
+the id of the last evening, and the ids have a gap. One seat of 30 June 2027 stays booked.
+
+**What this does not show.** Nothing about many buyers at the same moment, and nothing about a slow
+Neon.
+
+## 46. The broken commit stayed away, and one rollback (30 December 2026)
+
+Tasks 5.6 and 5.5. The rule is entry 44, and the times are in `results/deploys.txt`.
+
+| The rule | What happened |
+|---|---|
+| CI is red because of exactly one failing test | 1 failed, 366 passed |
+| `/health` does not name the commit for at least 20 minutes | It was asked 43 times in 21.0 minutes, and it always named the version before. |
+| The commit that takes it back goes live by itself | `7e805ea` did. |
+
+So claim 6 of the plan is proven, for one commit on one day.
+
+**The rollback.** Vaibhav rolled back to `32f6d9d` in Render. `/health` named the old commit after
+less than a minute and answered all the time. Then automatic deploys were switched on again, and the
+checking script was green on the live tables. Render did not deploy the newer commit again by
+itself.
+
+**Three things to know**
+
+- **A deploy can take long.** The one of `7e805ea` took 13 minutes, and the one before took 45
+  seconds. We do not know why. The old version answered during that time. So "not live after 5
+  minutes" does not mean "refused", and it is good that the rule had 20 minutes.
+- **GitHub names the wrong commit after a rollback.** Its list of deployments says `7e805ea` for the
+  rollback. Only `/health` tells what really runs.
+- **Asking every 30 seconds kept the free server awake** for about an hour. That uses up free hours,
+  so the script runs only for such a test.
+
+## 47. The runbook, the safety list, and the end of stage 5 (30 December 2026)
+
+Tasks 5.7 and 5.8: `docs/runbook.md` and `docs/safety.md`. The runbook says for each case what a
+drill showed, or "not tried". In the safety list each row names its test or its file. One test is
+new for it: no page of another address may read our answers.
+
+The documentation of Render showed two traps that were not in the plan:
+
+- A rollback also brings back the settings of the old deploy. After a leaked secret was changed, a
+  rollback would bring the leaked one back.
+- An old build of a free service is kept for only 7 days. After that a rollback is not possible.
+
+With this, stage 5 is done. The price of its log lines and time limits is still open (task 7.5).

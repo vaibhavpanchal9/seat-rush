@@ -6,21 +6,22 @@ and the order of cutting (part 9). Every decision is in `docs/decisions.md`.
 
 ## Where the work stands
 
-Stages 0 to 4 of 7 are done and live. Since 27 December 2026 the service is live at
+Stages 0 to 5 of 7 are done and live. Since 27 December 2026 the service is live at
 https://seat-rush.onrender.com. Buyers can make an account there, hold a seat and confirm the hold.
-The checking script was green on the live tables on 27 December. Stage 4 measured the load on the
-laptop: 15 kept database connections (entry 26), a copy of the seat map for one second (entry 29),
-and limits that go on counting without Redis (entries 30 to 33). The limit for an address was tested
-live (entry 34), and ten buyers used the live service for a minute (entry 35). The first half of
-stage 5 is on the branch `stage-5` and not live: letting a hold go, my bookings, one shape for
-errors, time limits for Postgres, the JSON log and `/metrics` (entries 37 to 42). It waits for
-Vaibhav's review. Then come 5.5 to 5.8.
+The checking script was green on the live tables on 27 and 30 December. Stage 4 measured the load on
+the laptop: 15 kept database connections (entry 26), a copy of the seat map for one second (entry
+29), and limits that go on counting without Redis (entries 30 to 33). The limit for an address was
+tested live (entry 34), and ten buyers used the live service for a minute (entry 35). Stage 5
+brought letting a hold go, my bookings, one shape for errors, time limits for Postgres, the JSON log
+and `/metrics` (entries 37 to 45). A commit with a failing test did not go live, and one rollback
+was tried (entry 46). Next comes stage 6, the page. What stage 5 costs in speed is measured in 7.5.
 
 Built so far: the six tables with their Alembic step, the seeds for both halls, reading (`/shows`,
 one show, its seats), compressed answers, the start as one process, accounts, the checking script,
 the races with the simple hold and with two fixes, holding, confirming, the big runs over HTTP, the
-load runs, and the limits. `render.yaml` describes the live service. Render deploys every push to
-main after its CI run is green, also if only documents changed.
+load runs, the limits, letting go, my bookings, and what stage 5 brought. `render.yaml` describes
+the live service. Render deploys every push to main after its CI run is green, also if only
+documents changed.
 
 CI runs lint and all tests on every push of every branch. Then it starts the live image and asks
 `/health` and `/shows`.
@@ -50,6 +51,7 @@ CI runs lint and all tests on every push of every branch. Then it starts the liv
 | The simple hold with its mistake, fix A, the races and the big runs. Not in the live image | `race/` |
 | What they wrote. A test holds the README to these files | `results/` |
 | The load runs: k6 scripts, their fixed work, the reset, the report. Not in the live image | `load/` |
+| What to do when something is wrong, and what is protected by which test | `docs/runbook.md`, `docs/safety.md` |
 | Emptying the test database and filling it with a few rows | `tests/database.py` |
 
 ## Commands
@@ -67,7 +69,7 @@ Everything runs in Docker. Nothing uses the Python of the computer.
 | All measured load runs. Only when Vaibhav says so, with the charger in. Commit first | `./load/run.sh all` |
 | Check the tables of the service in Docker | `docker compose run --rm app python -m app.check` |
 | The same for the live tables. Only Vaibhav runs it, and it asks for the address | `./check-live.sh` |
-| See which commit is live, every 30 seconds. Then write `results/deploys.txt` | `./watch-deploys.sh`, then `./watch-deploys.sh report` |
+| See which commit is live, every 30 seconds. It keeps the free server awake, so only for a test. Then write `results/deploys.txt` | `./watch-deploys.sh`, then `./watch-deploys.sh report` |
 | Start the service, Postgres and Redis | `docker compose up`, then open http://127.0.0.1:8010/shows |
 | Add the big hall for load tests, only in Docker, after a first start | `docker compose run --rm app python -m app.seed` |
 | Stop everything | `docker compose down` |

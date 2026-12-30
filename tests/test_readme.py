@@ -117,3 +117,12 @@ def test_the_live_check():
 def test_only_the_live_check_knows_the_live_service():
     files = [path for folder in ("load", "race") for path in Path(folder).glob("*.*")]
     assert [str(path) for path in files if "onrender" in path.read_text()] == ["load/live_check.py"]
+
+
+def test_the_commit_that_did_not_go_live():
+    [red] = result("deploys.txt", r"CI     \w+  red: (.+)$")
+    [(times, minutes)] = result("deploys.txt", r"was asked (\d+) times, over ([\d.]+) minutes")
+    [named] = result("deploys.txt", r"In the whole file (\d+) answers name this commit")
+    assert f"CI was red with {red}." in README
+    assert f"In the next {minutes} minutes the live service was asked {times} times" in README
+    assert f"and {named} answers named this one." in README

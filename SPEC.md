@@ -258,6 +258,8 @@ A task that moves to another day keeps its number. So 3.3 is done on Monday, 3.9
 
 **Done when:** letting a hold go and my bookings work live, `/ready` and `/metrics` answer live, the failing commit did not deploy, and the runbook holds each drill with what was seen.
 
+**Done** on 30 December 2026, three days early (entries 37 to 47 of the log). Three cases of the runbook have no drill, and it says so: a used-up limit, a leaked secret, and a red checking script.
+
 ---
 
 ### Stage 6. The page (Mon 4 Jan, and Tue 5 Jan until noon)

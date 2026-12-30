@@ -15,7 +15,9 @@ Then ask again.
 | [/shows](https://seat-rush.onrender.com/shows) | the next 14 evenings, with the number of free seats |
 | [/shows/1](https://seat-rush.onrender.com/shows/1) | one evening, by its id from the list |
 | [/shows/1/seats](https://seat-rush.onrender.com/shows/1/seats) | the 200 seats of this evening |
-| [/health](https://seat-rush.onrender.com/health) | the process runs, and nothing more |
+| [/health](https://seat-rush.onrender.com/health) | the process runs, and which commit |
+| [/ready](https://seat-rush.onrender.com/ready) | if Postgres and Redis answer. It can be 10 seconds old |
+| [/metrics](https://seat-rush.onrender.com/metrics) | how many requests there were since the last start, and how long they took |
 
 The accounts are `POST /auth/signup`, `POST /auth/login` and `GET /me`. Take a made-up name. The
 service stores the name, a hash of the password, when the account was made, and the holds and
@@ -119,6 +121,16 @@ They booked 80 of 80 seats, with 0 errors. The way to the server and back is par
 `/health`, which does no work, took 117.9 ms before and 87.7 ms after. When all ten logged in at the
 same moment, 10 got in at the first try, and the slowest one waited 2.74 s.
 
+## A broken commit does not go live
+
+A commit goes live only after its tests were green. To see this once, a commit with one test that
+fails on purpose was pushed to main: [results/deploys.txt](results/deploys.txt). CI was red with
+1 failed, 366 passed. In the next 21.0 minutes the live service was asked 43 times which commit it
+runs, and 0 answers named this one. The commit that took it back went live by itself. After that, a
+rollback to an older version was tried once too.
+
+This was one commit on one day.
+
 ## Run it on your computer
 
 You need Docker with Compose, and the ports 8010, 5434 and 6380 free.
@@ -135,10 +147,10 @@ months. Then it answers:
 | <http://127.0.0.1:8010/shows/1/seats> | its 200 seats |
 | <http://127.0.0.1:8010/health> | the process runs, and which commit |
 | <http://127.0.0.1:8010/ready> | if Postgres and Redis answer. It can be 10 seconds old |
-| <http://127.0.0.1:8010/metrics> | how many requests there were, and how long they took. Not live yet |
+| <http://127.0.0.1:8010/metrics> | how many requests there were, and how long they took |
 | <http://127.0.0.1:8010/docs> | a page to try all addresses |
 
-With the token from the login a buyer can do four more things. The last two are not live yet:
+With the token from the login a buyer can do four more things:
 
 | Request | Answer |
 |---|---|
@@ -150,7 +162,7 @@ With the token from the login a buyer can do four more things. The last two are 
 All answers and their reasons are in the entries 19, 21, 37 and 38 of
 [docs/decisions.md](docs/decisions.md).
 
-**Errors.** Every error has the same shape. This is not live yet:
+**Errors.** Every error has the same shape:
 
     {"detail": "This seat is taken.", "code": "seat_taken", "request": "54a9cd2dec63524e"}
 
@@ -174,7 +186,7 @@ address headers did not help it, and a phone with another address still got the 
 | Logging in | 10 | 30 | 1 minute |
 | Holding | 20 | 120 | 1 minute |
 | Confirming | 20 | 120 | 1 minute |
-| Letting go (not live yet) | 20 | 120 | 1 minute |
+| Letting go | 20 | 120 | 1 minute |
 | Reading | | 120 | 1 minute |
 
 The counters lie in Redis. When Redis is down, the service counts in its own memory, and holding and
@@ -230,3 +242,5 @@ only one copy of the service. The full list is in part 3 of the plan.
 - [SPEC.md](SPEC.md): the plan. What is in, what is out, the stages with their dates, and what is
   cut first if time is short.
 - [docs/decisions.md](docs/decisions.md): every decision, with its date and its reason.
+- [docs/runbook.md](docs/runbook.md): what to do when something is wrong, and what was never tried.
+- [docs/safety.md](docs/safety.md): what is protected, which test shows it, and what is not covered.
