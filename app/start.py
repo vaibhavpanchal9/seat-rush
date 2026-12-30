@@ -7,7 +7,6 @@ three times would take much longer there.
 
 import os
 import sys
-from copy import deepcopy
 from time import monotonic, sleep
 
 import uvicorn
@@ -45,12 +44,8 @@ def main() -> None:
     # The host says in PORT where to listen. Without it, or if it is empty, the port is 8000.
     port = int(os.environ.get("PORT") or 8000)
     # By itself uvicorn can take a visitor's address from X-Forwarded-For. Here only app/limits.py
-    # finds the address. And the line that uvicorn writes for each request leaves it out.
-    without_address = deepcopy(uvicorn.config.LOGGING_CONFIG)
-    without_address["formatters"]["access"]["fmt"] = (
-        '%(levelprefix)s "%(request_line)s" %(status_code)s'
-    )
-    uvicorn.run(app, host="0.0.0.0", port=port, proxy_headers=False, log_config=without_address)
+    # finds the address. And app/log.py writes the line for each request, not uvicorn.
+    uvicorn.run(app, host="0.0.0.0", port=port, proxy_headers=False, access_log=False)
 
 
 if __name__ == "__main__":

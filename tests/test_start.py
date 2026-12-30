@@ -50,4 +50,4 @@ def test_uvicorn_neither_believes_nor_writes_an_address(monkeypatch):
     start.main()
 
     assert called["proxy_headers"] is False
-    assert "client_addr" not in called["log_config"]["formatters"]["access"]["fmt"]
+    assert called["access_log"] is False

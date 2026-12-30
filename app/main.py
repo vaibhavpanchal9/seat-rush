@@ -1,7 +1,8 @@
 """The web service. It puts the parts together and answers GET /health.
 
 Every part has a file of its own: accounts.py, shows.py for the evenings, booking.py for holding,
-confirming and letting go, bookings.py for my bookings, limits.py, and ready.py for GET /ready.
+confirming and letting go, bookings.py for my bookings, limits.py, ready.py for GET /ready, log.py
+for the lines in the log, and errors.py for the shape of every error.
 """
 
 import os
