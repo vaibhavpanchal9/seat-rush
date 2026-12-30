@@ -1250,3 +1250,23 @@ so the time limits refused no normal buyer.
 time limits cost was not measured by the method of entry 24.
 
 **Not live yet.** All of the entries 37 to 42 is on the branch `stage-5` and waits for a review.
+
+## 43. A wrong statement in entry 39, and the price of stage 5 (30 December 2026)
+
+**Wrong was:** "the memory grew with every such request, and nothing gave it back until a restart."
+The live service never had this problem. Python does hang the places of every raise onto an error
+object. But Starlette 1.11.2 empties the object after every answer: `exc.__traceback__ = None` in
+`starlette/_exception_handler.py`. The 2,000 places after 1,000 raises came from a trial without the
+web framework.
+
+The review found this. With 60,000 requests without a token to the code of `7ac2c8a`, its memory
+stayed at 108 MB. The same check here: 82 MB after the first request and 82 MB after 60,000, and no
+place was left on the object. The message of the commit `68370c4` has the same wrong statement, and
+it stays, because pushed commits are not rewritten.
+
+Each request still gets a new object. So we do not depend on what the framework does.
+
+**What stage 5 costs, as a trial of the review.** Against `7ac2c8a` it was slower: about 7 percent
+in the rush, about 2 percent in browsing, and between 3 and 18 percent in the sale. That computer
+was not quiet, so these numbers do not count. The real price is measured once before v1.0: the final
+code against `7ac2c8a`, by the method of entry 24 (task 7.5).

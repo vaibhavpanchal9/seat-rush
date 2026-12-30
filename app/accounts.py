@@ -99,8 +99,8 @@ ONE_HOUR = timedelta(hours=1)
 
 
 def not_logged_in() -> Problem:
-    """A new one each time. Python hangs the places of every raise onto the object. One object for
-    all would grow with every request (entry 39 of the log)."""
+    """A new one each time. Python hangs the places of every raise onto the object. Starlette takes
+    them off again after each answer, but we do not want to depend on that (entry 43 of the log)."""
     return Problem("not_logged_in", {"WWW-Authenticate": "Bearer"})
 
 

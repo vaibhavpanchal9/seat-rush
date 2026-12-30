@@ -285,6 +285,7 @@ A task that moves to another day keeps its number. So 3.3 is done on Monday, 3.9
 
 | No. | Task |
 |---|---|
+| 7.5 | Before 7.1: the price of stage 5, measured once. The final code against `7ac2c8a`, by the method of entry 24 of the log. |
 | 7.1 | The README: what it is, the live links, one picture of the parts, how a booking goes, the table of numbers from files, how to run it, the tests, what is not built and where it loses. |
 | 7.2 | The documents are complete: decisions, runbook, testing, and the load report with its method, the machine, the scripts and the raw files. |
 | 7.3 | Final checks: a fresh copy of the repository, `docker compose up`, all tests. CI green. A walk through the live page. The checking script on the live tables. |

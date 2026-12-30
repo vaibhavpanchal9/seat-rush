@@ -48,7 +48,8 @@ def test_every_code_word_is_used_and_no_other():
 
 
 def test_no_error_is_made_once_for_all():
-    """Python hangs the places of every raise onto the object. It would grow with every request."""
+    """Python hangs the places of every raise onto the object. Only Starlette takes them off again,
+    and we do not want to depend on that."""
     modules = [
         importlib.import_module(f"app.{m.name}") for m in pkgutil.iter_modules(package.__path__)
     ]
