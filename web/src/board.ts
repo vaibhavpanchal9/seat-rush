@@ -92,9 +92,13 @@ export class Board {
     this.touched = Date.now()
   }
 
+  // Coming back to the page is a touch too, so it asks at once, also if it rested or had given up.
   private cameBack = () => {
+    if (document.hidden) return
+    this.touch()
     this.silentSince = null // the time in the background does not count as waiting
-    this.beat()
+    if (this.state.service === 'resting' || this.state.service === 'lost') this.goOn()
+    else this.beat()
   }
 
   private forget() {

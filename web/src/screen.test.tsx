@@ -50,6 +50,7 @@ test('what does not work yet is not on the screen', () => {
   expect([...document.querySelectorAll('a')].map((one) => one.textContent)).toEqual([
     'See how it is built',
   ])
+  expect(text()).toContain('You can only look for now. Choosing a seat comes with the next version.')
   expect(text()).toContain('A demo: no real show, no money')
 })
 

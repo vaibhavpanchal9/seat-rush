@@ -47,7 +47,7 @@ Numbers are never estimated and never rounded in our favour. Before a test decid
 | F4 | Confirm the hold with a pretend payment. The seat is then booked. | 3 |
 | F5 | Let a hold go, or let it run out. The seat is free again, by the clock. | 3, 5 |
 | F6 | See my bookings. | 5 |
-| F7 | Get a clear answer when something does not work: seat taken, hold ended, evening sold out, slow down. | 3, 4, 6 |
+| F7 | Get a clear answer when something does not work: seat taken, hold ended, no seat free, slow down. | 3, 4, 6 |
 | F8 | On the page: watch "the rush". 50 pretend buyers go for one seat at the same moment, and one wins. | 6 |
 
 ### What works behind the scenes
@@ -274,7 +274,7 @@ A task that moves to another day keeps its number. So 3.3 is done on Monday, 3.9
 | 6.4 | Hold a seat, the countdown, confirm, the ticket, my bookings. | Mon afternoon |
 | 6.5 | The map asks again every few seconds, and only while the page is in front. Built together with 6.2 (entry 51). | Mon afternoon |
 | 6.6 | "The rush": one button. The service sends 50 pretend buyers at one seat of a demo show at the same moment, through the same code as a real hold, and the page shows who won, who lost and how long each waited. At the end the winner lets the seat go, so that the rush can start again. | Mon evening |
-| 6.7 | Every state in plain words: the service is waking, seat taken, hold ended, evening sold out, slow down, no answer. | Mon evening |
+| 6.7 | Every state in plain words: the service is waking, seat taken, hold ended, no seat free, slow down, no answer. | Mon evening |
 | 6.8 | Phone layout, keyboard alone, a walk in a real browser, no request to any other address. | Tue morning |
 
 **Done when:** a stranger books a seat on the live page from a phone, the rush shows exactly one winner, and every check is green.

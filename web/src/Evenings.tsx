@@ -16,7 +16,7 @@ export function Evenings({ evenings, chosen, begun, choose }: Props) {
       <legend className="unseen">Choose an evening</legend>
       {evenings.map((one) => {
         const over = begun.includes(one.id)
-        const free = one.free_seats === 0 ? 'sold out' : `${one.free_seats} free`
+        const free = one.free_seats === 0 ? 'none free' : `${one.free_seats} free`
         const words = over ? 'has begun' : free
         return (
           <label key={one.id} className="evening">

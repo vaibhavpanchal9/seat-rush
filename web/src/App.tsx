@@ -50,8 +50,8 @@ export function App({ board }: { board: Board }) {
           <aside aria-labelledby="your-seat">
             <h2 id="your-seat">Your seat</h2>
             <p>
-              Here you will see the seat that you chose. It will be held for you for two minutes, and
-              you confirm it or let it go.
+              You can only look for now. Choosing a seat comes with the next version. It will be held
+              for you for two minutes, and you confirm it or let it go.
             </p>
           </aside>
         </div>

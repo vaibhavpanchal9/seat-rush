@@ -145,6 +145,26 @@ test.each([
   expect(message()).toContain('Nobody touched')
 })
 
+test.each([11, 60])('coming back after %i minutes in another tab is a touch', async (minutes) => {
+  await open()
+  await inFront(false)
+  await pass(minutes * MINUTE)
+  expect(await service.during(() => inFront(true))).toBeGreaterThanOrEqual(1)
+  expect(message()).toBe('')
+  await pass(9 * MINUTE)
+  expect(message()).toBe('')
+})
+
+test('coming back to a page that already rests goes on at once', async () => {
+  await open()
+  await pass(10 * MINUTE)
+  expect(message()).toContain('Nobody touched')
+  await inFront(false)
+  await pass(MINUTE)
+  expect(await service.during(() => inFront(true))).toBeGreaterThanOrEqual(1)
+  expect(message()).toBe('')
+})
+
 // --- The evenings ---
 
 test('all times are times in India, wherever the visitor is', async () => {
@@ -159,12 +179,12 @@ test('all times are times in India, wherever the visitor is', async () => {
   vi.unstubAllEnvs()
 })
 
-test('an evening without free seats says "sold out"', async () => {
+test('an evening without free seats says "none free"', async () => {
   await open()
-  expect(labels()[1]).toBe('Thursday 31 December, 7:30 pm, sold out')
+  expect(labels()[1]).toBe('Thursday 31 December, 7:30 pm, none free')
   service.map = () => json(seats(Object.fromEntries(seats().map((s) => [s.row + s.number, 'booked']))))
   await pass(6 * SECOND)
-  expect(labels()[0]).toBe('Wednesday 30 December, 7:30 pm, sold out') // the map is newer
+  expect(labels()[0]).toBe('Wednesday 30 December, 7:30 pm, none free') // the map is newer
 })
 
 test('it begins with the first evening that has free seats', async () => {
