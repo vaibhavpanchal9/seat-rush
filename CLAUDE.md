@@ -17,7 +17,9 @@ and `/metrics` (entries 37 to 45). A commit with a failing test did not go live,
 was tried (entry 46). Stage 6 is the page. What stage 5 costs in speed is measured in 7.5. The page
 is at https://vaibhavpanchal9.github.io/seat-rush/. Its first screen shows the evenings and the
 seats (entries 48 to 54). One can book a seat there, as a guest or with an account (entries 56 to
-59). Then come 6.6 to 6.8, on the branch `stage-6`.
+59). Then come 6.6 to 6.8, on the branch `stage-6`: the rush, every state in plain words, and the
+walk in a real browser (entries 60 to 64). They are built there and not live. Vaibhav reviews them
+first.
 
 Built so far: the six tables with their Alembic step, the seeds for both halls, reading (`/shows`,
 one show, its seats), compressed answers, the start as one process, accounts, the checking script,
@@ -27,8 +29,9 @@ the live service. Render deploys every push to main after its CI run is green, a
 documents changed.
 
 CI runs lint and all tests on every push of every branch. Then it starts the live image and asks
-`/health` and `/shows`. A second job checks and builds the page. A third one brings it to GitHub
-Pages, only from main. Render waits for all three.
+`/health` and `/shows`. A second job checks and builds the page. A third one walks
+through the page in a real Chrome. A fourth one brings it to GitHub Pages, only from main. Render
+waits for all four.
 
 ## Where things are
 
@@ -46,6 +49,7 @@ Pages, only from main. Render waits for all three.
 | Accounts: password, token, the three addresses | `app/accounts.py` |
 | Holding, confirming and letting go: here it is decided who gets a seat | `app/booking.py` |
 | My bookings | `app/bookings.py` |
+| The rush: pretend buyers, one seat, one winner | `app/rush.py` |
 | All errors with their code words | `app/errors.py` |
 | The line in the log for each request, and its number | `app/log.py` |
 | `/metrics` | `app/metrics.py` |
@@ -58,6 +62,8 @@ Pages, only from main. Render waits for all three.
 | Which pages may read the answers | `app/pages.py` |
 | The page: when it asks the service, and what it says | `web/src/board.ts` |
 | The page: who is buying, the hold, the countdown, the bookings | `web/src/buyer.ts` |
+| The page: the rush, its sentence and its picture | `web/src/rush.ts`, `Crowd.tsx` |
+| The walk through the page in a real Chrome | `walk/` |
 | The page: what stands there if drawing fails | `web/src/Safe.tsx` |
 | The page: the screen, and the colours | `web/src/App.tsx`, `Evenings.tsx`, `Hall.tsx`, `Column.tsx`, `style.css` |
 | The page: a pretended service and clock for its tests | `web/src/pretend.tsx` |
@@ -74,6 +80,8 @@ Everything runs in Docker. Nothing uses the Python of the computer.
 | Make the load table of the README again, after `docker compose build race` | `docker compose run --rm --no-deps -v ./README.md:/srv/README.md race python -m load.table` |
 | Lint and all tests, inside the image | `docker compose run --rm test` |
 | The same for the page, with its build and size | `docker compose run --rm web-test` |
+| The walk through the page in a real Chrome, while `docker compose up` runs | `./walk/run.sh` |
+| The trial of the rush with a tenth of a processor. Commit first | `./load/rush_trial.sh` |
 | Only some tests | `docker compose run --rm test pytest -k health` |
 | The races and the big runs. Each writes one file into `results/`. Commit first | `./race/run.sh simple`, `fixes` or `big` |
 | One load run that does not count. It writes no file | `./load/run.sh try rush H` |

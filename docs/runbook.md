@@ -66,6 +66,19 @@ Render.
   seats were booked without an error ([results/limits.txt](../results/limits.txt)). A new database
   at Upstash: not tried.
 
+## The rush does not start
+
+- **You notice:** the page says why, in one sentence. `code` in the answer is the fixed word.
+- **A visitor sees:** everything else works. Holding and booking do not depend on the rush.
+- **Do:**
+  - `rush_is_running`, `rush_needs_a_pause`: nothing. It takes at most half a minute.
+  - `rush_seat_is_held`: nothing. The service stopped in the middle of a rush, and the hold ends
+    within two minutes.
+  - `no_rush`: look into the log. The seat or the pretend buyers are missing, or the server gave no
+    more threads. A new start of the service makes what is missing.
+- **A drill showed:** tests make each of these answers once (`tests/test_rush.py`). On the live
+  service: not tried.
+
 ## A deploy is bad
 
 A commit with red CI does not go live. This is for a commit that is green and still wrong.
@@ -82,7 +95,8 @@ A commit with red CI does not go live. This is for a commit that is green and st
   5. **Switch automatic deploys on again** in Settings: "After CI Checks Pass". A rollback switches
      them off.
 - **If a green commit does not go live:** Render waits for all jobs of CI, also for the one that
-  brings the page to GitHub Pages. Start a failed job again on GitHub. If it is urgent, click
+  brings the page to GitHub Pages and for the walk in a real browser. A new version of Chrome can
+  turn the walk red without a change of ours. Start a failed job again on GitHub. If it is urgent, click
   "Manual Deploy" in Render.
 - **If a commit goes live before CI is green:** a new setting in `render.yaml` does that (entry 55
   of the log). So such a commit must be green on a branch first.

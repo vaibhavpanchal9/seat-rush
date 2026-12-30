@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from app.seed import RUSH_BUYERS
 from load.table import BEGIN, END, put_into, speed_row, table, times_as_many
 
 README = " ".join(Path("README.md").read_text().split())
@@ -126,3 +127,20 @@ def test_the_commit_that_did_not_go_live():
     assert f"CI was red with {red}." in README
     assert f"In the next {minutes} minutes the live service was asked {times} times" in README
     assert f"and {named} answers named this one." in README
+
+
+@pytest.mark.parametrize("buyers", [50, 40, 30])
+def test_the_trials_of_the_rush(buyers):
+    slowest = r"([\d.]+)  \(rule: at most \d\)"
+    rush, seat_map, verdict = result(
+        f"rush_{buyers}.txt",
+        rf"^slowest rush +{slowest}",
+        rf"^slowest map +{slowest}",
+        r"^(GOOD|NOT GOOD):",
+    )
+    word = "kept" if verdict == "GOOD" else "broken"
+    assert f"| {buyers} | {rush} s | {seat_map} s | {word} |" in README
+    rounds = Path("results", f"rush_{buyers}.txt").read_text()
+    # In every round exactly one winner, and nobody without an answer.
+    assert len(re.findall(rf"^ +\d+ +{buyers} +1 +0 ", rounds, re.MULTILINE)) == 20
+    assert (len(RUSH_BUYERS) == buyers) == (word == "kept")

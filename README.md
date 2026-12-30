@@ -192,6 +192,7 @@ address headers did not help it, and a phone with another address still got the 
 | Holding | 20 | 120 | 1 minute |
 | Confirming | 20 | 120 | 1 minute |
 | Letting go | 20 | 120 | 1 minute |
+| Starting a rush (not live yet) | | 3 | 1 minute |
 | Reading | | 120 | 1 minute |
 
 The counters lie in Redis. When Redis is down, the service counts in its own memory, and holding and
@@ -205,6 +206,11 @@ Lint and all tests, inside the image. The second one is for the page:
     docker compose run --rm test
     docker compose run --rm web-test
 
+A walk through the page in a real Chrome, on a Mac, while `docker compose up` runs. CI does the same
+on every push:
+
+    ./walk/run.sh
+
 The races and the big runs. Each one writes its result file anew:
 
     ./race/run.sh simple
@@ -217,8 +223,30 @@ One load run with k6 that does not count. It shows its numbers and writes no fil
 
 Stop everything with `docker compose down`.
 
+## The rush
+
+**Built, and not live yet.** One button on the page: 30 pretend buyers want the same seat at the
+same moment, and one gets it. The same function decides as for a real hold. The page shows how long
+each of them waited. They start inside the service, so the way through the internet is not in these
+times.
+
+The live server has a tenth of a processor. So the rush was tried in Docker with a tenth of a
+processor, 20 times in a row, while a visitor asked for seat maps. The rule was there first: each
+rush within 6 seconds, each map within 3.
+
+| Buyers | Slowest rush | Slowest map | Rule |
+|---|---|---|---|
+| 50 | 6.09 s | 5.48 s | broken |
+| 40 | 5.99 s | 4.10 s | broken |
+| 30 | 3.20 s | 2.90 s | kept |
+
+So there are 30, and not 50 as planned. 2.90 is close to the limit, and the live server itself was
+not measured. The files are [results/rush_50.txt](results/rush_50.txt),
+[rush_40.txt](results/rush_40.txt) and [rush_30.txt](results/rush_30.txt).
+
 ## What does not work yet
 
+- During a rush, a visitor can wait up to three seconds for the seat map.
 - Five accounts can keep all 200 seats of an evening blocked without paying: each one can hold 20
   seats a minute, and every hold lasts two minutes.
 - Nobody can see a list of their own holds, only of their bookings.

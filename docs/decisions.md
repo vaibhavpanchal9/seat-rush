@@ -1661,3 +1661,112 @@ The rule stays. All trials are kept.
 **The checking script:** every rush leaves one old hold at the same seat. With 20,000 old holds of
 one seat the whole script must take less than 5 seconds, and it must still find every broken row
 that it finds now. A test holds it to that.
+
+## 61. The rush in the service: 30 buyers, because 50 and 40 broke the rule (31 December 2026)
+
+**What it is.** `POST /rush` lets pretend buyers want one seat at the same moment. `hold_seat`
+decides, the same function as for a real hold. Each buyer has a thread and a transaction of its own,
+and a connection from the same pool of 15. The threads are made for one rush and are not the 40 for
+visitors. A barrier, a gate that opens when all have come, lets them start together. The winner lets
+the seat go with the same code as "Let go".
+
+**The trials,** by the rule of entry 60:
+
+| Buyers | Slowest rush | Slowest map | Rule | File |
+|---|---|---|---|---|
+| 50 | 6.09 s | 5.48 s | broken | `results/rush_50.txt` |
+| 40 | 5.99 s | 4.10 s | broken | `results/rush_40.txt` |
+| 30 | 3.20 s | 2.90 s | kept | `results/rush_30.txt` |
+
+In all 60 rushes exactly one buyer won, and nobody was without an answer. So the rush has 30 buyers.
+
+**What this does not show.** 2.90 is close to 3. Most rounds were much faster, and a few took two or
+three times as long. In the slowest round with 40 buyers the service used more processor time (0.68
+s, about 0.4 in the others), so it was work and not a disturbance. Which work it was, I do not know.
+The trial ran on a laptop with a limit, and not on the live server. Postgres was next door, and in
+the live service it is another computer.
+
+**Decisions**
+
+- **The seat is in a hall "rush"**, with one show in 2030. The seeds make it at the start. No new
+  table step, because that would block a rollback.
+- **For real buyers this seat does not exist.** Holding it, its show and its map all answer 404. A
+  booking is final, so one booking would break the button for good.
+- **The names of the pretend buyers have spaces.** A name with a space cannot sign up or log in. And
+  where their hash would be, there is a text that is no hash.
+- **One rush at a time, then 10 seconds of pause.** The memory of the process knows this, because
+  the service is one process. If two run for a moment during a deploy, two rushes could meet. Then
+  still at most one buyer has the seat.
+- **3 a minute for one address.** A click that comes too early is refused before the counting, so it
+  costs nothing.
+- **Nothing waits forever.** 5 seconds until all are at the start, 8 seconds for the answers, 12 for
+  looking before and for letting go. Who has no answer then is shown as "no answer". A buyer who
+  wins after that lets the seat go at once.
+- **If the service stops in the middle,** the hold ends after two minutes. Until then the answer is
+  `rush_seat_is_held`, with the seconds.
+
+**The checking script.** Two of its rules compared every hold of a seat with every other one. Now
+each hold is compared with the next one, and the holds of a seat are collected once. With 20,000 old
+holds of one seat the whole script took 73.8 seconds before and 0.05 after, measured once by hand.
+On 300 random broken tables the old and the new rules found the same rows. A test with 20,000 holds
+keeps it under 5 seconds.
+
+**Shown by:** `tests/test_rush.py` and `tests/test_check.py`. 20 broken copies were all noticed, one
+of them because it hung.
+
+## 62. The rush on the page (31 December 2026)
+
+- **A dark section below the map,** the only dark part of the page. This is what people should
+  remember.
+- **One sentence with the real numbers:** who had the seat and when, how many were told no, and when
+  the last answer came. Milliseconds are always rounded up, so nothing looks faster than it was.
+- **The picture:** one bar for each buyer, sorted by the answers. All begin together, and each one
+  grows for as long as its buyer really waited, once. The winner is green and thicker, so the colour
+  is not the only difference. Who has no answer is a dashed outline. Nothing moves for a visitor who
+  wants less motion.
+- **All times as text** are below the picture, also for a screen reader.
+- **The page says what it is:** the buyers are pretended and start inside the service, so the way
+  through the internet is not in these times.
+- On this Mac a rush is over after about 50 milliseconds, so there the growing cannot be seen. On
+  the slow live server it should take one or two seconds.
+
+It is plain HTML and CSS, without a package for charts. 12 tests are in `web/src/rush.test.tsx`.
+
+## 63. Offline, and an evening without a free seat (31 December 2026)
+
+- **Offline** is shown if there is no answer and the browser says that this device has no
+  connection. The page still asks every 5 seconds, because a browser can be wrong about that. When
+  the connection comes back, it asks at once. The three minutes until "Something is wrong" do not
+  run while offline.
+- **No free seat:** the sentence stands at the map. If somebody else only holds a seat, it says that
+  one can come back within two minutes. The own hold does not count for that.
+- `web/src/states.test.tsx` goes through nine states and checks that each one shows its own sentence
+  and no other.
+
+## 64. A walk in a real browser, in CI (31 December 2026)
+
+The white page of entry 59 had 79 green tests. jsdom draws nothing and is not a browser. So a new
+job of CI walks through the finished page in a real Chrome, with the real service from Compose:
+
+- a guest with a reload, a second buyer who is too late, sign up, log out, log in, "Back";
+- a seat with the keyboard alone, the rush, and phones with 390 and 320 px: nothing scrolls
+  sideways, the bar takes at most 25 percent, and the last seat can be reached;
+- no mistake in the console, and nobody is asked except the page and the service. At the end the
+  checking script must be green.
+
+**Decisions**
+
+- **One new package, `playwright-core` 1.66.1,** in a folder of its own, `walk/`. It brings no other
+  package and downloads no browser: the walk uses the Chrome on GitHub's computer. So a new version
+  of Chrome can turn it red without a change of ours. That is wanted, because our visitors get the
+  new version too.
+- **It takes the third evening of the list,** never the one of today. So it works at every time of
+  the day.
+- **The page waits for this job, and so does Render,** because Render waits for all of them (entry
+  55 names the exception).
+- On this Mac `./walk/run.sh` does the same. npm runs in Docker, and only Chrome runs outside.
+
+**Shown by:** with the old `Column.tsx` from before the repair, the walk turned red at "Back", with
+"is not a function" in the console.
+
+**Not shown:** other browsers. Safari and Firefox are not in it, and a phone is only pretended.

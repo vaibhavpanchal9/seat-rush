@@ -15,6 +15,7 @@ CI on every push.
 | Holds of others | Nobody can confirm them or let them go. The answer is the same as for a hold that does not exist. | `test_hold_of_another_buyer_looks_like_no_hold` and `test_only_the_buyer_who_has_the_hold_can_let_it_go` in `tests/test_booking.py` |
 | Bookings of others | Everybody sees only their own. The seat map names nobody. | `test_each_buyer_sees_only_their_own_bookings` in `tests/test_bookings.py`, `test_no_answer_names_a_buyer_or_a_hold` in `tests/test_shows.py` |
 | Secrets | They come only from the environment. The repository has their names and no values, and git and Docker ignore `.env` files. | `test_the_example_names_every_setting_and_no_value` in `tests/test_errors.py`, [.gitignore](../.gitignore), [.dockerignore](../.dockerignore), [render.yaml](../render.yaml) |
+| The seat of the rush | For real buyers it does not exist: they can neither hold it nor see it. Nobody can sign up or log in with the name of a pretend buyer. | `test_for_a_real_buyer_the_seat_does_not_exist` and `test_nobody_can_be_a_pretend_buyer` in `tests/test_rush.py` |
 | CI | It has no secrets. It can only read the repository, except for one job that brings the finished page to GitHub Pages and runs no code of ours. | [ci.yml](../.github/workflows/ci.yml) |
 | The log | No name, password, token or internet address, also after an error. | `test_nothing_secret_is_in_any_line` and `test_an_unexpected_error_is_one_line_without_its_text` in `tests/test_log.py` |
 | The container | The service runs as the user `seatrush`, without the rights of root. | The last lines of the [Dockerfile](../Dockerfile) |
@@ -38,6 +39,8 @@ found none. That is true for this day only.
 - Somebody can use up the logins of another name with wrong passwords. Then its owner cannot log in
   during that minute.
 - Many internet addresses together get around the limits. `/health` and `/ready` have no limit.
+- Anybody can start a rush without a login, 3 times a minute for one address. During it and for 10
+  seconds after it nobody else can start one, and a seat map can take up to three seconds.
 - A few accounts can keep a whole evening blocked without paying.
 - A forgotten password cannot be replaced, and an account cannot be deleted.
 - Another page can show ours in a frame, because GitHub Pages lets us send no headers.
