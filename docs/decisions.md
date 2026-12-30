@@ -1270,3 +1270,26 @@ Each request still gets a new object. So we do not depend on what the framework 
 in the rush, about 2 percent in browsing, and between 3 and 18 percent in the sale. That computer
 was not quiet, so these numbers do not count. The real price is measured once before v1.0: the final
 code against `7ac2c8a`, by the method of entry 24 (task 7.5).
+
+## 44. The rule for the broken commit (30 December 2026)
+
+This is written and committed before the test (5.6).
+
+**The question.** Does a commit with a failing test stay away from the live service? Render waits
+for CI by its setting "After CI Checks Pass". Until now nobody has seen it refuse something.
+
+**The test.** One commit with one test that fails on purpose, and nothing else, is pushed to main.
+Lint stays green, so it is really the test that stops it. This is the only exception from the rule
+that main moves only when CI is green. After the time below, a normal commit takes it back.
+
+**It is proven if all three are true:**
+
+- CI is red because of exactly one failing test.
+- `/health` does not name this commit for at least 20 minutes after CI turned red.
+- The commit that takes it back goes live by itself.
+
+If the broken commit goes live, it is taken back at once, and claim 6 of the plan is wrong.
+
+**How we see it.** `./watch-deploys.sh` asks `/health` every 30 seconds, from before the push until
+the rollback of 5.5 is over. If it gets no answer in the 20 minutes, that is written too. Its report
+is `results/deploys.txt`.

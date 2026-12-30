@@ -67,6 +67,7 @@ Everything runs in Docker. Nothing uses the Python of the computer.
 | All measured load runs. Only when Vaibhav says so, with the charger in. Commit first | `./load/run.sh all` |
 | Check the tables of the service in Docker | `docker compose run --rm app python -m app.check` |
 | The same for the live tables. Only Vaibhav runs it, and it asks for the address | `./check-live.sh` |
+| See which commit is live, every 30 seconds. Then write `results/deploys.txt` | `./watch-deploys.sh`, then `./watch-deploys.sh report` |
 | Start the service, Postgres and Redis | `docker compose up`, then open http://127.0.0.1:8010/shows |
 | Add the big hall for load tests, only in Docker, after a first start | `docker compose run --rm app python -m app.seed` |
 | Stop everything | `docker compose down` |
