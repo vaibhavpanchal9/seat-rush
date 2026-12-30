@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client'
 import { vi } from 'vitest'
 import { App } from './App'
 import { Board, SECOND } from './board'
+import { Buyer } from './buyer'
 import type { Evening, Seat } from './service'
 
 export const NOON = Date.parse('2026-12-30T12:00:00+05:30')
@@ -34,27 +35,72 @@ export function seats(states: Record<string, Seat['state']> = {}): Seat[] {
 
 export const json = (body: unknown, status = 200, headers = {}) =>
   Response.json(body, { status, headers })
-export const problem = (status: number, detail: string, headers = {}) =>
-  json({ detail, code: 'x', request: '0f3a' }, status, headers)
+export const problem = (status: number, detail: string, headers = {}, code = 'x', more = {}) =>
+  json({ detail, code, request: '0f3a', ...more }, status, headers)
+export const refuse = (status: number, code: string, detail = code, headers = {}) => () =>
+  problem(status, detail, headers, code)
 
 type Reply = () => Response | Promise<Response>
+
+// One request to change something, as the service sees it.
+export type Got = { what: string; headers: Record<string, string>; body: any; at: number }
+
+const idIn = (what: string) => Number(what.match(/\d+/)?.[0])
 
 export class Service {
   evenings: Reply = () => json(EVENINGS)
   map: Reply = () => json(seats())
   asked: string[] = []
 
+  // What only a buyer asks. Each action is a function, so a test can put another one in its place.
+  got: Got[] = []
+  clock = 0 // how much the clock of the service is ahead of the one of the visitor
+  signUp: (got: Got) => ReturnType<Reply> = ({ body }) => json({ name: body.name }, 201)
+  logIn: Reply = () => json({ access_token: `token-${this.count('POST /auth/login')}` })
+  hold: (got: Got) => ReturnType<Reply> = ({ what }) =>
+    json(
+      {
+        hold_id: `hold-${idIn(what)}`,
+        seat_id: idIn(what),
+        ends_at: new Date(Date.now() + this.clock + 120 * SECOND).toISOString(),
+        seconds_left: 120,
+      },
+      201,
+    )
+  confirm: Reply = () => json({ booking_id: 17 }, 201)
+  letGo: Reply = () => new Response(null, { status: 204 })
+  bookings: Reply = () => json({ bookings: [], more: false })
+
   constructor() {
-    vi.stubGlobal('fetch', (address: string, { signal }: { signal: AbortSignal }) => {
+    vi.stubGlobal('fetch', (address: string, sent: RequestInit) => {
       const path = address.replace('https://service.example', '')
+      const signal = sent.signal!
+      const what = `${sent.method} ${path}`
+      const headers = sent.headers as Record<string, string>
+      const got = { what, headers, body: JSON.parse(String(sent.body ?? null)), at: Date.now() }
       this.asked.push(path)
+      if (!path.startsWith('/shows')) this.got.push(got)
       return new Promise<Response>((resolve, reject) => {
         signal.addEventListener('abort', () => reject(signal.reason))
-        const reply = path === '/shows' ? this.evenings : this.map
-        Promise.resolve().then(reply).then(resolve, reject)
+        Promise.resolve(got).then(this.replyTo(what)).then(resolve, reject)
       })
     })
   }
+
+  private replyTo(what: string): (got: Got) => ReturnType<Reply> {
+    if (what === 'GET /shows') return this.evenings
+    if (what.startsWith('GET /shows/')) return this.map
+    if (what === 'GET /me/bookings') return this.bookings
+    if (what === 'POST /auth/signup') return this.signUp
+    if (what === 'POST /auth/login') return this.logIn
+    if (what.startsWith('POST /seats/')) return this.hold
+    if (what.startsWith('POST /holds/')) return this.confirm
+    return this.letGo
+  }
+
+  // The actions of a buyer so far, in their order.
+  actions = () => this.got.map((one) => one.what)
+  count = (start: string) => this.actions().filter((one) => one.startsWith(start)).length
 
   both(reply: Reply) {
     this.evenings = reply
@@ -92,10 +138,16 @@ export async function open() {
   document.body.innerHTML = '<div id="page"></div>'
   const root = createRoot(document.getElementById('page')!)
   const board = new Board()
-  await act(async () => root.render(<App board={board} />))
+  const buyer = new Buyer(() => board.mapNow())
+  await act(async () => root.render(<App board={board} buyer={buyer} />))
   const stop = board.start()
+  let leave = () => {}
+  await act(async () => {
+    leave = buyer.start()
+  })
   close = () => {
     stop()
+    leave()
     act(() => root.unmount())
   }
   await pass(SECOND / 2)
@@ -114,3 +166,23 @@ export const radios = () => [...document.querySelectorAll<HTMLInputElement>('inp
 export const labels = () => radios().map((one) => one.getAttribute('aria-label'))
 export const seat = (row: number, number: number) =>
   document.querySelector<HTMLElement>(`[data-seat="${row}-${number}"]`)
+
+// --- Buying ---
+
+export const column = () => document.querySelector('.column')!
+export const now = () => document.querySelector('.now')?.textContent ?? ''
+export const heard = () => document.querySelector('.column [role=status]')?.textContent ?? ''
+export const buttons = () => [...column().querySelectorAll('button')].map((one) => one.textContent)
+export const push = (name: string) =>
+  click([...column().querySelectorAll('button')].find((one) => one.textContent === name)!)
+
+export async function type(values: Record<string, string>) {
+  for (const [id, value] of Object.entries(values)) {
+    document.querySelector<HTMLInputElement>(`#${id}`)!.value = value
+  }
+}
+
+export async function asGuestOn(row: number, number: number) {
+  await click(seat(row, number))
+  await push('Go on as a guest')
+}

@@ -5,7 +5,10 @@ import './style.css'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { Board } from './board'
+import { Buyer } from './buyer'
 
 const board = new Board()
+const buyer = new Buyer(() => board.mapNow())
 board.start()
-createRoot(document.getElementById('page')!).render(<App board={board} />)
+buyer.start()
+createRoot(document.getElementById('page')!).render(<App board={board} buyer={buyer} />)

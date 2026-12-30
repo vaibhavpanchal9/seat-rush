@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent } from 'react'
+import { useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import type { Seat } from './service'
 
 const AISLE = 10 // after this seat
@@ -7,17 +7,24 @@ const HALVES = [
   { name: 'Seats 11 to 20', first: AISLE + 1 },
 ]
 
-// What a screen reader says. No seat can be "yours" before the next step (6.4).
-const label = (seat: Seat) => `Row ${seat.row}, seat ${seat.number}, ${seat.state}`
+// The seats of this buyer. The map of the service does not say whose a seat is.
+export type Own = Map<number, 'held' | 'booked'>
+type Props = { seats: Seat[]; own: Own; choose: (seat: Seat) => void }
 
 // One Tab reaches the map. Inside it the arrow keys move, and Home and End go to the ends of a row.
-export function Hall({ seats }: { seats: Seat[] }) {
+export function Hall({ seats, own, choose }: Props) {
   const rows = [...new Set(seats.map((seat) => seat.row))]
   const last = seats.length / rows.length
   const [here, setHere] = useState({ row: 0, number: 1 })
   const map = useRef<HTMLDivElement>(null)
 
-  function move(event: KeyboardEvent) {
+  // What a screen reader says.
+  const label = (seat: Seat) => {
+    const mine = own.get(seat.id)
+    return `Row ${seat.row}, seat ${seat.number}, ${mine ? `yours, ${mine}` : seat.state}`
+  }
+
+  function press(event: KeyboardEvent) {
     const { row, number } = here
     const steps: Record<string, { row: number; number: number }> = {
       ArrowLeft: { row, number: number - 1 },
@@ -28,9 +35,21 @@ export function Hall({ seats }: { seats: Seat[] }) {
       End: { row, number: last },
     }
     const next = steps[event.key]
-    if (!next || event.altKey || event.ctrlKey || event.metaKey) return
+    if (event.altKey || event.ctrlKey || event.metaKey) return
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      const seat = seats.find((one) => one.row === rows[row] && one.number === number)
+      if (seat && !event.repeat) choose(seat)
+    }
+    if (!next) return
     event.preventDefault() // the page must not scroll
     map.current?.querySelector<HTMLElement>(`[data-seat="${next.row}-${next.number}"]`)?.focus()
+  }
+
+  function click(event: MouseEvent) {
+    const id = Number((event.target as HTMLElement).dataset['id'])
+    const seat = seats.find((one) => one.id === id)
+    if (seat) choose(seat)
   }
 
   return (
@@ -38,11 +57,12 @@ export function Hall({ seats }: { seats: Seat[] }) {
       className="hall"
       role="grid"
       tabIndex={-1}
-      aria-label="The seats. The arrow keys move from seat to seat."
+      aria-label="The seats. The arrow keys move from seat to seat, and Enter chooses one."
       aria-rowcount={rows.length}
       aria-colcount={last}
       ref={map}
-      onKeyDown={move}
+      onKeyDown={press}
+      onClick={click}
     >
       {HALVES.map(({ name, first }) => (
         <div key={name} role="rowgroup" className="half">
@@ -61,12 +81,14 @@ export function Hall({ seats }: { seats: Seat[] }) {
                 {letter}
               </span>
               {seats
-                .filter((seat) => seat.row === letter && Math.ceil(seat.number / AISLE) === Math.ceil(first / AISLE))
+                .filter((seat) => seat.row === letter && seat.number >= first)
+                .slice(0, AISLE)
                 .map((seat) => (
                   <span
                     key={seat.id}
                     role="gridcell"
-                    className={`seat ${seat.state}`}
+                    className={`seat ${own.has(seat.id) ? 'yours' : seat.state}`}
+                    data-id={seat.id}
                     data-seat={`${row}-${seat.number}`}
                     aria-colindex={seat.number}
                     aria-label={label(seat)}

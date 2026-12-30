@@ -1,20 +1,35 @@
 import { useSyncExternalStore, type ReactNode } from 'react'
 import type { Board, State } from './board'
+import type { Buyer } from './buyer'
+import { Column } from './Column'
 import { Evenings } from './Evenings'
-import { Hall, Legend } from './Hall'
+import { Hall, Legend, type Own } from './Hall'
+import type { Seat } from './service'
 import { longDay, time } from './time'
 
 const REPOSITORY = 'https://github.com/vaibhavpanchal9/seat-rush'
 
-export function App({ board }: { board: Board }) {
+export function App({ board, buyer }: { board: Board; buyer: Buyer }) {
   const state = useSyncExternalStore(board.subscribe, board.read)
+  const buying = useSyncExternalStore(buyer.subscribe, buyer.read)
   const { evenings, chosen, begun, seats } = state
-  const free = seats?.filter((seat) => seat.state === 'free').length
+  // The own seats are marked at once, without waiting for the next map.
+  const own: Own = new Map(buying.bookings?.map((one) => [one.seat_id, 'booked']))
+  if (buying.ticket) own.set(buying.ticket.seat_id, 'booked')
+  if (buying.hold) own.set(buying.hold.place.seat_id, 'held')
+  const free = seats?.filter((seat) => seat.state === 'free' && !own.has(seat.id)).length
   // The map is newer than the list, so the number of the chosen evening comes from the map.
   const shown = evenings?.map((one) =>
     one.id === chosen && free !== undefined ? { ...one, free_seats: free } : one,
   )
   const evening = shown?.find((one) => one.id === chosen)
+
+  function choose({ id, row, number, state: now }: Seat) {
+    if (!evening) return
+    const { id: show_id, title, starts_at } = evening
+    const place = { seat_id: id, show_id, title, starts_at, row, number }
+    buyer.choose(place, now, begun.includes(show_id))
+  }
 
   return (
     <>
@@ -41,19 +56,15 @@ export function App({ board }: { board: Board }) {
                 ? `${longDay(evening.starts_at)}, ${time(evening.starts_at)} in India`
                 : 'The hall'}
             </h2>
-            {begun.includes(chosen ?? 0) && <p>This evening has begun. Please choose another one.</p>}
+            {begun.includes(chosen ?? 0) && (
+              <p>This evening has begun. Please choose another one.</p>
+            )}
             <p className="stage">Stage</p>
-            {seats && <Hall key={chosen} seats={seats} />}
+            {seats && <Hall key={chosen} seats={seats} own={own} choose={choose} />}
             {!seats && state.service !== 'lost' && <p className="wait">The seats are coming.</p>}
             <Legend />
           </section>
-          <aside aria-labelledby="your-seat">
-            <h2 id="your-seat">Your seat</h2>
-            <p>
-              You can only look for now. Choosing a seat comes with the next version. It will be held
-              for you for two minutes, and you confirm it or let it go.
-            </p>
-          </aside>
+          <Column buyer={buyer} state={buying} />
         </div>
       </main>
       <footer>

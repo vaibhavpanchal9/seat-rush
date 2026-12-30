@@ -4,10 +4,13 @@ import { act } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import html from '../index.html?raw'
 import css from './style.css?raw'
-import { closePage, json, NOON, open, press, seat, seats, Service, text } from './pretend'
+import {
+  click, closePage, json, NOON, open, press, push, seat, seats, Service, text,
+} from './pretend'
 
 beforeEach(async () => {
   vi.useFakeTimers({ now: NOON })
+  sessionStorage.clear()
   const service = new Service()
   service.map = () => json(seats({ B3: 'held', C12: 'booked' }))
   await open()
@@ -46,11 +49,15 @@ test('one Tab reaches the map, and the arrow keys move inside it', async () => {
 })
 
 test('what does not work yet is not on the screen', () => {
-  expect(document.querySelectorAll('button')).toHaveLength(0)
+  expect([...document.querySelectorAll('button')].map((one) => one.textContent)).toEqual([
+    'Log in',
+    'Sign up',
+  ])
   expect([...document.querySelectorAll('a')].map((one) => one.textContent)).toEqual([
     'See how it is built',
   ])
-  expect(text()).toContain('You can only look for now. Choosing a seat comes with the next version.')
+  expect(text()).toContain('Choose a free seat. It is held for you for two minutes.')
+  expect(text()).not.toContain('You can only look')
   expect(text()).toContain('A demo: no real show, no money')
 })
 
@@ -94,6 +101,22 @@ test.each([
 test('text has only the colours that are checked above', () => {
   const used = [...css.matchAll(/(?<![-\w])color: ([^;]+);/g)].map((found) => found[1])
   expect(new Set(used)).toEqual(new Set(['var(--text)', 'var(--second)', 'var(--field)']))
+})
+
+// jsdom draws nothing. So this only holds the rule. The height was measured in Chrome.
+test('on a narrow screen the seat stays at the bottom, at most a quarter of the height', async () => {
+  const [, bar] = css.match(/\.stays {([^}]+)}/)!
+  expect(bar).toContain('position: sticky;')
+  expect(bar).toContain('bottom: 0;')
+  expect(bar).toContain('max-height: 25vh;')
+  const stays = () => document.querySelector('.now')!.classList.contains('stays')
+  expect(stays()).toBe(false)
+  await click(seat(0, 1))
+  expect(stays()).toBe(true)
+  await push('Go on as a guest')
+  expect(stays()).toBe(true)
+  await push('Confirm')
+  expect(stays()).toBe(false) // the ticket is too high for the bar
 })
 
 // --- Other addresses ---

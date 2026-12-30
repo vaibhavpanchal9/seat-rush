@@ -3,12 +3,13 @@
 // Once a second beat() looks at the clock and decides. There is never more than one request on its
 // way, and none while the page is not in front.
 
-import { ask, type Answer, type Evening, type Seat } from './service'
+import { ask, UNKNOWN, type Answer, type Evening, type Seat } from './service'
 
 export const SECOND = 1000
 export const MINUTE = 60 * SECOND
 const MAP_AGAIN = 5 * SECOND
 const EVENINGS_AGAIN = MINUTE
+const COPY_IS_OLD = 2 * SECOND
 const AFTER_AN_ERROR = 5 * SECOND
 const SLOW = 3 * SECOND // after this the page says that the service is waking up
 const LONGEST_REQUEST = 30 * SECOND
@@ -46,6 +47,7 @@ export class Board {
   private eveningsFrom = 0 // when the evenings on the screen were asked for
   private onSale: number[] = [] // the evenings that the service named the last time
   private errorFrom: Question | null = null
+  private onceMore = false
 
   start(): () => void {
     const timer = setInterval(this.beat, SECOND)
@@ -85,6 +87,15 @@ export class Board {
     this.silentSince = null
     this.due = { evenings: 0, map: 0 }
     this.show({ service: 'answers' })
+    this.beat()
+  }
+
+  // Something happened to a seat, so the map is asked for at once. The service may answer with a
+  // copy that is one second old (entry 29), so the page asks once more after two seconds.
+  mapNow() {
+    if (this.onItsWay?.question === 'map') this.forget()
+    this.due.map = 0
+    this.onceMore = true
     this.beat()
   }
 
@@ -139,7 +150,11 @@ export class Board {
     const since = Date.now()
     const mine = { question, since, stop: new AbortController() }
     this.onItsWay = mine
-    this.due[question] = since + (question === 'map' ? MAP_AGAIN : EVENINGS_AGAIN)
+    if (question === 'evenings') this.due.evenings = since + EVENINGS_AGAIN
+    else {
+      this.due.map = since + (this.onceMore ? COPY_IS_OLD : MAP_AGAIN)
+      this.onceMore = false
+    }
     const answer: Answer<T> = await ask<T>(path, mine.stop.signal)
     if (this.onItsWay !== mine) return // another evening was chosen, or it took too long
     this.onItsWay = null
@@ -154,7 +169,8 @@ export class Board {
     if (answer.kind === 'error') {
       this.askSoon(question, answer.seconds * SECOND)
       this.errorFrom = question
-      this.show({ error: answer.sentence })
+      const again = answer.sentence === UNKNOWN ? ' The page asks again.' : ''
+      this.show({ error: answer.sentence + again })
       return
     }
     if (this.errorFrom === question) this.show({ error: null })
@@ -178,7 +194,8 @@ export class Board {
     const first = evenings.find((one) => one.free_seats > 0) ?? evenings[0]
     const chosen = this.state.chosen ?? first?.id ?? null
     // If the chosen evening has begun, the service no longer names it. It stays on the screen.
-    const old = this.state.evenings?.filter((one) => one.id === chosen && !this.onSale.includes(chosen))
+    const gone = chosen !== null && !this.onSale.includes(chosen)
+    const old = this.state.evenings?.filter((one) => gone && one.id === chosen)
     this.show({ evenings: [...(old ?? []), ...evenings], chosen })
     this.closeEvenings()
   }

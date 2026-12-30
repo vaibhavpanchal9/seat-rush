@@ -61,7 +61,7 @@ header {
 
 header p,
 footer,
-aside p {
+.column p {
   color: var(--second);
 }
 
@@ -78,6 +78,17 @@ button {
   font: inherit;
   font-weight: 500;
   cursor: pointer;
+}
+
+.plain {
+  border: 1px solid var(--text);
+  background: transparent;
+  color: var(--text);
+}
+
+button[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: default;
 }
 
 :focus-visible,
@@ -244,6 +255,10 @@ button {
   forced-color-adjust: none; /* the colours are the meaning */
 }
 
+.hall .seat {
+  cursor: pointer;
+}
+
 .free {
   background: var(--free);
 }
@@ -295,12 +310,132 @@ button {
   width: 22px;
 }
 
-aside {
+/* --- The column: your seat, my bookings, who you are --- */
+
+.column {
+  display: grid;
+  gap: 28px;
   padding-top: 20px;
 }
 
-aside p {
+.column p {
   margin-top: 8px;
+}
+
+.rest > * + * {
+  margin-top: 28px;
+}
+
+.column h2:focus {
+  outline: none; /* it gets the focus only by the page, never by a Tab */
+}
+
+.column h3 {
+  margin: 12px 0 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.column .which,
+.column .news,
+.column .wrong,
+.column .place,
+.ticket p {
+  color: var(--text);
+}
+
+.place {
+  display: block;
+  font-size: 44px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.news,
+.wrong {
+  padding-left: 10px;
+  border-left: 4px solid var(--free);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 16px;
+}
+
+.account button {
+  margin-top: 12px;
+}
+
+.buttons button {
+  padding: 10px 11px;
+  border: 1px solid var(--text);
+}
+
+.below {
+  flex-direction: column;
+}
+
+form label {
+  display: block;
+  margin-top: 14px;
+  font-weight: 500;
+}
+
+input:not([type='radio']) {
+  width: 100%;
+  margin-top: 4px;
+  padding: 9px 10px;
+  border: 1px solid var(--second);
+  border-radius: 6px;
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+}
+
+.column form p {
+  margin-top: 4px;
+}
+
+.ticket {
+  margin-top: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-top: 6px solid var(--yours);
+  border-radius: 8px;
+  background: var(--field);
+}
+
+.ticket p {
+  margin: 0;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 16px;
+  margin: 8px 0 0;
+}
+
+dt {
+  color: var(--second);
+}
+
+dd {
+  margin: 0;
+  font-weight: 500;
+}
+
+.rest ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rest li {
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
 }
 
 footer {
@@ -310,9 +445,69 @@ footer {
 /* --- Smaller screens: first the column goes below, then the halves of the hall --- */
 
 @media (max-width: 1179px) {
-  .columns {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
+  /* Blocks and no grid: only so can the bar move over the map. */
+  .columns,
+  .column {
+    display: contents;
+  }
+
+  main {
+    display: block;
+  }
+
+  .now {
+    margin-top: 20px;
+  }
+
+  .rest {
+    margin-top: 28px;
+  }
+
+  /* As long as there is a seat, it stays at the bottom of the screen. Its own place is below the
+     map, so nothing of the map is hidden for good. */
+  .stays {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    max-height: 25vh;
+    margin-inline: calc(-1 * var(--side));
+    padding: 8px var(--side) 10px;
+    border-top: 1px solid var(--line);
+    background: var(--page);
+    box-shadow: 0 -4px 12px rgb(18 49 77 / 15%);
+    overflow-y: auto;
+  }
+
+  .stays h2 {
+    position: absolute; /* out of sight, but it can still get the focus */
+    clip-path: inset(50%);
+  }
+
+  .stays .after,
+  .stays .how {
+    display: none;
+  }
+
+  .stays p {
+    margin-top: 2px;
+    font-size: 15px;
+    line-height: 1.35;
+  }
+
+  .stays .place {
+    display: inline;
+    margin-right: 8px;
+    font-size: 24px;
+  }
+
+  .stays .buttons {
+    flex-flow: row nowrap;
+    margin-top: 8px;
+  }
+
+  .stays button {
+    flex: 1 1 auto;
+    white-space: nowrap;
   }
 }
 
