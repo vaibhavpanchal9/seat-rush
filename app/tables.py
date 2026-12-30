@@ -59,7 +59,8 @@ seats = Table(
     UniqueConstraint("show_id", "row_name", "number"),
 )
 
-# Every hold that there ever was. None is changed for the next buyer, and none is deleted.
+# Every hold that there ever was. None is changed for the next buyer, and none is deleted. If a
+# buyer lets one go, its end moves to that moment.
 holds = Table(
     "holds",
     metadata,

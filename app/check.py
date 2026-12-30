@@ -68,6 +68,11 @@ RULES = {
         SELECT h.id FROM holds h JOIN seats s ON s.id = h.seat_id JOIN shows e ON e.id = s.show_id
         WHERE h.started_at >= e.starts_at
     """,
+    # Letting go makes a hold shorter. If it touched one that has ended, that one would get longer.
+    "a hold that is longer than two minutes, or ends before it begins": """
+        SELECT id FROM holds
+        WHERE ends_at > started_at + interval '2 minutes' OR ends_at < started_at
+    """,
     # 201 means booked, everything else means not booked.
     "a stored answer that does not fit its booking": """
         SELECT k.key FROM idempotency_keys k LEFT JOIN bookings b ON b.id = k.booking_id

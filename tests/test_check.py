@@ -191,6 +191,23 @@ def test_booking_outside_the_time_of_its_hold(connection, at):
     assert broken(connection) == {"a booking made before or after the time of its hold": 1}
 
 
+@pytest.mark.parametrize(
+    ("starts", "ends", "cases"),
+    [
+        ("0 minutes", "2 minutes", 0),
+        ("0 minutes", "121 seconds", 1),
+        ("-3 minutes", "-59 seconds", 1),  # it has ended, and was let go by mistake
+        ("-1 minute", "-61 seconds", 1),  # it ends before it begins
+    ],
+)
+def test_hold_with_a_wrong_length(connection, starts, ends, cases):
+    _, [seat] = add_show(connection)
+    add_hold(connection, seat, add_buyer(connection, "asha"), starts, ends)
+
+    rule = "a hold that is longer than two minutes, or ends before it begins"
+    assert broken(connection).get(rule, 0) == cases
+
+
 def test_hold_that_began_after_its_evening(connection):
     _, [seat] = add_show(connection, starts="-1 minute")
     add_hold(connection, seat, add_buyer(connection, "asha"))

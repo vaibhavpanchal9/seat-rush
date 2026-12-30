@@ -402,7 +402,7 @@ def test_hold_of_another_buyer_looks_like_no_hold(client, world, payment):
 
 
 def test_ended_hold(client, world, payment):
-    hold_id = world.held(starts="-3 minutes", ends="-1 second")
+    hold_id = world.held(starts="-2 minutes", ends="-1 second")
 
     answer = confirm(client, hold_id, world.asha)
 
@@ -413,7 +413,7 @@ def test_ended_hold(client, world, payment):
 
 @pytest.mark.parametrize("next_buyer", ["holds", "has booked"])
 def test_ended_hold_when_somebody_else_has_the_seat(client, world, payment, next_buyer):
-    old = world.held(starts="-3 minutes", ends="-1 second")
+    old = world.held(starts="-2 minutes", ends="-1 second")
     new = hold(client, world.seat, world.ravi).json()["hold_id"]
     if next_buyer == "has booked":
         confirm(client, new, world.ravi)
@@ -552,3 +552,135 @@ def test_seat_map_answers_while_a_payment_runs(client, world, payment):
         assert client.get(f"/shows/{world.show}/seats").status_code == 200
         assert monotonic() - begin < 0.3
         assert slow.result().status_code == 201
+
+
+# --- Letting go -----------------------------------------------------------------------------------
+
+
+def let_go(client, hold_id, buyer):
+    return client.delete(f"/holds/{hold_id}", headers=as_buyer(buyer))
+
+
+def test_let_go_makes_the_seat_free(client, world):
+    before = now()
+    hold_id = hold(client, world.seat, world.asha).json()["hold_id"]
+
+    answer = let_go(client, hold_id, world.asha)
+
+    assert (answer.status_code, answer.content) == (204, b"")
+    [stored] = rows(holds)
+    assert before < stored.started_at < stored.ends_at < now()
+    assert seat_row(world.seat).held_until == stored.ends_at
+    assert hold(client, world.seat, world.ravi).status_code == 201
+
+
+def test_the_same_buyer_can_hold_again_after_letting_go(client, world):
+    first = hold(client, world.seat, world.asha).json()["hold_id"]
+    let_go(client, first, world.asha)
+
+    again = hold(client, world.seat, world.asha)
+    assert again.status_code == 201
+    assert again.json()["hold_id"] != first
+    assert confirm(client, first, world.asha).status_code == 410
+
+
+def test_only_the_buyer_who_has_the_hold_can_let_it_go(client, world):
+    hold_id = world.held()
+    before = rows(holds), seat_row(world.seat)
+
+    assert client.delete(f"/holds/{hold_id}").status_code == 401
+    other, nothing = let_go(client, hold_id, world.ravi), let_go(client, uuid4(), world.ravi)
+    assert (other.status_code, nothing.status_code) == (404, 404)
+    assert other.json()["detail"] == nothing.json()["detail"]
+    assert (rows(holds), seat_row(world.seat)) == before
+
+
+def test_let_go_twice(client, world):
+    hold_id = world.held()
+    let_go(client, hold_id, world.asha)
+    before = rows(holds), seat_row(world.seat)
+
+    assert let_go(client, hold_id, world.asha).status_code == 204
+    assert (rows(holds), seat_row(world.seat)) == before
+
+
+def test_let_go_a_hold_that_has_ended_by_itself(client, world):
+    hold_id = world.held(starts="-3 minutes", ends="-1 minute")
+    before = rows(holds), seat_row(world.seat)
+
+    assert let_go(client, hold_id, world.asha).status_code == 204
+    assert (rows(holds), seat_row(world.seat)) == before
+
+
+@pytest.mark.parametrize("then", ["held", "booked"])
+def test_an_old_request_does_not_touch_the_next_buyer(client, world, then):
+    old = world.held()
+    let_go(client, old, world.asha)
+    new = hold(client, world.seat, world.ravi).json()["hold_id"]
+    if then == "booked":
+        assert confirm(client, new, world.ravi).status_code == 201
+    before = sorted(rows(holds)), seat_row(world.seat)
+
+    assert let_go(client, old, world.asha).status_code == 204
+    assert (sorted(rows(holds)), seat_row(world.seat)) == before
+
+
+def test_a_booking_is_final(client, world):
+    hold_id = world.held()
+    confirm(client, hold_id, world.asha)
+    before = rows(holds), seat_row(world.seat)
+
+    answer = let_go(client, hold_id, world.asha)
+    assert answer.status_code == 409
+    assert "final" in answer.json()["detail"]
+    assert (rows(holds), seat_row(world.seat)) == before
+
+
+@pytest.mark.parametrize(("works", "expected"), [(True, 409), (False, 204)])
+def test_let_go_while_the_payment_runs(client, world, payment, works, expected):
+    """It waits for the lock. If the payment works, it wins. If not, the seat is free then."""
+    payment.seconds, payment.works = 0.5, works
+    hold_id = world.held()
+    with ThreadPoolExecutor(1) as threads:
+        confirming = threads.submit(confirm, client, hold_id, world.asha)
+        payment.started.wait(5)
+        assert let_go(client, hold_id, world.asha).status_code == expected
+        assert confirming.result().status_code == (201 if works else 402)
+
+    assert seat_row(world.seat).booked is works
+    assert hold(client, world.seat, world.ravi).status_code == (409 if works else 201)
+
+
+def test_hold_ends_while_letting_go_waits_for_the_lock(client, world):
+    """The clock is read after the waiting. Otherwise the hold would get an end in the past."""
+    hold_id = world.held(starts="-119 seconds", ends="1 second")
+    with ThreadPoolExecutor(1) as threads:
+        with engine.begin() as other:
+            other.execute(select(seats).where(seats.c.id == world.seat).with_for_update())
+            before = rows(holds)
+            asked = threads.submit(let_go, client, hold_id, world.asha)
+            wait_for_a_lock()
+            assert now() < before[0].ends_at  # it began to wait in time
+            sleep(1.1)
+        assert asked.result().status_code == 204
+    assert rows(holds) == before
+
+
+def test_let_go_and_confirm_at_the_same_moment(client, world, payment):
+    """Many times: exactly one of the two works."""
+    won = []
+    for n in range(40):
+        with engine.begin() as connection:
+            _, [seat] = add_show(connection, starts=f"{n + 3} days")
+            buyer = add_buyer(connection, f"buyer-{n}")
+            hold_id = add_hold(connection, seat, buyer)
+        calls = [
+            lambda b=buyer, h=hold_id: let_go(client, h, b).status_code,
+            lambda b=buyer, h=hold_id: confirm(client, h, b).status_code,
+        ]
+        answers = tuple(together(*calls))
+        assert answers in [(204, 410), (409, 201)]
+        assert seat_row(seat).booked == (answers == (409, 201))
+        won.append(answers[0])
+    assert payment.count == won.count(409)
+    assert len(set(won)) == 2  # both came first at some time, so the test has tried both

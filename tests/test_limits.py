@@ -83,7 +83,7 @@ def log_in(client, n, one, tokens):
     )
 
 
-def buying(path):
+def buying(path, method="POST"):
     def ask(client, n, one, tokens):
         """One buyer from many addresses, or many buyers behind one address."""
         same_buyer = one == "buyer"
@@ -93,7 +93,7 @@ def buying(path):
             "Authorization": f"Bearer {token}",
             "Idempotency-Key": f"key-{n}",
         }
-        return client.post(path, headers=headers)
+        return client.request(method, path, headers=headers)
 
     return ask
 
@@ -104,6 +104,7 @@ def read(client, n, one, tokens):
 
 
 hold, confirm = buying("/seats/999/hold"), buying(f"/holds/{uuid4()}/confirm")
+let_go = buying(f"/holds/{uuid4()}", "DELETE")
 EVERY_LIMIT = [
     ("sign up", sign_up, "address", 20, 600),
     ("log in", log_in, "name", 10, 60),
@@ -112,6 +113,8 @@ EVERY_LIMIT = [
     ("hold", hold, "address", 120, 60),
     ("confirm", confirm, "buyer", 20, 60),
     ("confirm", confirm, "address", 120, 60),
+    ("let go", let_go, "buyer", 20, 60),
+    ("let go", let_go, "address", 120, 60),
     ("read", read, "address", 120, 60),
 ]
 

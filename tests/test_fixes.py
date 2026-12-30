@@ -60,7 +60,7 @@ def test_only_a_free_seat_of_a_coming_evening_can_be_held(fix, before, free):
         if before == "held":
             add_hold(connection, seat, asha)
         elif before == "ended":
-            add_hold(connection, seat, asha, "-3 minutes", "-1 second")
+            add_hold(connection, seat, asha, "-2 minutes", "-1 second")
         elif before == "booked":
             hold = add_hold(connection, seat, asha, "-3 minutes", "-1 minute")
             add_booking(connection, seat, hold, asha)

@@ -1,7 +1,7 @@
-"""Holding a seat, and confirming the hold. Here it is decided who gets a seat.
+"""Holding a seat, confirming the hold, and letting it go. Here it is decided who gets a seat.
 
 Only the seat's own row decides, and only the clock of Postgres. The reasons are in the entries 8,
-17 and 19 to 21 of the log.
+17, 19 to 21 and 37 of the log.
 """
 
 from datetime import datetime, timedelta
@@ -10,7 +10,7 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Response
 from pydantic import BaseModel
-from sqlalchemy import Connection, func, insert, or_, select, update
+from sqlalchemy import Connection, Row, func, insert, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as insert_or_not
 from sqlalchemy.exc import IntegrityError
 
@@ -23,6 +23,7 @@ from app.tables import bookings, holds, idempotency_keys, seats, shows
 router = APIRouter()
 HoldingBuyer = Annotated[int, Depends(buyer_within_limits("hold"))]
 ConfirmingBuyer = Annotated[int, Depends(buyer_within_limits("confirm"))]
+LettingGoBuyer = Annotated[int, Depends(buyer_within_limits("let go"))]
 
 
 # --- Holding --------------------------------------------------------------------------------------
@@ -133,13 +134,11 @@ class Booking(BaseModel):
     seat_id: int
 
 
-def confirm_hold(connection: Connection, hold_id: UUID, buyer_id: int, key: str) -> Booking | None:
-    """Book the seat of this hold. None: the payment was refused, and that is written down.
-
-    Every other "no" is raised, and then nothing of this transaction stays.
+def lock_seat(connection: Connection, hold_id: UUID, buyer_id: int) -> Row:
+    """Lock the row of the seat that this hold is for. Until this transaction ends, nobody else can
+    hold, confirm or let go this seat. If somebody was faster, this waits, and then it gets the row
+    as it is now.
     """
-    # The lock on the seat's row. Until this transaction ends, nobody else can hold or confirm this
-    # seat. If somebody was faster, this waits, and then it gets the row as it is now.
     seat = connection.execute(
         select(seats.c.id, seats.c.booked, seats.c.hold_id, seats.c.held_until)
         .join(holds, holds.c.seat_id == seats.c.id)
@@ -148,6 +147,15 @@ def confirm_hold(connection: Connection, hold_id: UUID, buyer_id: int, key: str)
     ).first()
     if seat is None:  # the same answer for a hold of somebody else, so nobody learns that it exists
         raise HTTPException(404, "There is no such hold.")
+    return seat
+
+
+def confirm_hold(connection: Connection, hold_id: UUID, buyer_id: int, key: str) -> Booking | None:
+    """Book the seat of this hold. None: the payment was refused, and that is written down.
+
+    Every other "no" is raised, and then nothing of this transaction stays.
+    """
+    seat = lock_seat(connection, hold_id, buyer_id)
 
     # Only after the lock: the same request may have been running until now.
     this_key = (idempotency_keys.c.buyer_id == buyer_id, idempotency_keys.c.key == key)
@@ -214,3 +222,24 @@ def confirm(
     if booking is None:
         raise HTTPException(402, "The payment was refused. Try again with a new Idempotency-Key.")
     return booking
+
+
+# --- Letting go -----------------------------------------------------------------------------------
+
+
+@router.delete("/holds/{hold_id}", status_code=204)
+def let_go(hold_id: UUID, buyer_id: LettingGoBuyer) -> None:
+    """End a hold now, so that the seat is free. If it has ended already, nothing changes."""
+    with engine.begin() as connection:
+        seat = lock_seat(connection, hold_id, buyer_id)
+        if seat.hold_id != hold_id:
+            return  # it has ended, and the seat has a newer hold by now. That one is not touched
+        if seat.booked:
+            raise HTTPException(409, "You have booked this seat, and a booking is final.")
+        # A statement of its own, after the waiting. And only a hold that is alive may get a new
+        # end. For one that has ended, "now" is later than its end, so it would become longer.
+        clock = connection.scalar(select(func.clock_timestamp()))
+        if seat.held_until <= clock:
+            return
+        connection.execute(update(holds).where(holds.c.id == hold_id).values(ends_at=clock))
+        connection.execute(update(seats).where(seats.c.id == seat.id).values(held_until=clock))
