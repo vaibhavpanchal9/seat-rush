@@ -6,10 +6,9 @@ two minutes, and confirms the hold. No money moves, and there is no real show.
 
 ## Try it
 
-**The page: <https://vaibhavpanchal9.github.io/seat-rush/>.** It shows the next 14 evenings and the
-seat map of each one, and asks for the map again every 5 seconds. Nobody can choose a seat there
-yet. The next version can do it. It is built and runs on your own computer: go on as a guest or with
-an account, hold a seat, confirm it and see the ticket.
+**The page: <https://vaibhavpanchal9.github.io/seat-rush/>.** Choose an evening and click a free
+seat. Go on as a guest or with an account, and the seat is yours for two minutes. Confirm it, and
+you see the ticket. The map asks for news every 5 seconds.
 
 **The service** is live at <https://seat-rush.onrender.com/shows>. The free server sleeps after 15
 minutes without a request. The first request after such a pause takes about a minute, or gets the
@@ -235,8 +234,6 @@ Stop everything with `docker compose down`.
 - An account cannot be deleted, and a forgotten password cannot be replaced.
 - When many people log in at once, some of them get the answer "try again" (503). The free server is
   small.
-- The live page can only show the evenings and the seats. The version that can hold and book is not
-  live yet.
 - A guest loses the bookings from sight when the tab is closed or after one hour. The seats stay
   booked.
 - How many requests per second the live service can answer has not been measured. The load runs were

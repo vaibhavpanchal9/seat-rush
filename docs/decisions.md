@@ -1597,3 +1597,40 @@ too. The service still decides.
 Nobody has tried it with a real screen reader or a real phone yet.
 
 Nothing of the entries 56 to 58 is live yet. It is on the branch `stage-6`.
+
+## 59. The white page, and booking goes live (31 December 2026)
+
+**What happened.** A review in a real browser found that the whole page turned white after "Sign
+up", "Log in" and "Back". It never was live.
+
+**The cause.** When the form opens, it is scrolled into view, and the effect of React gave back what
+`scrollIntoView` gave back. Since Chrome 150 that is a promise. React keeps what an effect gives
+back and calls it when the form goes away. A promise cannot be called, so React stopped and took the
+whole page away.
+
+**Why nothing saw it.** jsdom, the pretended browser of the tests, has no `scrollIntoView`, so the
+tests stepped over this line. TypeScript says that it gives back nothing. And the walk through the
+page only had guests, who see no form.
+
+**What sees it from now on:**
+
+- The pretended browser scrolls like Chrome. With it 5 of the 79 tests were red before the repair.
+- The walk in Chrome now goes through sign up, log in with a wrong and the right password, log out
+  and "Back", at 1280 and 390 px. It will become a part of CI (6.8).
+- **If drawing fails for any other reason**, the visitor reads one sentence and gets the button
+  "Load the page again". The login and the hold come back from `sessionStorage`. A broken hold in
+  there is ignored, because otherwise the page would fail again after each reload.
+
+**Two more changes after the review:**
+
+- The time that is left was the faintest text. Now it is as dark as the name of the seat, bigger,
+  and all digits are equally wide.
+- A screen reader also hears an error at a field if the focus is in this field already. Before, the
+  focus also jumped to the name when a form without mistakes was sent.
+
+**More about entry 55.** Render's own page (https://render.com/docs/infrastructure-as-code, read
+today) says that by default it updates the affected resources every time somebody pushes a change of
+the Blueprint file, and it does not mention CI. So this is how it is meant, and no longer only a
+conclusion from two cases.
+
+With this commit the entries 56 to 59 go live: one can book a seat on the page.

@@ -16,8 +16,8 @@ brought letting a hold go, my bookings, one shape for errors, time limits for Po
 and `/metrics` (entries 37 to 45). A commit with a failing test did not go live, and one rollback
 was tried (entry 46). Stage 6 is the page. What stage 5 costs in speed is measured in 7.5. The page
 is at https://vaibhavpanchal9.github.io/seat-rush/. Its first screen shows the evenings and the
-seats (entries 48 to 54). Nobody can choose a seat there yet: 6.3 and 6.4 are built on the branch
-`stage-6` and not live (entries 56 to 58). Then come 6.6 to 6.8.
+seats (entries 48 to 54). One can book a seat there, as a guest or with an account (entries 56 to
+59). Then come 6.6 to 6.8, on the branch `stage-6`.
 
 Built so far: the six tables with their Alembic step, the seeds for both halls, reading (`/shows`,
 one show, its seats), compressed answers, the start as one process, accounts, the checking script,
@@ -58,6 +58,7 @@ Pages, only from main. Render waits for all three.
 | Which pages may read the answers | `app/pages.py` |
 | The page: when it asks the service, and what it says | `web/src/board.ts` |
 | The page: who is buying, the hold, the countdown, the bookings | `web/src/buyer.ts` |
+| The page: what stands there if drawing fails | `web/src/Safe.tsx` |
 | The page: the screen, and the colours | `web/src/App.tsx`, `Evenings.tsx`, `Hall.tsx`, `Column.tsx`, `style.css` |
 | The page: a pretended service and clock for its tests | `web/src/pretend.tsx` |
 | The page: its size limit | `web/size.js` |
