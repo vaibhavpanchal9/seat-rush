@@ -1,0 +1,27 @@
+{
+  "name": "seat-rush-page",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "oxlint --deny-warnings src size.js vite.config.ts",
+    "types": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "vite build",
+    "size": "node size.js",
+    "check": "npm run lint && npm run types && npm test && npm run build && npm run size"
+  },
+  "dependencies": {
+    "@fontsource/barlow": "6.0.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "jsdom": "31.3.0",
+    "oxlint": "1.100.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}
