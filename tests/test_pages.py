@@ -27,6 +27,8 @@ def answer_with(status, monkeypatch, headers):
         path = "/shows/geheim"
     if status == 429:
         monkeypatch.setattr(limits, "WAIT", 0)
+        # The clock stands still, so no minute ends in between.
+        monkeypatch.setattr(limits.limits, "now", lambda: 1_800_000_005)
         for _ in range(120):
             client.get(path)
     if status == 500:

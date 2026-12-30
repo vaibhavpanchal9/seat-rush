@@ -1508,3 +1508,9 @@ Nothing of the entries 48 to 53 is live yet. It is on the branch `stage-6`.
 
 With this the first screen goes live, and with it the entries 48 to 53. GitHub Pages is switched on,
 with GitHub Actions as its source.
+
+**Two tests depended on the time of day.** Before the push one test failed in the fresh clone. It
+sends 121 requests and wants the last one refused. The limit counts in whole minutes, a minute ended
+in the middle, and the count began again. The service was right. This test and one in
+`test_pages.py` now set the clock, as `test_limits.py` always did. With a minute that ends in the
+middle the old ones fail every time. The new ones still turn red if the limit is missing or higher.

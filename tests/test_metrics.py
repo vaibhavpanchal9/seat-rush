@@ -35,5 +35,6 @@ def test_holds_won_and_lost_can_be_read(monkeypatch):
 
 def test_it_is_counted_as_reading(monkeypatch):
     monkeypatch.setattr(limits, "WAIT", 0)
+    monkeypatch.setattr(limits.limits, "now", lambda: 1_800_000_005)  # no minute ends in between
     visitor = TestClient(app, client=("203.0.113.7", 5000))
     assert [visitor.get("/metrics").status_code for _ in range(121)] == [200] * 120 + [429]
