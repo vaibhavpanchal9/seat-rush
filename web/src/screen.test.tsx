@@ -52,6 +52,7 @@ test('what does not work yet is not on the screen', () => {
   expect([...document.querySelectorAll('button')].map((one) => one.textContent)).toEqual([
     'Log in',
     'Sign up',
+    'Start the rush',
   ])
   expect([...document.querySelectorAll('a')].map((one) => one.textContent)).toEqual([
     'See how it is built',
@@ -94,7 +95,8 @@ test.each([
 test.each([
   ['free', 'field'],
   ['yours', 'field'],
-])('the seat %s on %s can be seen: 3 or more', (front, back) => {
+  ['lost', 'field'],
+])('the colour %s on %s can be seen: 3 or more', (front, back) => {
   expect(contrast(front, back)).toBeGreaterThanOrEqual(3)
 })
 

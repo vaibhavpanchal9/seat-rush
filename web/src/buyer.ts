@@ -4,7 +4,7 @@
 // There is never more than one action at a time. While one is running, "busy" says which one, and
 // every other click is ignored. The service decides everything. The page only asks and shows.
 
-import { ask, UNKNOWN, type Answer, type Refusal, type Request } from './service'
+import { ask, isOffline, silence, UNKNOWN, type Answer, type Refusal, type Request } from './service'
 
 const SECOND = 1000
 const MINUTE = 60 * SECOND
@@ -144,7 +144,7 @@ export class Buyer {
     if (this.gone) return
     if (answer.kind === 'silent') {
       this.end({ wanted: null })
-      this.tell(`The service does not answer. Please choose ${seat} again.`)
+      this.tell(`${silence()} Please choose ${seat} again.`)
       return
     }
     if (answer.kind === 'error') {
@@ -246,7 +246,7 @@ export class Buyer {
     if (answer.kind !== 'good') {
       if (isLoginEnded(answer)) return this.loginHasEnded(null, true)
       this.end({})
-      return this.tell(`The service does not answer. It is not clear yet if ${seat} is booked.`)
+      return this.tell(`${silence()} It is not clear yet if ${seat} is booked.`)
     }
     const found = answer.data.bookings.find((one) => one.seat_id === hold.place.seat_id)
     if (found) return this.isBooked(found)
@@ -289,7 +289,7 @@ export class Buyer {
       if (answer.code === 'booking_is_final') return this.lookForBooking(hold)
     }
     this.end({})
-    this.tell(`The service does not answer. ${seat} is free again when its two minutes are over.`)
+    this.tell(`${silence()} ${seat} is free again when its two minutes are over.`)
   }
 
   // --- Who is buying -----------------------------------------------------------------------------
@@ -366,7 +366,7 @@ export class Buyer {
     }
     this.end({ wrong })
     if (wrong.name || wrong.password) return // it stands at its field
-    const silent = 'The service does not answer. Please try again.'
+    const silent = `${silence()} Please try again.`
     this.tell(answer.kind === 'silent' ? silent : inWords(answer))
   }
 
@@ -536,7 +536,7 @@ const inWords = (answer: Refusal) => OUR_WORDS[answer.code] ?? answer.sentence
 const secondsTo = (moment: number) => Math.max(0, Math.ceil((moment - Date.now()) / SECOND))
 
 export const noAnswerYet = (busy: Buying['busy']) =>
-  'No answer yet. The page asks again by itself.' +
+  `${isOffline() ? 'This device is offline.' : 'No answer yet.'} The page asks again by itself.` +
   (busy === 'confirming' ? ' Nothing can be booked twice.' : '')
 
 // 103 is "1 minute 43 seconds"

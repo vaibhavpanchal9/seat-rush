@@ -2,15 +2,17 @@ import { useSyncExternalStore, type ReactNode } from 'react'
 import type { Board, State } from './board'
 import type { Buyer } from './buyer'
 import { Column } from './Column'
+import { Crowd } from './Crowd'
 import { Evenings } from './Evenings'
 import { Hall, Legend, type Own } from './Hall'
+import type { Rush } from './rush'
 import { Safe } from './Safe'
 import type { Seat } from './service'
 import { longDay, time } from './time'
 
 const REPOSITORY = 'https://github.com/vaibhavpanchal9/seat-rush'
 
-type Props = { board: Board; buyer: Buyer }
+type Props = { board: Board; buyer: Buyer; rush: Rush }
 
 // The whole page, with the net below it.
 export function Page({ again, ...props }: Props & { again: () => void }) {
@@ -21,7 +23,7 @@ export function Page({ again, ...props }: Props & { again: () => void }) {
   )
 }
 
-function App({ board, buyer }: Props) {
+function App({ board, buyer, rush }: Props) {
   const state = useSyncExternalStore(board.subscribe, board.read)
   const buying = useSyncExternalStore(buyer.subscribe, buyer.read)
   const { evenings, chosen, begun, seats } = state
@@ -71,6 +73,9 @@ function App({ board, buyer }: Props) {
             {begun.includes(chosen ?? 0) && (
               <p>This evening has begun. Please choose another one.</p>
             )}
+            {seats && free === 0 && !begun.includes(chosen ?? 0) && (
+              <p className="full">{fullInWords(seats, own)}</p>
+            )}
             <p className="stage">Stage</p>
             {seats && <Hall key={chosen} seats={seats} own={own} choose={choose} />}
             {!seats && state.service !== 'lost' && <p className="wait">The seats are coming.</p>}
@@ -78,6 +83,7 @@ function App({ board, buyer }: Props) {
           </section>
           <Column buyer={buyer} state={buying} />
         </div>
+        <Crowd rush={rush} />
       </main>
       <footer>
         <p>
@@ -89,10 +95,18 @@ function App({ board, buyer }: Props) {
   )
 }
 
+// No seat of this evening is free. A seat that somebody else holds can come back.
+const fullInWords = (seats: Seat[], own: Own) =>
+  seats.some((seat) => seat.state === 'held' && !own.has(seat.id))
+    ? 'No seat is free right now. But some are only held, and one of them can come back within two minutes.'
+    : 'No seat of this evening is free any more. Please choose another evening.'
+
 function Message({ state, goOn }: { state: State; goOn: () => void }): ReactNode {
   switch (state.service) {
     case 'waking':
       return <p>The service is waking up. This takes about a minute.</p>
+    case 'offline':
+      return <p>This device is offline. The page goes on by itself when the connection is back.</p>
     case 'lost':
       return (
         <p>

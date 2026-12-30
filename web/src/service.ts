@@ -29,6 +29,11 @@ export type Request = {
 
 export const UNKNOWN = 'Something went wrong.'
 
+// Why there was no answer. The browser knows if this device has no connection at all.
+export const isOffline = () => !navigator.onLine
+export const silence = () =>
+  isOffline() ? 'This device is offline.' : 'The service does not answer.'
+
 export async function ask<T>(
   path: string,
   stop: AbortSignal,

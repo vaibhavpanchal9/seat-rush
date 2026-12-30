@@ -6,6 +6,7 @@ import { vi } from 'vitest'
 import { Page } from './App'
 import { Board, SECOND } from './board'
 import { Buyer } from './buyer'
+import { BUYERS, Rush, type Result } from './rush'
 import type { Evening, Seat } from './service'
 
 export const NOON = Date.parse('2026-12-30T12:00:00+05:30')
@@ -40,6 +41,17 @@ export const problem = (status: number, detail: string, headers = {}, code = 'x'
 export const refuse = (status: number, code: string, detail = code, headers = {}) => () =>
   problem(status, detail, headers, code)
 
+// Buyer 17 wins after 200.4 ms. The others are told no, buyer 1 after 210 ms, then every 10 ms.
+export const rushed = (change: Partial<Result> = {}): Result => ({
+  buyers: Array.from({ length: BUYERS }, (_, n) =>
+    n === 16
+      ? { buyer: 17, result: 'won', ms: 200.4 }
+      : { buyer: n + 1, result: 'lost', ms: 210 + 10 * n },
+  ),
+  seat_is_free: true,
+  ...change,
+})
+
 type Reply = () => Response | Promise<Response>
 
 // One request to change something, as the service sees it.
@@ -70,6 +82,7 @@ export class Service {
   confirm: Reply = () => json({ booking_id: 17 }, 201)
   letGo: Reply = () => new Response(null, { status: 204 })
   bookings: Reply = () => json({ bookings: [], more: false })
+  rush: Reply = () => json(rushed())
 
   constructor() {
     vi.stubGlobal('fetch', (address: string, sent: RequestInit) => {
@@ -91,6 +104,7 @@ export class Service {
     if (what === 'GET /shows') return this.evenings
     if (what.startsWith('GET /shows/')) return this.map
     if (what === 'GET /me/bookings') return this.bookings
+    if (what === 'POST /rush') return this.rush
     if (what === 'POST /auth/signup') return this.signUp
     if (what === 'POST /auth/login') return this.logIn
     if (what.startsWith('POST /seats/')) return this.hold
@@ -131,6 +145,11 @@ export const press = (key: string, where: EventTarget = document.activeElement ?
 export const click = (element: Element | null | undefined) =>
   act(async () => (element as HTMLElement).click())
 
+export function online(yes: boolean) {
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(yes)
+  return act(async () => window.dispatchEvent(new Event(yes ? 'online' : 'offline')))
+}
+
 // jsdom has no scrollIntoView. Since Chrome 150 it gives back a promise, so this one does it too.
 // An effect of React that gives this promise back takes the whole page away (entry 59).
 export const scrolled: Element[] = []
@@ -147,7 +166,7 @@ export async function open(again = () => {}) {
   const root = createRoot(document.getElementById('page')!)
   const board = new Board()
   const buyer = new Buyer(() => board.mapNow())
-  await act(async () => root.render(<Page board={board} buyer={buyer} again={again} />))
+  await act(async () => root.render(<Page board={board} buyer={buyer} rush={new Rush()} again={again} />))
   const stop = board.start()
   let leave = () => {}
   await act(async () => {
@@ -169,6 +188,9 @@ export async function closePage() {
 
 export const text = () => document.body.textContent ?? ''
 export const message = () => document.querySelector('[role=status]')?.textContent ?? ''
+export const crowd = () => document.querySelector('.rush')!
+export const outcome = () => crowd().querySelector('[role=status]')?.textContent ?? ''
+export const startRush = () => click(crowd().querySelector('button'))
 export const button = () => document.querySelector('[role=status] button')
 export const radios = () => [...document.querySelectorAll<HTMLInputElement>('input[type=radio]')]
 export const labels = () => radios().map((one) => one.getAttribute('aria-label'))

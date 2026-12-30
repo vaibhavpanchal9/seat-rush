@@ -6,11 +6,12 @@ import { createRoot } from 'react-dom/client'
 import { Page } from './App'
 import { Board } from './board'
 import { Buyer } from './buyer'
+import { Rush } from './rush'
 
 const board = new Board()
 const buyer = new Buyer(() => board.mapNow())
 board.start()
 buyer.start()
 createRoot(document.getElementById('page')!).render(
-  <Page board={board} buyer={buyer} again={() => location.reload()} />,
+  <Page board={board} buyer={buyer} rush={new Rush()} again={() => location.reload()} />,
 )

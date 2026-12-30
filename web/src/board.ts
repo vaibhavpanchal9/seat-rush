@@ -3,7 +3,7 @@
 // Once a second beat() looks at the clock and decides. There is never more than one request on its
 // way, and none while the page is not in front.
 
-import { ask, UNKNOWN, type Answer, type Evening, type Seat } from './service'
+import { ask, isOffline, UNKNOWN, type Answer, type Evening, type Seat } from './service'
 
 export const SECOND = 1000
 export const MINUTE = 60 * SECOND
@@ -22,7 +22,8 @@ export type State = {
   seats: Seat[] | null
   begun: number[] // the evenings on the screen that can no longer be chosen
   // waking: no answer yet. lost: no answer for three minutes. resting: nobody touched the page.
-  service: 'answers' | 'waking' | 'lost' | 'resting'
+  // offline: no answer, and the browser says that this device has no connection.
+  service: 'answers' | 'waking' | 'offline' | 'lost' | 'resting'
   error: string | null // a sentence of the service
 }
 
@@ -55,6 +56,8 @@ export class Board {
       [document, 'visibilitychange', this.cameBack],
       [window, 'pointerdown', this.touch],
       [window, 'keydown', this.touch],
+      [window, 'online', this.connection],
+      [window, 'offline', this.connection],
     ]
     for (const [where, name, work] of events) where.addEventListener(name, work)
     this.beat()
@@ -110,6 +113,17 @@ export class Board {
     this.silentSince = null // the time in the background does not count as waiting
     if (this.state.service === 'resting' || this.state.service === 'lost') this.goOn()
     else this.beat()
+  }
+
+  // The connection came or went. In both cases a new request shows at once how things are now.
+  private connection = () => {
+    if (this.state.service === 'resting') return
+    this.forget()
+    this.notBefore = 0
+    this.silentSince = null
+    this.due = { evenings: 0, map: 0 }
+    if (this.state.service === 'lost') this.show({ service: 'waking' })
+    this.beat()
   }
 
   private forget() {
@@ -184,8 +198,10 @@ export class Board {
   }
 
   private noAnswer(since: number) {
-    this.silentSince ??= since
-    this.show({ service: 'waking' })
+    // Without a connection the service is not to blame, so the three minutes do not run. The page
+    // still asks, because a browser can be wrong about the connection.
+    this.silentSince = isOffline() ? null : (this.silentSince ?? since)
+    this.show({ service: isOffline() ? 'offline' : 'waking' })
   }
 
   private newEvenings = (evenings: Evening[], asked: number) => {

@@ -9,6 +9,7 @@
   --free: #1d6bd6;
   --booked: #c5d1dc;
   --yours: #0b8459;
+  --lost: #7d93a8;
 
   --seat: 30px;
   --gap: 6px;
@@ -446,6 +447,131 @@ dd {
   border-top: 1px solid var(--line);
 }
 
+/* --- The rush. The only dark part of the page --- */
+
+.rush {
+  margin-top: 32px;
+  padding: 32px;
+  border-radius: 8px;
+  background: var(--text);
+  color: var(--field);
+}
+
+.rush h2 {
+  max-width: 760px;
+  font-size: 34px;
+  line-height: 1.15;
+}
+
+.rush > button {
+  margin-top: 20px;
+  padding: 12px 28px;
+  background: var(--field);
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.rush > button:focus-visible {
+  outline-color: var(--field);
+}
+
+.outcome {
+  max-width: 900px;
+  min-height: 1.4em;
+  margin-top: 20px;
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.honest {
+  margin-top: 16px;
+}
+
+.picture {
+  margin-top: 16px;
+  padding: 16px 20px;
+  border-radius: 6px;
+  background: var(--field);
+  color: var(--text);
+}
+
+.rush .legend {
+  justify-content: flex-start;
+  margin: 0 0 14px;
+}
+
+.legend .bar {
+  width: 28px;
+}
+
+.bars > div {
+  padding-block: 1px;
+}
+
+.bar {
+  display: block;
+  min-width: 2px;
+  height: 5px;
+  border-radius: 0 3px 3px 0;
+  transform-origin: left;
+  forced-color-adjust: none; /* the colours are the meaning */
+}
+
+.bar.won {
+  height: 14px;
+  background: var(--yours);
+}
+
+.bar.lost {
+  background: var(--lost);
+}
+
+.bar.silent {
+  border: 1px dashed var(--second);
+}
+
+/* Every bar grows for as long as its buyer really waited. Once, and only if the visitor has not
+   asked for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .bars .bar {
+    animation: grow linear backwards;
+  }
+}
+
+@keyframes grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.scale {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  border-top: 1px solid var(--line);
+  color: var(--second);
+  font-size: 14px;
+}
+
+.picture details {
+  margin-top: 12px;
+}
+
+.picture summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.picture ol {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  columns: 220px;
+  font-size: 15px;
+}
+
 footer {
   margin-top: 28px;
 }
@@ -537,6 +663,22 @@ footer {
 
   .field {
     padding: 14px 8px 18px;
+  }
+
+  .rush {
+    padding: 24px 14px;
+  }
+
+  .rush h2 {
+    font-size: 26px;
+  }
+
+  .outcome {
+    font-size: 19px;
+  }
+
+  .picture {
+    padding: 12px;
   }
 
   .hall {
