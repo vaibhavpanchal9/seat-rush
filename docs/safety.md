@@ -15,10 +15,11 @@ CI on every push.
 | Holds of others | Nobody can confirm them or let them go. The answer is the same as for a hold that does not exist. | `test_hold_of_another_buyer_looks_like_no_hold` and `test_only_the_buyer_who_has_the_hold_can_let_it_go` in `tests/test_booking.py` |
 | Bookings of others | Everybody sees only their own. The seat map names nobody. | `test_each_buyer_sees_only_their_own_bookings` in `tests/test_bookings.py`, `test_no_answer_names_a_buyer_or_a_hold` in `tests/test_shows.py` |
 | Secrets | They come only from the environment. The repository has their names and no values, and git and Docker ignore `.env` files. | `test_the_example_names_every_setting_and_no_value` in `tests/test_errors.py`, [.gitignore](../.gitignore), [.dockerignore](../.dockerignore), [render.yaml](../render.yaml) |
-| CI | It can only read the repository and has no secrets. | [ci.yml](../.github/workflows/ci.yml) |
+| CI | It has no secrets. It can only read the repository, except for one job that brings the finished page to GitHub Pages and runs no code of ours. | [ci.yml](../.github/workflows/ci.yml) |
 | The log | No name, password, token or internet address, also after an error. | `test_nothing_secret_is_in_any_line` and `test_an_unexpected_error_is_one_line_without_its_text` in `tests/test_log.py` |
 | The container | The service runs as the user `seatrush`, without the rights of root. | The last lines of the [Dockerfile](../Dockerfile) |
 | Other pages | A browser shows our answers only to pages at `https://vaibhavpanchal9.github.io`. These are all pages of this account at GitHub, and not only the one of this project, because such a permission has no path. | `test_another_page_can_read_none` and `test_our_page_can_read_every_answer` in `tests/test_pages.py`, [render.yaml](../render.yaml) |
+| The page itself | It loads only its own files and asks only the service. No package may run a program while it is installed. | `the page may reach only itself and the service` in `web/src/screen.test.tsx`, [web/.npmrc](../web/.npmrc) |
 
 On 30 December 2026 a review looked for known holes in the pinned packages with `pip-audit` and
 found none. That is true for this day only.
@@ -33,4 +34,5 @@ found none. That is true for this day only.
 - Many internet addresses together get around the limits. `/health` and `/ready` have no limit.
 - A few accounts can keep a whole evening blocked without paying.
 - A forgotten password cannot be replaced, and an account cannot be deleted.
+- Another page can show ours in a frame, because GitHub Pages lets us send no headers.
 - Nobody from outside has tried to break in.

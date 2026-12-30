@@ -81,6 +81,9 @@ A commit with red CI does not go live. This is for a commit that is green and st
   4. Take the bad commit back on main with `git revert`.
   5. **Switch automatic deploys on again** in Settings: "After CI Checks Pass". A rollback switches
      them off.
+- **If a green commit does not go live:** Render waits for all jobs of CI, also for the one that
+  brings the page to GitHub Pages. Start a failed job again on GitHub. If it is urgent, click
+  "Manual Deploy" in Render.
 - **Three traps:**
   - **A new table step.** If the bad version brought one, the old version does not start: "Can't
     locate revision identified by ...". Then a rollback is not possible. Repair it with a new

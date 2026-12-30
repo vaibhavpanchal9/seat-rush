@@ -14,7 +14,9 @@ the laptop: 15 kept database connections (entry 26), a copy of the seat map for 
 tested live (entry 34), and ten buyers used the live service for a minute (entry 35). Stage 5
 brought letting a hold go, my bookings, one shape for errors, time limits for Postgres, the JSON log
 and `/metrics` (entries 37 to 45). A commit with a failing test did not go live, and one rollback
-was tried (entry 46). Next comes stage 6, the page. What stage 5 costs in speed is measured in 7.5.
+was tried (entry 46). Stage 6 is the page. What stage 5 costs in speed is measured in 7.5. The first
+screen of the page and the permission for it are on the branch `stage-6` and not live (entries 48 to
+53). Before main moves, GitHub Pages must be switched on. Then come 6.3 to 6.8.
 
 Built so far: the six tables with their Alembic step, the seeds for both halls, reading (`/shows`,
 one show, its seats), compressed answers, the start as one process, accounts, the checking script,
@@ -24,7 +26,8 @@ the live service. Render deploys every push to main after its CI run is green, a
 documents changed.
 
 CI runs lint and all tests on every push of every branch. Then it starts the live image and asks
-`/health` and `/shows`.
+`/health` and `/shows`. A second job checks and builds the page. A third one brings it to GitHub
+Pages, only from main. Render waits for all three.
 
 ## Where things are
 
@@ -51,6 +54,11 @@ CI runs lint and all tests on every push of every branch. Then it starts the liv
 | The simple hold with its mistake, fix A, the races and the big runs. Not in the live image | `race/` |
 | What they wrote. A test holds the README to these files | `results/` |
 | The load runs: k6 scripts, their fixed work, the reset, the report. Not in the live image | `load/` |
+| Which pages may read the answers | `app/pages.py` |
+| The page: when it asks the service, and what it says | `web/src/board.ts` |
+| The page: the screen, and the colours | `web/src/App.tsx`, `Evenings.tsx`, `Hall.tsx`, `style.css` |
+| The page: a pretended service and clock for its tests | `web/src/pretend.tsx` |
+| The page: its size limit | `web/size.js` |
 | What to do when something is wrong, and what is protected by which test | `docs/runbook.md`, `docs/safety.md` |
 | Emptying the test database and filling it with a few rows | `tests/database.py` |
 
@@ -62,6 +70,7 @@ Everything runs in Docker. Nothing uses the Python of the computer.
 |---|---|
 | Make the load table of the README again, after `docker compose build race` | `docker compose run --rm --no-deps -v ./README.md:/srv/README.md race python -m load.table` |
 | Lint and all tests, inside the image | `docker compose run --rm test` |
+| The same for the page, with its build and size | `docker compose run --rm web-test` |
 | Only some tests | `docker compose run --rm test pytest -k health` |
 | The races and the big runs. Each writes one file into `results/`. Commit first | `./race/run.sh simple`, `fixes` or `big` |
 | One load run that does not count. It writes no file | `./load/run.sh try rush H` |
@@ -70,14 +79,14 @@ Everything runs in Docker. Nothing uses the Python of the computer.
 | Check the tables of the service in Docker | `docker compose run --rm app python -m app.check` |
 | The same for the live tables. Only Vaibhav runs it, and it asks for the address | `./check-live.sh` |
 | See which commit is live, every 30 seconds. It keeps the free server awake, so only for a test. Then write `results/deploys.txt` | `./watch-deploys.sh`, then `./watch-deploys.sh report` |
-| Start the service, Postgres and Redis | `docker compose up`, then open http://127.0.0.1:8010/shows |
+| Start the page, the service, Postgres and Redis | `docker compose up`, then open http://127.0.0.1:8020 or http://127.0.0.1:8010/shows |
 | Add the big hall for load tests, only in Docker, after a first start | `docker compose run --rm app python -m app.seed` |
 | Stop everything | `docker compose down` |
 | Stop everything and empty the databases | `docker compose down --volumes` |
 | Compare the clocks of the Mac and the database | `date -u; docker compose exec postgres date -u` |
 
-Ports on this Mac: the service has 8010, Postgres 5434, Redis 6380. Other programs use 5432, 5433,
-8000 and 8001.
+Ports on this Mac: the page has 8020, the service 8010, Postgres 5434, Redis 6380. Other programs
+use 5432, 5433, 8000 and 8001.
 
 Compose names the database volume after the folder. So a fresh copy for a check gets a folder with
 another name, and ends with `docker compose down --volumes`.
@@ -91,6 +100,7 @@ another name, and ends with `docker compose down --volumes`.
 - Before a push, check exactly the committed files in a fresh copy. Say which paths changed. Every
   push to main starts a deploy.
 - When a test decides something, its rule is committed before the test runs.
+- npm runs only in Docker. A new package only when Vaibhav says so.
 - No test may be skipped. Break a copy on purpose to see that a new test or guard can fail.
 - An error is a new `Problem("code_word")` each time, never one object for all.
 - A step in `app/migrations/versions/` that has been pushed is never changed. A change is a new

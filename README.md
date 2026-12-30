@@ -142,6 +142,7 @@ months. Then it answers:
 
 | Address | Answer |
 |---|---|
+| <http://127.0.0.1:8020> | the page, with the evenings and the seat map |
 | <http://127.0.0.1:8010/shows> | the next 14 evenings, with the number of free seats |
 | <http://127.0.0.1:8010/shows/1> | one evening |
 | <http://127.0.0.1:8010/shows/1/seats> | its 200 seats |
@@ -195,9 +196,10 @@ written into the log of the service. The reasons are in entry 30 of
 [docs/decisions.md](docs/decisions.md), and the runs with a greedy client, with the price of the
 limits and without Redis are in [results/limits.txt](results/limits.txt).
 
-Lint and all tests, inside the image:
+Lint and all tests, inside the image. The second one is for the page:
 
     docker compose run --rm test
+    docker compose run --rm web-test
 
 The races and the big runs. Each one writes its result file anew:
 
@@ -228,7 +230,9 @@ Stop everything with `docker compose down`.
 - An account cannot be deleted, and a forgotten password cannot be replaced.
 - When many people log in at once, some of them get the answer "try again" (503). The free server is
   small.
-- There is no page. The answers are plain JSON.
+- There is no page on the live service. The answers are plain JSON. The first screen of a page is
+  built and runs only on your own computer: it shows the evenings and the seats, and nobody can book
+  with it yet.
 - How many requests per second the live service can answer has not been measured. The load runs were
   made on a laptop. The live server has a tenth of a processor, so it is much slower.
 

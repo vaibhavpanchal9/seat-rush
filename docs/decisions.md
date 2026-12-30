@@ -1396,3 +1396,102 @@ ask. A booking is protected by the token.
 **One answer has another shape.** Before some requests a browser asks if they are allowed. If not,
 the answer is 400 with a short plain text and not the JSON of entry 39. Only the browser reads it,
 and no page.
+
+## 50. The look of the page (30 December 2026)
+
+Vaibhav chose it from three pictures: the bright counter. It has a light blue page, a white field
+with the hall, and a column for your seat on the right. The colours stand at the top of
+`web/src/style.css`, and the typeface is Barlow (open licence), in our own files.
+
+- **Colour is never the only sign.** A free seat is filled, a held one is only a ring, a booked one
+  is pale, and yours has a check mark.
+- **Every text has a contrast of 4.5 or more**, and a test computes it from the colours. The pale
+  booked seats have less than 3 to the white field. That is on purpose, because nobody has to find
+  them.
+- **On a phone** everything stands below each other, also the two halves of the hall. No seat is
+  smaller than 28 px, down to a width of 320 px. This was measured in Chrome.
+- **The keyboard.** One Tab reaches the evenings, the next one the map, and the arrow keys move
+  inside. The evenings look like buttons and are radio buttons, because the browser then does all of
+  this by itself.
+- The numbers above the seats and the name of the evening in the field are additions. Without them
+  nobody would know which seat is C 12.
+
+What does not work yet is not on the screen. The column for your seat only says how it will work.
+
+## 51. When the page asks, and what it says (30 December 2026)
+
+All rules are in `web/src/board.ts`. Once a second it looks at the clock and decides. There is never
+more than one request on its way.
+
+| What | Rule |
+|---|---|
+| The map of the chosen evening | every 5 seconds, so 12 requests a minute |
+| The list of the evenings | once a minute, and when an evening begins |
+| The page is not in front | nothing is asked |
+| 429, or a 503 of ours | wait as long as `Retry-After` says, at least 5 seconds. Another evening has to wait too, because the limit counts the address. |
+| No answer after 3 seconds, or a 502 | "The service is waking up", and it asks again |
+| No answer for 3 minutes | "Something is wrong", and a button |
+| 10 minutes without a touch or a key | it stops, and a button goes on. Otherwise a forgotten page would use up the hours of the free server. |
+
+- **13 or 14 requests a minute, not 12.** Without the list the numbers of the other evenings would
+  get old. The limit of an address is 120, so about eight people behind one address can look at the
+  same time.
+- **All times are times in India**, wherever the visitor is.
+- **An evening closes at its time.** The clock of the visitor can be wrong, so the service is asked
+  right after that. If it still sells the evening, it opens again. The service decides in any case.
+- **"Sold out"** stands at an evening without free seats. If some of them are only held, this can
+  change again after two minutes.
+- **An error** shows our sentence from `detail`. If an answer has another shape, the page has a
+  sentence of its own.
+- A browser does not tell a page why there was no answer. A visitor without a network also reads
+  "waking up" for three minutes.
+
+The tests found one mistake: after a request that hung for 30 seconds the page waited up to 30 more
+seconds.
+
+## 52. The packages of the page (30 December 2026)
+
+| Package | What for |
+|---|---|
+| react, react-dom | the screen |
+| @fontsource/barlow | the typeface, only latin, in 400, 500 and 600 |
+| typescript, @types/react, @types/react-dom | the type check |
+| vite | the build |
+| vitest, jsdom | the tests, and a pretended browser for them |
+| oxlint | the linter |
+
+- Only the first three are in the finished page. The lock file pins all versions with their hashes,
+  and install scripts are off (`web/.npmrc`). npm runs only in Docker.
+- **oxlint and not ESLint**, because the ESLint rules for TypeScript do not work with TypeScript 7
+  yet, and oxlint is one package without others.
+- There is no package for React in Vite. It only makes the page reload faster while somebody writes
+  it.
+- **The first build** has 70.5 KB of JavaScript and 139.5 KB for the whole first visit. The limits
+  are 100 and 250 (entry 48).
+- **The page loads nothing from any other address.** A Content-Security-Policy allows only its own
+  files and the service. It stands in the HTML, because GitHub Pages sends no headers of ours. So it
+  cannot forbid that another page shows ours in a frame.
+
+## 53. The page goes live by CI, and holds the service back if it fails (30 December 2026)
+
+CI has a second job for the page and a third one that brings it to GitHub Pages. The third one runs
+only on main and only if the other two are green. Only it may write to Pages, and it runs no code of
+ours and none from npm.
+
+**Render waits for all checks of a commit.** So a failed deploy of the page also holds the service
+back. We keep that:
+
+- The page and the service come from one commit and have to fit together. If one of them cannot go
+  live, it is better that both stay as they were.
+- The other ways hide something. A job that may fail would be green although the page is old.
+- The price: if GitHub Pages has an outage, the service has to wait too. Then the failed job is
+  started again on GitHub. If it is urgent, "Manual Deploy" in Render does not wait.
+
+**The page is live first, and the service a minute or more later.** One deploy took 13 minutes
+(entry 46). So a new page has to work with the old service for that time. A change that needs both
+goes in two steps: first the service, then the page.
+
+**Before main moves, GitHub Pages must be switched on**, with "GitHub Actions" as its source.
+Otherwise the third job fails, and Render deploys nothing.
+
+Nothing of the entries 48 to 53 is live yet. It is on the branch `stage-6`.

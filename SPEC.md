@@ -268,11 +268,11 @@ A task that moves to another day keeps its number. So 3.3 is done on Monday, 3.9
 
 | No. | Task | When |
 |---|---|---|
-| 6.1 | `web/`: React, TypeScript, Vite, tests, a size limit. Deployed to GitHub Pages by the last job of CI. | Mon morning |
-| 6.2 | The first screen first: the evenings and the seat map with its legend, in the real colours and typefaces. The look is decided from pictures before the rest is built. | Mon morning |
+| 6.1 | `web/`: React, TypeScript, Vite, tests, a size limit. Deployed to GitHub Pages by the last job of CI (entries 48, 52 and 53 of the log). | Mon morning |
+| 6.2 | The first screen first: the evenings and the seat map with its legend, in the real colours and typefaces. The look is decided from pictures before the rest is built (entry 50). | Mon morning |
 | 6.3 | Sign up and log in. | Mon afternoon |
 | 6.4 | Hold a seat, the countdown, confirm, the ticket, my bookings. | Mon afternoon |
-| 6.5 | The map asks again every few seconds, and only while the page is in front. | Mon afternoon |
+| 6.5 | The map asks again every few seconds, and only while the page is in front. Built together with 6.2 (entry 51). | Mon afternoon |
 | 6.6 | "The rush": one button. The service sends 50 pretend buyers at one seat of a demo show at the same moment, through the same code as a real hold, and the page shows who won, who lost and how long each waited. At the end the winner lets the seat go, so that the rush can start again. | Mon evening |
 | 6.7 | Every state in plain words: the service is waking, seat taken, hold ended, evening sold out, slow down, no answer. | Mon evening |
 | 6.8 | Phone layout, keyboard alone, a walk in a real browser, no request to any other address. | Tue morning |
@@ -416,6 +416,6 @@ Decided on 26 December:
 3. **The sizes:** 200 seats for every evening on the page, 5,000 seats for load tests, a hold of 2 minutes.
 4. **The show** plays every evening. Confirmed after the review.
 
-Still open:
+Decided on 30 December:
 
-5. **The look of the page.** It is decided on 4 January, from pictures.
+5. **The look of the page:** the bright counter, chosen from three pictures (entry 50 of the log).
