@@ -1,4 +1,4 @@
-"""POST /rush: 50 pretend buyers want the same seat at the same moment, and one gets it.
+"""POST /rush: 40 pretend buyers want the same seat at the same moment, and one gets it.
 
 The function that decides is hold_seat, the same one as for a real hold. Every pretend buyer has a
 thread and a transaction of its own, and gets its connection from the same pool as all requests. At
@@ -92,7 +92,7 @@ turn = Turn()
 
 
 def look_at_the_seat() -> Ready:
-    """The seat and the 50 buyers. If the seat is still held, there is no rush."""
+    """The seat and the pretend buyers. If the seat is still held, there is no rush."""
     left = func.extract("epoch", seats.c.held_until - func.clock_timestamp())
     seat = select(seats.c.id, seats.c.booked, left.label("left")).join(shows)
     names = select(buyers.c.id).where(buyers.c.name.in_(RUSH_BUYERS)).order_by(buyers.c.name)

@@ -1,4 +1,4 @@
-"""The rush: 50 pretend buyers, one seat, one winner. And nothing in it may wait forever."""
+"""The rush: many pretend buyers, one seat, one winner. And nothing in it may wait forever."""
 
 from concurrent.futures import ThreadPoolExecutor
 from threading import current_thread
@@ -19,6 +19,8 @@ from app.tables import RUSH, buyers, holds, seats, shows
 from tests.database import add_buyer, add_hold
 from tests.errors import assert_error
 
+ALL = len(RUSH_BUYERS)
+ONE_WINNER = ["lost"] * (ALL - 1) + ["won"]
 client = TestClient(app, client=("203.0.113.7", 5000))
 
 
@@ -49,11 +51,11 @@ def no_pause():
 # --- One winner -----------------------------------------------------------------------------------
 
 
-def test_one_of_fifty_wins_and_the_seat_is_free_again(seat):
+def test_one_wins_and_the_seat_is_free_again(seat):
     for number in range(1, 4):
         answer = client.post("/rush")
-        assert sorted(results(answer)) == ["lost"] * 49 + ["won"]
-        assert [one["buyer"] for one in answer.json()["buyers"]] == list(range(1, 51))
+        assert sorted(results(answer)) == ONE_WINNER
+        assert [one["buyer"] for one in answer.json()["buyers"]] == list(range(1, ALL + 1))
         assert all(0 < one["ms"] < 5000 for one in answer.json()["buyers"])
         assert answer.json()["seat_is_free"] is True
         assert not seat_is_held(seat)
@@ -74,7 +76,7 @@ def test_every_buyer_has_a_thread_of_its_own_and_the_same_function_decides(monke
     monkeypatch.setattr(rush, "hold_seat", watched)
     results(client.post("/rush"))
     names, ids = zip(*seen, strict=True)
-    assert len(set(names)) == len(set(ids)) == 50
+    assert len(set(names)) == len(set(ids)) == ALL
     assert all(name.startswith("rush") for name in names)  # none of the 40 threads for visitors
 
 
@@ -105,7 +107,7 @@ def test_nobody_can_be_a_pretend_buyer(path):
 def test_the_seed_adds_nothing_twice():
     assert seed_rush(engine) == 0
     with engine.connect() as connection:
-        assert connection.scalar(select(func.count()).select_from(buyers)) == 50
+        assert connection.scalar(select(func.count()).select_from(buyers)) == ALL
 
 
 # --- Who comes too early --------------------------------------------------------------------------
@@ -119,7 +121,7 @@ def test_one_rush_at_a_time_and_then_a_pause(seat):
             sleep(0.01)
         second = client.post("/rush")
         connection.rollback()
-        assert sorted(results(first.result())) == ["lost"] * 49 + ["won"]
+        assert sorted(results(first.result())) == ONE_WINNER
     seconds = int(second.headers["Retry-After"])
     assert 1 <= seconds <= rush.LONGEST + rush.PAUSE
     assert_error(second, "rush_is_running", seconds=seconds)
@@ -160,7 +162,7 @@ def test_who_has_no_answer_in_time_is_shown_and_a_late_winner_lets_go(seat, monk
         begin = monotonic()
         answer = client.post("/rush")
         assert monotonic() - begin < 3
-        assert results(answer) == ["no answer"] * 50
+        assert results(answer) == ["no answer"] * ALL
         assert {one["ms"] for one in answer.json()["buyers"]} == {None}
     # Now the lock is gone, and somebody wins too late. Nobody else would let this hold go.
     end = monotonic() + 5
@@ -195,7 +197,7 @@ def test_if_not_all_come_to_the_start_nobody_waits_there(monkeypatch):
     one_buyer = rush.Run.one_buyer
 
     def one_is_missing(run, number, buyer_id):
-        if number != 50:
+        if number != ALL:
             one_buyer(run, number, buyer_id)
 
     monkeypatch.setattr(rush.Run, "one_buyer", one_is_missing)
@@ -210,7 +212,7 @@ def test_if_the_winner_cannot_let_go_the_answer_says_so(seat, monkeypatch):
 
     monkeypatch.setattr(rush, "let_go", broken)
     answer = client.post("/rush")
-    assert sorted(results(answer)) == ["lost"] * 49 + ["won"]
+    assert sorted(results(answer)) == ONE_WINNER
     assert answer.json()["seat_is_free"] is False
     assert seat_is_held(seat)
     no_pause()

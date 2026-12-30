@@ -1,8 +1,8 @@
 """The trial of the rush with a tenth of a processor, by the rule in entry 60 of the log.
 
-load/rush_trial.sh runs it. One line for each rush, then the rule. During every rush one visitor asks for maps, one after the
-other, each time for another evening, so that no answer is a copy. It ends with 1 if the rule is
-broken.
+load/rush_trial.sh runs it. One line for each rush, then the rule. During every rush one visitor
+asks for maps, one after the other, each time for another evening, so that no answer is a copy. It
+ends with 1 if the rule is broken.
 """
 
 import http.client
