@@ -8,8 +8,8 @@ two minutes, and confirms the hold. No money moves, and there is no real show.
 
 **The page: <https://vaibhavpanchal9.github.io/seat-rush/>.** It shows the next 14 evenings and the
 seat map of each one, and asks for the map again every 5 seconds. Nobody can choose a seat there
-yet. That comes with the next version. Until then, holding and booking work only with single
-requests.
+yet. The next version can do it. It is built and runs on your own computer: go on as a guest or with
+an account, hold a seat, confirm it and see the ticket.
 
 **The service** is live at <https://seat-rush.onrender.com/shows>. The free server sleeps after 15
 minutes without a request. The first request after such a pause takes about a minute, or gets the
@@ -160,7 +160,7 @@ With the token from the login a buyer can do four more things:
 
 | Request | Answer |
 |---|---|
-| `POST /seats/{id}/hold` | The seat is held for two minutes. Who holds it already gets the same hold back, with the same end. 409 if it is taken, 410 if its evening has begun. |
+| `POST /seats/{id}/hold` | The seat is held for two minutes. The answer says how many seconds are left. Who holds it already gets the same hold back, with the same end. 409 if it is taken, 410 if its evening has begun. |
 | `POST /holds/{id}/confirm` with a header `Idempotency-Key` | A pretend payment, and the seat is booked. The same request with the same key pays and books only once. 410 if the hold has ended. |
 | `DELETE /holds/{id}` | The hold is let go, and the seat is free at once. The same request twice does no harm. 409 if the seat is booked. |
 | `GET /me/bookings` | The bookings of this buyer, the newest first. At most 200, and `more` says if there are others. |
@@ -235,7 +235,10 @@ Stop everything with `docker compose down`.
 - An account cannot be deleted, and a forgotten password cannot be replaced.
 - When many people log in at once, some of them get the answer "try again" (503). The free server is
   small.
-- The page can only show the evenings and the seats. Nobody can make an account or book with it yet.
+- The live page can only show the evenings and the seats. The version that can hold and book is not
+  live yet.
+- A guest loses the bookings from sight when the tab is closed or after one hour. The seats stay
+  booked.
 - How many requests per second the live service can answer has not been measured. The load runs were
   made on a laptop. The live server has a tenth of a processor, so it is much slower.
 

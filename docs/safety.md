@@ -20,6 +20,7 @@ CI on every push.
 | The container | The service runs as the user `seatrush`, without the rights of root. | The last lines of the [Dockerfile](../Dockerfile) |
 | Other pages | A browser shows our answers only to pages at `https://vaibhavpanchal9.github.io`. These are all pages of this account at GitHub, and not only the one of this project, because such a permission has no path. | `test_another_page_can_read_none` and `test_our_page_can_read_every_answer` in `tests/test_pages.py`, [render.yaml](../render.yaml) |
 | The page itself | It loads only its own files and asks only the service. No package may run a program while it is installed. | `the page may reach only itself and the service` in `web/src/screen.test.tsx`, [web/.npmrc](../web/.npmrc) |
+| The login in the browser | The token, the name and the hold lie in `sessionStorage`, for this tab only. They are removed after a 401 and after "Log out". No password is kept. | `after a 401 the token is removed`, `"Log out" lets a living hold go first` and `a guest gets an account and the seat` in `web/src/buyer.test.tsx` |
 
 On 30 December 2026 a review looked for known holes in the pinned packages with `pip-audit` and
 found none. That is true for this day only.
@@ -29,6 +30,11 @@ found none. That is true for this day only.
 - Nobody looks for new holes in the packages by itself.
 - A token cannot be taken back. Whoever steals one can use it until its hour is over. Only a new
   `TOKEN_KEY` ends it, and that logs everybody out.
+- What can read `sessionStorage`, and with it the token: every script in our page, the extensions of
+  the browser, and everybody at the open tab. Also every other page at
+  `https://vaibhavpanchal9.github.io` that is opened in the same tab, because the browser keeps it
+  by address and not by folder. So nothing foreign may be put on this account at GitHub.
+- Every guest makes an account that stays in the database.
 - Somebody can use up the logins of another name with wrong passwords. Then its owner cannot log in
   during that minute.
 - Many internet addresses together get around the limits. `/health` and `/ready` have no limit.

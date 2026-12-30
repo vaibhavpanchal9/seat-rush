@@ -1514,3 +1514,86 @@ sends 121 requests and wants the last one refused. The limit counts in whole min
 in the middle, and the count began again. The service was right. This test and one in
 `test_pages.py` now set the clock, as `test_limits.py` always did. With a minute that ends in the
 middle the old ones fail every time. The new ones still turn red if the limit is missing or higher.
+
+## 55. The first screen is live, and a new setting does not wait for CI (30 December 2026)
+
+Since commit `5400611` the page is live at https://vaibhavpanchal9.github.io/seat-rush/. All three
+jobs of CI were green. Chrome without a window saw 14 evenings and 200 seats, no error in the
+console, and requests only to the page and the service. A request with another Origin got no
+permission.
+
+**A correction to entry 53.** It says that Render waits for all checks of a commit. That is not
+always so. Render deployed this commit twice:
+
+| Commit | First deploy | CI ended | Second deploy |
+|---|---|---|---|
+| `3ee7eaf` | 03:57:36 | 03:59:11 | 03:59:14 |
+| `5400611` | 17:11:40 | 17:13:25 | 17:13:30 |
+
+The times are from GitHub's lists of deployments and runs, in UTC. The first deploy began seconds
+after the push. Both commits brought a new setting in `render.yaml`. Other changes of this file
+waited. So it looks as if Render brings a new setting to the service with a deploy of its own, which
+does not wait for CI. This is a conclusion from two cases, and not from Render's documents.
+
+It did no harm, because main only moves to a commit that was already green on its branch. This habit
+is now the only protection for such a commit.
+
+## 56. The hold on the page: seconds, one key, and first the new seat (30 December 2026)
+
+- **The answer of a hold also says `seconds_left`**, by the clock of Postgres. The page counts down
+  from it and begins with the moment when it sent the request. So the countdown never ends later
+  than the hold, and a wrong clock of the visitor does not matter. If the service is still an old
+  one without the seconds, the page uses `ends_at`.
+- **One `Idempotency-Key` for each hold.** If "Confirm" gets no answer, or a 429 or 5xx, the page
+  asks again by itself with the same key, for up to two minutes. Then it looks into `/me/bookings`.
+  If that does not answer either, it says that it is not clear yet, and one can ask again. Only a
+  refused payment gets a new key, because the old key always says "refused" from then on.
+- **After a reload** the login, the hold and the key are still there. If "Confirm" was on its way,
+  the page asks again with the same key.
+- **Another seat:** first hold the new one, and only if that worked let the old one go. For a moment
+  one buyer has two seats. The other order could leave somebody without any.
+- **The map** marks the own seats by itself. After something happened to a seat, the page asks for
+  the map at once and again about two seconds later, because the first answer can be a copy that is
+  one second old (entry 29).
+- **One action at a time.** While one is running, other clicks are ignored.
+- If the old seat cannot be let go, the page says nothing. That hold ends by itself within two
+  minutes.
+
+**What it does not cover:** if the clock of the visitor jumps during a hold, the countdown jumps
+too. The service still decides.
+
+## 57. Who is buying (30 December 2026)
+
+- **The page asks only when a seat was clicked.** After the answer it holds this seat.
+- **A guest is a normal account** that the page makes: a name like `guest-7f3k9q` and 40 random
+  characters as the password. Nobody sees the password, and it is kept nowhere. So the bookings of a
+  guest can be seen only in this tab and for one hour, as long as the token is good. The account
+  stays in the database, like every other one.
+- **20 accounts in ten minutes for one address** is the limit since entry 30, and guests count too.
+  If more people behind one address want to be a guest, the page shows the sentence of the service.
+- **The token lies in `sessionStorage`.** It survives a reload and ends with the tab. A cookie would
+  be safer against foreign code in our page. But the page and the service have different addresses,
+  and many browsers refuse such cookies. What can read `sessionStorage` is in
+  [safety.md](safety.md).
+- **After a 401** the token is removed, and the page says that the login has ended.
+- **"Log out"** lets a living hold go first. It tries only once, because somebody who leaves should
+  not have to wait. If there is no answer, the seat is free within two minutes.
+- If the answer to a sign up gets lost, the second try says "taken", although it is the own account.
+  Then the page tries to log in with the same password.
+
+## 58. The bar on a phone, the keyboard and a screen reader (30 December 2026)
+
+- **On a narrow screen** the seat, the time and the buttons stay at the bottom, at most a quarter of
+  the height. The place of this bar is below the map, so the last row can always be reached. The
+  ticket is higher and does not stay. The page scrolls to it.
+- **The height was measured in Chrome:** 17 to 18 percent on 390 x 844, 19 to 22 on 375 x 667 and 22
+  to 25 on 320 x 568. On the smallest one the text can be a few pixels too long, and then the bar
+  scrolls inside.
+- **Enter and Space** do the same as a click, and the next Tab after the map reaches the buttons. If
+  the button with the focus is gone, the focus goes to the heading of the column.
+- **A screen reader** hears each result once, and the time at the beginning, at 30 seconds and at
+  the end. The countdown on the screen is not read aloud by itself.
+
+Nobody has tried it with a real screen reader or a real phone yet.
+
+Nothing of the entries 56 to 58 is live yet. It is on the branch `stage-6`.

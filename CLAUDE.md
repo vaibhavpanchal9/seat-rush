@@ -16,8 +16,8 @@ brought letting a hold go, my bookings, one shape for errors, time limits for Po
 and `/metrics` (entries 37 to 45). A commit with a failing test did not go live, and one rollback
 was tried (entry 46). Stage 6 is the page. What stage 5 costs in speed is measured in 7.5. The page
 is at https://vaibhavpanchal9.github.io/seat-rush/. Its first screen shows the evenings and the
-seats (entries 48 to 54). Nobody can choose a seat there yet: 6.3 and 6.4 come next, on the branch
-`stage-6`. Then come 6.6 to 6.8.
+seats (entries 48 to 54). Nobody can choose a seat there yet: 6.3 and 6.4 are built on the branch
+`stage-6` and not live (entries 56 to 58). Then come 6.6 to 6.8.
 
 Built so far: the six tables with their Alembic step, the seeds for both halls, reading (`/shows`,
 one show, its seats), compressed answers, the start as one process, accounts, the checking script,
@@ -57,7 +57,8 @@ Pages, only from main. Render waits for all three.
 | The load runs: k6 scripts, their fixed work, the reset, the report. Not in the live image | `load/` |
 | Which pages may read the answers | `app/pages.py` |
 | The page: when it asks the service, and what it says | `web/src/board.ts` |
-| The page: the screen, and the colours | `web/src/App.tsx`, `Evenings.tsx`, `Hall.tsx`, `style.css` |
+| The page: who is buying, the hold, the countdown, the bookings | `web/src/buyer.ts` |
+| The page: the screen, and the colours | `web/src/App.tsx`, `Evenings.tsx`, `Hall.tsx`, `Column.tsx`, `style.css` |
 | The page: a pretended service and clock for its tests | `web/src/pretend.tsx` |
 | The page: its size limit | `web/size.js` |
 | What to do when something is wrong, and what is protected by which test | `docs/runbook.md`, `docs/safety.md` |
@@ -102,6 +103,8 @@ another name, and ends with `docker compose down --volumes`.
   push to main starts a deploy.
 - When a test decides something, its rule is committed before the test runs.
 - npm runs only in Docker. A new package only when Vaibhav says so.
+- A new setting in `render.yaml` goes live without waiting for CI (entry 55). So main only gets
+  commits that were green on a branch.
 - No test may be skipped. Break a copy on purpose to see that a new test or guard can fail.
 - An error is a new `Problem("code_word")` each time, never one object for all.
 - A step in `app/migrations/versions/` that has been pushed is never changed. A change is a new
