@@ -1,0 +1,29 @@
+Ten buyers for a minute on the live service. A small check, and no load test.
+Written by load/live_check.py. Do not change it by hand.
+
+Date:      2026-12-30 04:29 UTC
+Commit:    4a82abb, the one that was live
+Service:   the live service at Render, on the free server
+Buyers:    one laptop in India, all behind one internet address. So these times hold
+           the way to the server and back.
+Evening:   2027-06-30, the last one on sale. It has 200 seats.
+Work:      each of the 10 buyers buys 8 seats: map, wait 1 s, hold, wait 1 s, confirm, wait 7 s.
+
+All ten log in at the same moment
+  Got in at the first try:   10
+  Were told to try again:    0 (503)
+  Slowest first answer:      2.74 s
+  Got in at the end:         10, most tries of one buyer: 1
+
+The time until the answer
+  map                   80 requests   middle   107.2 ms   slowest   501.0 ms
+  hold                  80 requests   middle   121.7 ms   slowest   451.9 ms
+  confirm               80 requests   middle   122.8 ms   slowest   414.4 ms
+  Of the maps, 50 were a copy.
+
+The way to the server and back: /health, one after the other
+  before                10 requests   middle   117.9 ms   slowest   492.2 ms
+  after                 10 requests   middle    87.7 ms   slowest   168.9 ms
+
+Bookings:  80 of 80, of 80 different seats
+Errors:    0
