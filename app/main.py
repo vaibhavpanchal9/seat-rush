@@ -1,7 +1,7 @@
 """The web service. It puts the parts together and answers GET /health.
 
-The accounts are in accounts.py, the evenings in shows.py, holding and confirming in booking.py,
-the limits in limits.py, and GET /ready in ready.py.
+Every part has a file of its own: accounts.py, shows.py for the evenings, booking.py for holding,
+confirming and letting go, bookings.py for my bookings, limits.py, and ready.py for GET /ready.
 """
 
 from fastapi import FastAPI, Request
@@ -9,7 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
-from app import accounts, booking, ready, shows
+from app import accounts, booking, bookings, ready, shows
 
 app = FastAPI(title="seat-rush")
 # Answers of 500 bytes and more are compressed, if the client says that it accepts gzip. The host
@@ -18,6 +18,7 @@ app.add_middleware(GZipMiddleware, compresslevel=6)
 app.include_router(accounts.router)
 app.include_router(shows.router)
 app.include_router(booking.router)
+app.include_router(bookings.router)
 app.include_router(ready.router)
 
 

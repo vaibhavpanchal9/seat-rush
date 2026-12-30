@@ -99,8 +99,8 @@ def buying(path, method="POST"):
 
 
 def read(client, n, one, tokens):
-    paths = ["/shows", "/shows/1", "/shows/1/seats", "/me"]
-    return client.get(paths[n % 4], headers={HEADER: HOME})
+    paths = ["/shows", "/shows/1", "/shows/1/seats", "/me", "/me/bookings"]
+    return client.get(paths[n % 5], headers={HEADER: HOME})
 
 
 hold, confirm = buying("/seats/999/hold"), buying(f"/holds/{uuid4()}/confirm")
@@ -143,7 +143,7 @@ def test_every_limit(client, clock, monkeypatch, what, ask, one, most, seconds):
         assert ask(client, most + 1, one, tokens).headers["Retry-After"] == "1"
 
     clock.now = WINDOW_BEGINS + seconds
-    assert ask(client, most + 2, one, tokens).status_code == passed[(most + 2) % 4]
+    assert ask(client, most + 2, one, tokens).status_code == passed[2]
 
 
 def test_every_counter_in_redis_ends_with_its_window(client):
