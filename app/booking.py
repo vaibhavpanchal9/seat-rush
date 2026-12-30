@@ -41,6 +41,9 @@ class HeldSeat(BaseModel):
     hold_id: UUID
     seat_id: int
     ends_at: IndiaTime
+    # By the clock of Postgres. The page counts down from it, because the clock of a visitor can be
+    # wrong by minutes (entry 56 of the log).
+    seconds_left: float
 
 
 def hold_seat(connection: Connection, seat_id: int, buyer_id: int) -> Hold | None:
@@ -72,10 +75,12 @@ def hold_seat(connection: Connection, seat_id: int, buyer_id: int) -> Hold | Non
     return Hold(hold_id, ends_at)
 
 
-def own_hold(connection: Connection, seat_id: int, buyer_id: int) -> Hold | None:
-    """The living hold of this buyer on this seat. This only reads, so the end never moves."""
+def own_hold(connection: Connection, seat_id: int, buyer_id: int) -> tuple[Hold, float] | None:
+    """The living hold of this buyer on this seat, and how many seconds are left. This only reads,
+    so the end never moves."""
+    left = func.extract("epoch", seats.c.held_until - func.clock_timestamp())
     found = connection.execute(
-        select(seats.c.hold_id, seats.c.held_until)
+        select(seats.c.hold_id, seats.c.held_until, left)
         .join(holds, holds.c.id == seats.c.hold_id)
         .where(
             seats.c.id == seat_id,
@@ -84,7 +89,7 @@ def own_hold(connection: Connection, seat_id: int, buyer_id: int) -> Hold | None
             seats.c.held_until > func.clock_timestamp(),
         )
     ).first()
-    return Hold(*found) if found else None
+    return (Hold(*found[:2]), float(found[2])) if found else None
 
 
 def why_not(connection: Connection, seat_id: int) -> Problem:
@@ -109,18 +114,22 @@ def hold(seat_id: int, buyer_id: HoldingBuyer, response: Response) -> HeldSeat:
     try:
         with for_request(engine) as connection:
             held = hold_seat(connection, seat_id, buyer_id)
+            seconds_left = TWO_MINUTES.total_seconds()  # it has begun just now
             if held is None:
                 # The answer to the first request may have been lost. This comes before "the evening
                 # has begun", because such a hold can still be confirmed.
-                held = own_hold(connection, seat_id, buyer_id)
+                own = own_hold(connection, seat_id, buyer_id)
+                if own is None:
+                    raise why_not(connection, seat_id)
+                held, seconds_left = own
                 response.status_code = 200
-            if held is None:
-                raise why_not(connection, seat_id)
     except IntegrityError as error:
         if error.orig.diag.constraint_name == "holds_buyer_id_fkey":
             raise not_logged_in() from None  # a good token, but of a buyer who is not there
         raise
-    return HeldSeat(hold_id=held.id, seat_id=seat_id, ends_at=held.ends_at)
+    return HeldSeat(
+        hold_id=held.id, seat_id=seat_id, ends_at=held.ends_at, seconds_left=seconds_left
+    )
 
 
 # --- Confirming -----------------------------------------------------------------------------------

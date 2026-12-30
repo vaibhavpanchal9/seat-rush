@@ -124,6 +124,11 @@ def together(*calls):
 # --- Holding --------------------------------------------------------------------------------------
 
 
+def the_hold(answer):
+    """The id and the end. Only the seconds that are left differ from answer to answer."""
+    return answer.json()["hold_id"], answer.json()["ends_at"]
+
+
 def test_hold_a_free_seat(client, world):
     answer = hold(client, world.seat, world.asha)
 
@@ -133,6 +138,7 @@ def test_hold_a_free_seat(client, world):
         "hold_id": str(stored.id),
         "seat_id": world.seat,
         "ends_at": answer.json()["ends_at"],
+        "seconds_left": 120,
     }
     ends_at = datetime.fromisoformat(answer.json()["ends_at"])
     assert ends_at == stored.ends_at == seat_row(world.seat).held_until
@@ -169,7 +175,7 @@ def test_same_buyer_gets_the_same_hold_back(client, world):
 
     assert first.status_code == 201
     assert codes(again) == [200] * 3
-    assert {answer.text for answer in again} == {first.text}  # the same id and the same end
+    assert {the_hold(answer) for answer in again} == {the_hold(first)}
     assert seat_row(world.seat) == before
     assert len(rows(holds)) == 1
     assert hold(client, world.seat, world.ravi).status_code == 409
@@ -179,8 +185,16 @@ def test_same_buyer_asks_twenty_times_at_the_same_moment(client, world):
     answers = together(*[lambda: hold(client, world.seat, world.asha)] * 20)
 
     assert codes(answers) == [200] * 19 + [201]
-    assert len({answer.text for answer in answers}) == 1
+    assert len({the_hold(answer) for answer in answers}) == 1
     assert len(rows(holds)) == 1
+
+
+def test_own_hold_says_how_many_seconds_are_left(client, world):
+    world.held(starts="-80 seconds", ends="40 seconds")
+
+    left = [hold(client, world.seat, world.asha).json()["seconds_left"] for _ in range(2)]
+
+    assert 35 < left[1] < left[0] < 40
 
 
 def test_same_buyer_gets_a_new_hold_after_the_end(client, world):
@@ -202,7 +216,7 @@ def test_own_hold_comes_back_after_the_evening_has_begun(client):
 
     again = hold(client, world.seat, world.asha)
 
-    assert (again.status_code, again.text) == (200, first.text)
+    assert (again.status_code, the_hold(again)) == (200, the_hold(first))
     assert hold(client, world.seat, world.ravi).status_code == 410
     assert confirm(client, first.json()["hold_id"], world.asha).status_code == 201
 
