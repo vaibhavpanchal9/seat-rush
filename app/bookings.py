@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 
 from app.accounts import logged_in_buyer
-from app.db import engine
+from app.db import engine, for_request
 from app.limits import reading
 from app.shows import IndiaTime
 from app.tables import bookings, seats, shows
@@ -50,6 +50,6 @@ def my_bookings(buyer_id: Annotated[int, Depends(logged_in_buyer)]) -> MyBooking
         .order_by(bookings.c.booked_at.desc(), bookings.c.id.desc())
         .limit(MOST + 1)  # one more, to see if there are more
     )
-    with engine.connect() as connection:
+    with for_request(engine) as connection:
         found = connection.execute(query).mappings().all()
     return MyBookings(bookings=[BookedSeat(**row) for row in found[:MOST]], more=len(found) > MOST)

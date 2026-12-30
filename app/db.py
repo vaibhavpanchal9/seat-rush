@@ -1,10 +1,12 @@
 """The connection to Postgres, and the Alembic steps that build its tables."""
 
 import os
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import create_engine
+from sqlalchemy import Connection, Engine, create_engine, text
 
 # DATABASE_URL is the address, just as Neon gives it. The engine keeps some connections open and
 # lends them out. With pool_pre_ping it tests a connection before it lends it: Neon closes idle ones
@@ -20,14 +22,43 @@ from sqlalchemy import create_engine
 KEPT = int(os.environ.get("DB_CONNECTIONS_KEPT") or 15)
 EXTRA = int(os.environ.get("DB_CONNECTIONS_EXTRA") or 0)
 
+# Two time limits for requests, in seconds: for one statement, and for getting a free connection.
+# After them the buyer gets 503 (app/errors.py).
+STATEMENT_SECONDS = float(os.environ.get("DB_STATEMENT_SECONDS") or 5)
+WAIT_SECONDS = float(os.environ.get("DB_WAIT_SECONDS") or 5)
+
+# If the way to Postgres is cut, nobody says so, and a request would wait for many minutes. With
+# these, Linux asks after 5 quiet seconds if the other side is there, and gives up after 10.
+WAY_IS_CUT = {
+    "keepalives_idle": 5,
+    "keepalives_interval": 5,
+    "keepalives_count": 2,
+    "tcp_user_timeout": 10_000,  # milliseconds
+}
+
 engine = create_engine(
     os.environ["DATABASE_URL"],
     pool_size=KEPT,
     max_overflow=EXTRA,
+    pool_timeout=WAIT_SECONDS,
     pool_pre_ping=True,
     hide_parameters=True,
-    connect_args={"connect_timeout": 5},
+    connect_args={"connect_timeout": 5} | WAY_IS_CUT,
 )
+
+
+@contextmanager
+def for_request(engine: Engine) -> Iterator[Connection]:
+    """A transaction with the time limit for statements. Every request uses this one.
+
+    The limit is set anew in every transaction. Our address at Neon may go through a pool there, and
+    such a pool does not take it for a whole connection. The table steps, the evenings at the start
+    and the checking script may take longer, so they do not use this.
+    """
+    with engine.begin() as connection:
+        limit = int(STATEMENT_SECONDS * 1000)
+        connection.execute(text(f"SET LOCAL statement_timeout = {limit}"))
+        yield connection
 
 
 def alembic_config() -> Config:

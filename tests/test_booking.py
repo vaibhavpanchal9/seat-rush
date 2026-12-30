@@ -17,6 +17,7 @@ from app.db import engine
 from app.main import app
 from app.tables import bookings, holds, idempotency_keys, seats
 from tests.database import add_booking, add_buyer, add_hold, add_show, wait_for_a_lock
+from tests.errors import assert_error, without_number
 
 
 @pytest.fixture(autouse=True)
@@ -156,7 +157,7 @@ def test_held_seat_is_taken_for_another_buyer(client, world):
 
     answer = hold(client, world.seat, world.ravi)
 
-    assert (answer.status_code, answer.json()) == (409, {"detail": "This seat is taken."})
+    assert_error(answer, "seat_taken")
     assert len(rows(holds)) == 1
 
 
@@ -250,7 +251,7 @@ def test_seat_of_an_evening_that_has_begun(client):
 def test_seat_that_does_not_exist(client, world, seat):
     answer = hold(client, seat, world.asha)
 
-    assert (answer.status_code, answer.json()) == (404, {"detail": "There is no such seat."})
+    assert_error(answer, "no_such_seat")
 
 
 def test_good_token_of_a_buyer_who_is_not_there(client, world):
@@ -396,7 +397,7 @@ def test_hold_of_another_buyer_looks_like_no_hold(client, world, payment):
             confirm(client, uuid4(), world.ravi, key),
         )
         assert other.status_code == nothing.status_code == 404
-        assert other.content == nothing.content
+        assert without_number(other) == without_number(nothing)
     assert payment.count == 1
     assert confirm(client, hold_id, world.asha).status_code == 201  # it stayed as it was
 
@@ -406,7 +407,7 @@ def test_ended_hold(client, world, payment):
 
     answer = confirm(client, hold_id, world.asha)
 
-    assert (answer.status_code, answer.json()) == (410, {"detail": "This hold has ended."})
+    assert_error(answer, "hold_ended")
     assert payment.count == 0
     assert rows(bookings) == rows(idempotency_keys) == []
 
@@ -430,7 +431,7 @@ def test_refused_payment(client, world, payment):
     first, again = confirm(client, hold_id, world.asha), confirm(client, hold_id, world.asha)
 
     assert first.status_code == again.status_code == 402
-    assert first.json() == again.json()
+    assert without_number(first) == without_number(again)
     assert payment.count == 1
     assert rows(bookings) == []
     assert seat_row(world.seat) == before
@@ -591,7 +592,7 @@ def test_only_the_buyer_who_has_the_hold_can_let_it_go(client, world):
     assert client.delete(f"/holds/{hold_id}").status_code == 401
     other, nothing = let_go(client, hold_id, world.ravi), let_go(client, uuid4(), world.ravi)
     assert (other.status_code, nothing.status_code) == (404, 404)
-    assert other.json()["detail"] == nothing.json()["detail"]
+    assert without_number(other) == without_number(nothing)
     assert (rows(holds), seat_row(world.seat)) == before
 
 

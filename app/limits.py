@@ -19,8 +19,9 @@ from math import ceil
 from typing import NamedTuple
 
 import redis
-from fastapi import HTTPException, Request
+from fastapi import Request
 
+from app.errors import Problem
 from app.redis_client import CarefulRedis
 
 log = logging.getLogger(__name__)
@@ -118,8 +119,7 @@ class Limits:
             finally:
                 self.waiting -= 1
         seconds = max(1, ceil(end - self.now()))
-        text = f"Too many requests. Try again in {seconds} seconds."
-        raise HTTPException(429, text, headers={"Retry-After": str(seconds)})
+        raise Problem("too_many_requests", {"Retry-After": str(seconds)}, seconds=seconds)
 
     async def refuse_the_remembered(self, sent: list[tuple[str, str]]) -> None:
         """Before any work, and without Redis."""

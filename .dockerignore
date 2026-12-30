@@ -15,3 +15,6 @@
 **/.env*
 **/__pycache__
 **/.DS_Store
+
+# Only this one: it has names and no values, and a test compares them with the names in app/
+!.env.example

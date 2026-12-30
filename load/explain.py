@@ -24,7 +24,8 @@ def statements_of(function) -> list[tuple]:
     sent = []
 
     def listen(connection, cursor, statement, values, context, many):
-        sent.append((statement, values))
+        if not statement.startswith("SET LOCAL"):  # the time limit. It cannot be explained
+            sent.append((statement, values))
 
     event.listen(engine, "before_cursor_execute", listen)
     try:

@@ -20,6 +20,7 @@ from app.db import engine
 from app.main import app
 from app.tables import buyers
 from tests.database import add_buyer, add_show
+from tests.errors import without_number
 
 client = TestClient(app)
 PASSWORD = "correct-horse-battery"
@@ -97,8 +98,7 @@ def test_unknown_name_and_wrong_password_look_the_same(monkeypatch):
     wrong, unknown = log_in(password="wrong-password"), log_in("nobody", "wrong-password")
 
     assert wrong.status_code == unknown.status_code == 401
-    assert wrong.content == unknown.content
-    assert wrong.headers == unknown.headers
+    assert without_number(wrong) == without_number(unknown)
     # Both did the work of one hash, with the same settings.
     assert len(compared) == 2
     assert compared[0].split("$")[:4] == compared[1].split("$")[:4]
@@ -148,7 +148,8 @@ def test_422_never_repeats_what_was_sent(path, body):
 
     assert answer.status_code == 422
     assert "geheim" not in answer.text
-    assert answer.json()["detail"][0]["loc"][0] == "body"  # it still says where
+    assert answer.json()["code"] == "wrong_input"
+    assert answer.json()["fields"][0]["in"] == "body"  # it still says where
 
 
 def test_no_password_and_no_token_in_any_log_line(caplog, capfd):

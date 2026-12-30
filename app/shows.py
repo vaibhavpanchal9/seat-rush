@@ -6,12 +6,13 @@ from datetime import datetime
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, Request, Response
 from pydantic import AfterValidator, BaseModel, TypeAdapter
 from sqlalchemy import RowMapping, Select, case, func, select
 
 from app.copies import Copies
-from app.db import engine
+from app.db import engine, for_request
+from app.errors import Problem
 from app.limits import reading
 from app.tables import seats, shows
 
@@ -54,10 +55,10 @@ def rows_of_show(show_id: int, query: Select) -> Sequence[RowMapping]:
     """What the query finds for this show. An unknown show answers 404."""
     rows = []
     if abs(show_id) < 2**63:  # Postgres stores no larger id, and would answer with an error
-        with engine.connect() as connection:
+        with for_request(engine) as connection:
             rows = connection.execute(query).mappings().all()
     if not rows:
-        raise HTTPException(404, "There is no such show.")
+        raise Problem("no_such_show")
     return rows
 
 
@@ -69,7 +70,7 @@ def coming_evenings() -> list[Show]:
         .order_by(shows.c.starts_at)
         .limit(14)
     )
-    with engine.connect() as connection:
+    with for_request(engine) as connection:
         return [Show(**row) for row in connection.execute(query).mappings()]
 
 

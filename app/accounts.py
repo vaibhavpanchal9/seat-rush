@@ -11,14 +11,16 @@ from typing import Annotated
 import jwt
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import AfterValidator, BaseModel, Field, SecretStr, StringConstraints
+from pydantic_core import PydanticCustomError
 from sqlalchemy import Row, select
 from sqlalchemy.dialects.postgresql import insert
 
-from app.db import engine
+from app.db import engine, for_request
+from app.errors import Problem
 from app.limits import Who, by_address, limits, reading, signing_up
 from app.tables import buyers
 
@@ -30,7 +32,8 @@ def only_whole_characters(password: SecretStr) -> SecretStr:
     try:
         password.get_secret_value().encode()
     except UnicodeEncodeError:
-        raise ValueError("The password has a character that is not complete.") from None
+        text = "The password has a character that is not complete."
+        raise PydanticCustomError("incomplete_character", text) from None
     return password
 
 
@@ -76,8 +79,7 @@ async def in_turn(work: Callable, *values: str):
         async with asyncio.timeout(LONGEST_WAIT):
             await hash_turns.acquire()
     except TimeoutError:
-        busy = "Too many people are logging in. Try again in a moment."
-        raise HTTPException(503, busy, headers={"Retry-After": "2"}) from None
+        raise Problem("too_many_logins", {"Retry-After": "2"}) from None
     try:
         return await asyncio.get_running_loop().run_in_executor(hash_threads, work, *values)
     finally:
@@ -94,8 +96,12 @@ def password_fits(stored_hash: str, password: str) -> bool:
 # --- The token ------------------------------------------------------------------------------------
 
 ONE_HOUR = timedelta(hours=1)
-NOT_LOGGED_IN = HTTPException(401, "Please log in.", headers={"WWW-Authenticate": "Bearer"})
-WRONG_LOGIN = HTTPException(401, "Name or password is wrong.")
+
+
+def not_logged_in() -> Problem:
+    """A new one each time. Python hangs the places of every raise onto the object. One object for
+    all would grow with every request (entry 39 of the log)."""
+    return Problem("not_logged_in", {"WWW-Authenticate": "Bearer"})
 
 
 def token_key_is_good() -> bool:
@@ -114,7 +120,7 @@ Sent = Annotated[HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_er
 def logged_in_buyer(sent: Sent) -> int:
     """The id of the buyer whose token came with the request. Without a good token: 401."""
     if sent is None:
-        raise NOT_LOGGED_IN
+        raise not_logged_in()
     try:
         content = jwt.decode(
             sent.credentials,
@@ -123,7 +129,7 @@ def logged_in_buyer(sent: Sent) -> int:
             options={"require": ["sub", "exp"]},
         )
     except jwt.InvalidTokenError:
-        raise NOT_LOGGED_IN from None
+        raise not_logged_in() from None
     return int(content["sub"])
 
 
@@ -148,13 +154,13 @@ def buyer_within_limits(action: str) -> Callable:
 def store_buyer(name: str, password_hash: str) -> bool:
     """False if the name is taken. The UNIQUE rule decides, also for two at the same moment."""
     new = insert(buyers).values(name=name, password_hash=password_hash)
-    with engine.begin() as connection:
+    with for_request(engine) as connection:
         stored = connection.scalar(new.on_conflict_do_nothing().returning(buyers.c.id))
     return stored is not None
 
 
 def find_buyer(condition) -> Row | None:
-    with engine.connect() as connection:
+    with for_request(engine) as connection:
         return connection.execute(select(buyers).where(condition)).first()
 
 
@@ -167,7 +173,7 @@ async def logging_in(request: Request, sent: Credentials) -> None:
 async def sign_up(sent: Credentials) -> Buyer:
     password_hash = await in_turn(hasher.hash, sent.password.get_secret_value())
     if not await run_in_threadpool(store_buyer, sent.name, password_hash):
-        raise HTTPException(409, "This name is taken.")
+        raise Problem("name_taken")
     return Buyer(name=sent.name)
 
 
@@ -178,7 +184,7 @@ async def log_in(sent: Credentials) -> Token:
     stored_hash = buyer.password_hash if buyer else HASH_OF_NOBODY
     fits = await in_turn(password_fits, stored_hash, sent.password.get_secret_value())
     if buyer is None or not fits:
-        raise WRONG_LOGIN
+        raise Problem("wrong_login")
     return Token(access_token=make_token(buyer.id))
 
 
@@ -186,5 +192,5 @@ async def log_in(sent: Credentials) -> Token:
 def me(buyer_id: Annotated[int, Depends(logged_in_buyer)]) -> Buyer:
     buyer = find_buyer(buyers.c.id == buyer_id)
     if buyer is None:
-        raise NOT_LOGGED_IN
+        raise not_logged_in()
     return Buyer(name=buyer.name)

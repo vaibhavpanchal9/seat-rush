@@ -13,7 +13,7 @@ from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.db import engine
+from app.db import engine, for_request
 from app.limits import limits
 
 router = APIRouter()
@@ -22,7 +22,7 @@ KEPT = 10  # seconds. So nobody can use up the free commands of Redis with this 
 
 def postgres_answers() -> bool:
     try:
-        with engine.connect() as connection:
+        with for_request(engine) as connection:
             return connection.scalar(select(1)) == 1
     except SQLAlchemyError:
         return False

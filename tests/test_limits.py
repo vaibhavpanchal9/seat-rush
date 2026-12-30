@@ -20,6 +20,7 @@ from app.main import app
 from app.redis_client import CarefulRedis
 from app.tables import buyers
 from tests.database import add_buyer, add_show
+from tests.errors import assert_error
 from tests.redis_that_fails import failing_redis
 from tests.test_accounts import wait_until
 from tests.test_redis_client import nobody_listens
@@ -134,11 +135,8 @@ def test_every_limit(client, clock, monkeypatch, what, ask, one, most, seconds):
         for part in (accounts, booking, shows):
             broken.setattr(part, "engine", None)
         refused = ask(client, most, one, tokens)
-        assert refused.status_code == 429
         assert refused.headers["Retry-After"] == str(seconds - 5)
-        assert refused.json() == {
-            "detail": f"Too many requests. Try again in {seconds - 5} seconds."
-        }
+        assert_error(refused, "too_many_requests", seconds=seconds - 5)
         clock.now = WINDOW_BEGINS + seconds - 0.5
         assert ask(client, most + 1, one, tokens).headers["Retry-After"] == "1"
 

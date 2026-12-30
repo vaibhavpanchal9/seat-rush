@@ -14,7 +14,7 @@ services:
     region: singapore # the same region as Neon and Upstash
     branch: main
     dockerfilePath: ./Dockerfile
-    healthCheckPath: /health # asks no database, so an outage there does not restart the service
+    healthCheckPath: /health # asks no database and needs no thread, so an outage there restarts nothing
     # A commit on main goes live only after its CI run was green. There is no build filter on purpose:
     # the service always follows main (entry 16 of the log).
     autoDeployTrigger: checksPass
