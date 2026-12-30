@@ -1,5 +1,6 @@
 # The service, Postgres and Redis on one computer:   docker compose up
 # Lint and all tests, inside the image:              docker compose run --rm test
+# The same for the page, and its size:               docker compose run --rm web-test
 #
 # The races and their result files:                  ./race/run.sh
 # The load runs:                                     ./load/run.sh
@@ -39,6 +40,17 @@ services:
       # 30 seconds, and it is asked every second.
       start_period: 30s
       start_interval: 1s
+
+  # The page, at http://127.0.0.1:8020. The browser asks the service by its address on this computer.
+  page:
+    build:
+      context: web
+      target: preview
+      args:
+        VITE_SERVICE: http://127.0.0.1:8010
+    pull_policy: build
+    ports:
+      - "127.0.0.1:8020:8020"
 
   postgres:
     image: postgres:16.16-trixie
@@ -95,6 +107,14 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+
+  web-test:
+    build:
+      context: web
+      target: test
+    pull_policy: build
+    profiles: ["test"]
+    network_mode: none # the tests need no other computer
 
   # The service once more, for the big runs and the load runs: the live image, but with the test
   # database.
