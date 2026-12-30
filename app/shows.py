@@ -14,7 +14,7 @@ from app.copies import Copies
 from app.db import engine, for_request
 from app.errors import Problem
 from app.limits import reading
-from app.tables import seats, shows
+from app.tables import RUSH, seats, shows
 
 router = APIRouter(prefix="/shows", dependencies=[Depends(reading)])
 
@@ -77,15 +77,16 @@ def coming_evenings() -> list[Show]:
 @router.get("/{show_id}")
 def one_show(show_id: int) -> Show:
     """One show, also when it has begun."""
-    [row] = rows_of_show(show_id, all_shows.where(shows.c.id == show_id))
+    [row] = rows_of_show(show_id, all_shows.where(shows.c.id == show_id, shows.c.hall != RUSH))
     return Show(**row)
 
 
 def seats_of_show(show_id: int) -> list[Seat]:
     """Every seat of one show, in the order of the hall."""
+    this_show = select(shows.c.id).where(shows.c.id == show_id, shows.c.hall != RUSH)
     query = (
         select(seats.c.id, seats.c.row_name.label("row"), seats.c.number, state.label("state"))
-        .where(seats.c.show_id == show_id)
+        .where(seats.c.show_id == this_show.scalar_subquery())
         .order_by(seats.c.row_name, seats.c.number)
     )
     return [Seat(**row) for row in rows_of_show(show_id, query)]

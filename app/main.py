@@ -1,9 +1,9 @@
 """The web service. It puts the parts together and answers GET /health.
 
 Every part has a file of its own: accounts.py, shows.py for the evenings, booking.py for holding,
-confirming and letting go, bookings.py for my bookings, limits.py, ready.py for GET /ready, log.py
-for the lines in the log, metrics.py for GET /metrics, errors.py for the shape of every error, and
-pages.py for the pages that may read the answers.
+confirming and letting go, bookings.py for my bookings, rush.py, limits.py, ready.py for GET /ready,
+log.py for the lines in the log, metrics.py for GET /metrics, errors.py for the shape of every
+error, and pages.py for the pages that may read the answers.
 """
 
 import os
@@ -11,7 +11,7 @@ import os
 from fastapi import FastAPI
 from fastapi.middleware.gzip import GZipMiddleware
 
-from app import accounts, booking, bookings, metrics, ready, shows
+from app import accounts, booking, bookings, metrics, ready, rush, shows
 from app.errors import one_shape_for_every_error
 from app.log import EveryRequest
 from app.pages import readable_by_our_page
@@ -24,6 +24,7 @@ api.include_router(accounts.router)
 api.include_router(shows.router)
 api.include_router(booking.router)
 api.include_router(bookings.router)
+api.include_router(rush.router)
 api.include_router(ready.router)
 api.include_router(metrics.router)
 one_shape_for_every_error(api)

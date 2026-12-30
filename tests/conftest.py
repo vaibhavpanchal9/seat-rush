@@ -11,7 +11,7 @@ beside them.
 import pytest
 from sqlalchemy import text
 
-from app import ready, shows
+from app import ready, rush, shows
 from app.db import engine, upgrade_tables
 from app.limits import limits
 from tests.database import empty_tables, refuse_other_databases
@@ -34,6 +34,7 @@ def clean_tables(tables):
     limits.redis.pause_until = 0
     limits.redis.client.flushdb()  # number 1, only for the tests (test_connections.py)
     ready.state.until = 0
+    rush.turn = rush.Turn()  # no pause after the rush of the last test
 
 
 def skipped(reporter):

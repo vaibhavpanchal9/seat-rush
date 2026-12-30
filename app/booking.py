@@ -19,7 +19,7 @@ from app.db import engine, for_request
 from app.errors import Problem
 from app.payment import take_payment
 from app.shows import IndiaTime
-from app.tables import bookings, holds, idempotency_keys, seats, shows
+from app.tables import RUSH, bookings, holds, idempotency_keys, seats, shows
 
 router = APIRouter()
 HoldingBuyer = Annotated[int, Depends(buyer_within_limits("hold"))]
@@ -46,11 +46,16 @@ class HeldSeat(BaseModel):
     seconds_left: float
 
 
-def hold_seat(connection: Connection, seat_id: int, buyer_id: int) -> Hold | None:
+def hold_seat(
+    connection: Connection, seat_id: int, buyer_id: int, hall: str | None = None
+) -> Hold | None:
     """Change the seat only if it is free, in one statement, and see whether it did.
 
     Of two at the same moment, the second one waits for the first. Then Postgres checks the
     conditions again, with the row as it is now, and finds the seat held. None: not held.
+
+    Without a hall it holds every seat except the one of the rush. A booking is final, so one real
+    booking there would end the rush for good.
     """
     hold_id = uuid4()
     clock = func.clock_timestamp()
@@ -62,6 +67,7 @@ def hold_seat(connection: Connection, seat_id: int, buyer_id: int) -> Hold | Non
             or_(seats.c.held_until.is_(None), seats.c.held_until <= clock),
             shows.c.id == seats.c.show_id,
             shows.c.starts_at > clock,
+            shows.c.hall == hall if hall else shows.c.hall != RUSH,
         )
         .values(hold_id=hold_id, held_until=clock + TWO_MINUTES)
         .returning(seats.c.held_until)
@@ -95,7 +101,8 @@ def own_hold(connection: Connection, seat_id: int, buyer_id: int) -> tuple[Hold,
 def why_not(connection: Connection, seat_id: int) -> Problem:
     """The answer for a seat that could not be held. This only reads, it decides nothing."""
     begun = shows.c.starts_at <= func.clock_timestamp()
-    seat = connection.execute(select(begun).join(seats).where(seats.c.id == seat_id)).first()
+    this_seat = (seats.c.id == seat_id, shows.c.hall != RUSH)
+    seat = connection.execute(select(begun).join(seats).where(*this_seat)).first()
     if seat is None:
         return Problem("no_such_seat")
     if seat[0]:

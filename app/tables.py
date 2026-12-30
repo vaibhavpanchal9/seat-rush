@@ -21,6 +21,9 @@ from sqlalchemy import (
     func,
 )
 
+# The hall with the one seat of app/rush.py. For real buyers it does not exist.
+RUSH = "rush"
+
 metadata = MetaData()
 Time = DateTime(timezone=True)
 

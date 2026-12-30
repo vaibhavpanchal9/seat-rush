@@ -31,6 +31,13 @@ ERRORS = {
     "key_used": (422, "This Idempotency-Key was used for another hold."),
     "payment_refused": (402, "The payment was refused. Try again with a new Idempotency-Key."),
     "too_many_requests": (429, "Too many requests. Try again in {seconds} seconds."),
+    "rush_is_running": (429, "A rush is already running. Try again in {seconds} seconds."),
+    "rush_needs_a_pause": (429, "The last rush has just ended. Try again in {seconds} seconds."),
+    "rush_seat_is_held": (
+        409,
+        "The last rush was cut off, and its seat is still held. Try again in {seconds} seconds.",
+    ),
+    "no_rush": (503, "The rush is not possible right now."),
     "wrong_input": (422, "Something in this request is missing or wrong."),
     "wrong_request": (400, "This request cannot be read."),
     "unknown_address": (404, "There is nothing at this address."),

@@ -16,7 +16,7 @@ from sqlalchemy.exc import OperationalError
 from app.accounts import token_key_is_good
 from app.db import engine, upgrade_tables
 from app.main import app
-from app.seed import seed_small_hall
+from app.seed import seed_rush, seed_small_hall
 
 
 def wait_for_database(engine: Engine, tries: int = 10, pause: float = 2) -> None:
@@ -38,7 +38,7 @@ def main() -> None:
     begin = monotonic()
     wait_for_database(engine)
     upgrade_tables()
-    new_seats = seed_small_hall(engine)
+    new_seats = seed_small_hall(engine) + seed_rush(engine)
     seconds = monotonic() - begin
     print(f"Tables and evenings ready after {seconds:.1f} s. New seats: {new_seats}", flush=True)
     # The host says in PORT where to listen. Without it, or if it is empty, the port is 8000.

@@ -44,6 +44,7 @@ LIMITS = {
     "let go buyer": Limit(20, 60),
     "let go address": Limit(120, 60),
     "read address": Limit(120, 60),
+    "rush address": Limit(3, 60),
 }
 WAIT = 1.0  # seconds that a refused client waits
 MOST_WAITING = 200  # the others are refused at once

@@ -44,7 +44,7 @@ def test_start_ends_with_a_clear_line_if_no_database_answers():
 
 def test_uvicorn_neither_believes_nor_writes_an_address(monkeypatch):
     called = {}
-    for name in ("wait_for_database", "upgrade_tables", "seed_small_hall"):
+    for name in ("wait_for_database", "upgrade_tables", "seed_small_hall", "seed_rush"):
         monkeypatch.setattr(start, name, lambda *_: 0)
     monkeypatch.setattr(start.uvicorn, "run", lambda app, **settings: called.update(settings))
     start.main()
