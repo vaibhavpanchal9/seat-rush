@@ -1634,3 +1634,30 @@ the Blueprint file, and it does not mention CI. So this is how it is meant, and 
 conclusion from two cases.
 
 With this commit the entries 56 to 59 go live: one can book a seat on the page.
+
+## 60. The rule for the rush, before it is built (31 December 2026)
+
+The rush is one button on the page: 50 pretend buyers want the same seat at the same moment, inside
+the live service. The live server has a tenth of a processor, so this can be too much for it. The
+rule stands here before the trial.
+
+**The trial:** the live image in Docker with a tenth of a processor, Postgres without a limit, 20
+rushes one after the other. During every rush one visitor asks for maps, one after the other, each
+time for another evening, so that no answer is a copy. The script is `load/rush_trial.py`, and it
+writes `results/rush.txt`.
+
+**Good is only if all of this is true:**
+
+| What | Rule |
+|---|---|
+| Winners | exactly one in each of the 20 rushes |
+| Buyers without an answer | none |
+| A whole rush, from the request to the answer | at most 6 seconds, each |
+| A map that was asked for during a rush | at most 3 seconds, each |
+
+**If it is not good,** the rush gets 40 buyers, then 30, then 20, and the whole trial is done again.
+The rule stays. All trials are kept.
+
+**The checking script:** every rush leaves one old hold at the same seat. With 20,000 old holds of
+one seat the whole script must take less than 5 seconds, and it must still find every broken row
+that it finds now. A test holds it to that.
