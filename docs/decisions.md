@@ -1024,3 +1024,13 @@ macOS was busy. During the runs the other programs used 0.04 to 0.40 processors.
 processor and longer time limits for Redis. The drill was done once each, so its slowest times are
 examples and not limits. Nobody tested a greedy client with many addresses, or a Redis that comes
 back during a run. Whether the header with the address can be trusted on Render is tested later.
+
+## 33. The limits are live (30 December 2026)
+
+Commit `3ee7eaf` is live since this morning, with the limits, `/ready`, the header for the address and
+the longer time limits for Redis (entry 30). `/ready` answered 200: Postgres and Redis both answer.
+`/health`, `/shows` and two seat maps answered 200 too, and the second map was a copy.
+
+**What this does not show.** No limit was reached on the live service. It is also not tested yet
+that Render really gives the visitor's address in `CF-Connecting-IP`, and that nobody can forge it.
+Until then we do not claim that the limits for an address work there.

@@ -82,7 +82,7 @@ months. Then it answers:
 | <http://127.0.0.1:8010/shows/1> | one evening |
 | <http://127.0.0.1:8010/shows/1/seats> | its 200 seats |
 | <http://127.0.0.1:8010/health> | `{"status":"up"}`: the process runs, and nothing more |
-| <http://127.0.0.1:8010/ready> | if Postgres and Redis answer. It can be 10 seconds old. Not live yet |
+| <http://127.0.0.1:8010/ready> | if Postgres and Redis answer. It can be 10 seconds old |
 | <http://127.0.0.1:8010/docs> | a page to try all addresses |
 
 With the token from the login a buyer can do two more things:
@@ -99,7 +99,8 @@ It sells nothing twice, because Postgres decides about every seat. The runs
 that compare it with a copy in Redis and with no copy are in
 [results/seat_map.txt](results/seat_map.txt).
 
-**Limits.** Who asks too often gets 429 and the seconds to wait. This is built, but not live yet.
+**Limits.** Who asks too often gets 429 and the seconds to wait. This is live since 30 December
+2026.
 
 | What | For one buyer or one name | For one internet address | In |
 |---|---|---|---|
@@ -112,7 +113,8 @@ that compare it with a copy in Redis and with no copy are in
 The counters lie in Redis. When Redis is down, the service counts in its own memory, and holding and
 booking go on. For the limits an internet address is kept for at most ten minutes, and it is not
 written into the log of the service. The reasons are in entry 30 of
-[docs/decisions.md](docs/decisions.md).
+[docs/decisions.md](docs/decisions.md), and the runs with a greedy client, with the price of the
+limits and without Redis are in [results/limits.txt](results/limits.txt).
 
 Lint and all tests, inside the image:
 
@@ -134,7 +136,8 @@ Stop everything with `docker compose down`.
 
 - Nobody can let a hold go, or see their own holds and bookings.
 - One buyer can book as many seats as they like. The limits only make it slower: 20 a minute.
-- The limits are not live yet. Until then anybody can make many accounts there and ask without end.
+- The limits for an internet address are live, but not tested there yet. It is still open if the live
+  service always sees the right address.
 - The limits do not stop somebody who uses many internet addresses. Around the edge of two minutes,
   twice as many requests can get through.
 - Somebody can use up the logins of another name, with ten wrong passwords a minute. During that
@@ -147,7 +150,7 @@ Stop everything with `docker compose down`.
 - There is no page. The answers are plain JSON.
 - How many requests per second the live service can answer has not been measured. The load runs were
   made on a laptop, against Docker: [the report](results/load_connections.txt) and [the
-  method](docs/decisions.md), entries 24 to 31. The live server has a tenth of a processor, so it is
+  method](docs/decisions.md), entries 24 to 32. The live server has a tenth of a processor, so it is
   much slower. A table for this page comes later in stage 4.
 
 ## What it will not do
