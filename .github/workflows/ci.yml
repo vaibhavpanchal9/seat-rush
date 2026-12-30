@@ -1,10 +1,11 @@
 # On every push of every branch: lint and all tests, by the same command as on the Mac. Then the live
 # image is built and started with an empty database, and it has to answer /health and /shows. A second
-# job checks the page and builds it. Only on main, and only if both are green, a third job brings the
-# page to GitHub Pages.
+# job checks the page and builds it. A third job walks through the finished page in a real Chrome, with
+# the real service. Only on main, and only if all three are green, a fourth job brings the page to
+# GitHub Pages.
 #
-# Render waits for all three. If the page cannot go live, the service stays as it was too (entry 53
-# of the log).
+# Render waits for all four. If the page cannot go live, the service stays as it was too (entries 53
+# and 55 of the log).
 
 name: CI
 
@@ -77,9 +78,38 @@ jobs:
         with:
           path: page
 
+  walk:
+    name: A walk in a real browser
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Start the page, the service, Postgres and Redis
+        run: docker compose up --detach --wait app page
+
+      # One package with a fixed version. It brings no other one, and it downloads no browser: the
+      # walk uses the Chrome that is already on this computer.
+      - name: Get playwright-core
+        working-directory: walk
+        run: npm ci
+
+      - name: Walk
+        working-directory: walk
+        run: node walk.mjs
+
+      - name: The checking script finds nothing wrong
+        run: docker compose run --rm --no-deps app python -m app.check
+
+      - name: The log of the service, if something was red
+        if: failure()
+        run: docker compose logs app
+
   deploy-page:
     name: Bring the page to GitHub Pages
-    needs: [check, page]
+    needs: [check, page, walk]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
