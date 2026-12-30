@@ -1369,3 +1369,30 @@ This is written and committed before the first build of the page (6.1).
 CI measures the files that it built, and is red if one of the two is too big. In a trial of the
 review an almost empty page had 68 KB of JavaScript and 67 KB of typefaces. So the limit leaves room
 for the page, but not for one more big library.
+
+## 49. Which page may read the answers (30 December 2026)
+
+The page will be at GitHub and the service is at Render. A browser shows a page only answers from
+its own address, except if the other side allows it (CORS). The setting `PAGES` names who may: live
+it is `https://vaibhavpanchal9.github.io`, and in Docker the page on this computer.
+
+- **It covers all pages of this account at GitHub**, and not only this one, because such a
+  permission has no path.
+- Allowed are `GET`, `POST` and `DELETE`, and the headers `Authorization`, `Content-Type` and
+  `Idempotency-Key`. The page may read `Retry-After` and `X-Request-ID`. There are no cookies.
+- **It stands around the whole app**, right under the class that gives every request its number. In
+  a trial of the review it was added with `add_middleware`, and then the page could not read an
+  answer 500, because FastAPI makes that one further outside. The browser reports a broken network
+  then, and the page would say "the service is waking up" although it is our own mistake. A broken
+  copy shows the same here: only the test for 500 turns red.
+- A wrong setting, like `*` or an address with a path, stops the start.
+- Every answer has `Origin` in its header `Vary` now, because it depends on the page that asks. So no
+  cache gives one page the answer for another one. An old test compared this header and expects both
+  words now.
+
+**What it is not.** It protects no data by itself, because a program that is no browser does not
+ask. A booking is protected by the token.
+
+**One answer has another shape.** Before some requests a browser asks if they are allowed. If not,
+the answer is 400 with a short plain text and not the JSON of entry 39. Only the browser reads it,
+and no page.

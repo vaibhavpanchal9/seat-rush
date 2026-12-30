@@ -18,7 +18,7 @@ CI on every push.
 | CI | It can only read the repository and has no secrets. | [ci.yml](../.github/workflows/ci.yml) |
 | The log | No name, password, token or internet address, also after an error. | `test_nothing_secret_is_in_any_line` and `test_an_unexpected_error_is_one_line_without_its_text` in `tests/test_log.py` |
 | The container | The service runs as the user `seatrush`, without the rights of root. | The last lines of the [Dockerfile](../Dockerfile) |
-| Other pages | A browser shows our answers to no page of another address. From stage 6 on, exactly one page may read them. | `test_no_other_page_may_read_an_answer` in `tests/test_accounts.py` |
+| Other pages | A browser shows our answers only to pages at `https://vaibhavpanchal9.github.io`. These are all pages of this account at GitHub, and not only the one of this project, because such a permission has no path. | `test_another_page_can_read_none` and `test_our_page_can_read_every_answer` in `tests/test_pages.py`, [render.yaml](../render.yaml) |
 
 On 30 December 2026 a review looked for known holes in the pinned packages with `pip-audit` and
 found none. That is true for this day only.

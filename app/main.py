@@ -2,7 +2,8 @@
 
 Every part has a file of its own: accounts.py, shows.py for the evenings, booking.py for holding,
 confirming and letting go, bookings.py for my bookings, limits.py, ready.py for GET /ready, log.py
-for the lines in the log, metrics.py for GET /metrics, and errors.py for the shape of every error.
+for the lines in the log, metrics.py for GET /metrics, errors.py for the shape of every error, and
+pages.py for the pages that may read the answers.
 """
 
 import os
@@ -13,6 +14,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from app import accounts, booking, bookings, metrics, ready, shows
 from app.errors import one_shape_for_every_error
 from app.log import EveryRequest
+from app.pages import readable_by_our_page
 
 api = FastAPI(title="seat-rush")
 # Answers of 500 bytes and more are compressed, if the client says that it accepts gzip. The host
@@ -40,4 +42,4 @@ async def health() -> dict[str, str]:
 
 
 # Around everything, also around the errors.
-app = EveryRequest(api)
+app = EveryRequest(readable_by_our_page(api))

@@ -31,5 +31,9 @@ services:
       # Cloudflare, in front of Render, writes the address of the visitor into this header.
       - key: CLIENT_ADDRESS_HEADER
         value: CF-Connecting-IP
+      # Only pages at this address may read the answers. It has no path, so it covers all pages of
+      # this account at GitHub (entry 49 of the log).
+      - key: PAGES
+        value: https://vaibhavpanchal9.github.io
       - key: TOKEN_KEY # signs the notes that say who is logged in (task 2.1)
         generateValue: true # Render makes a random one itself, so nobody has to type or copy it

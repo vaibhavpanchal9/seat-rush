@@ -61,7 +61,7 @@ def test_the_copy_is_the_same_answer(made, show, encoding, sent):
         assert answer.json() == in_postgres  # the test client has unpacked it
         assert answer.headers["Content-Type"] == "application/json"
         assert answer.headers.get("Content-Encoding") == sent
-        assert answer.headers["Vary"] == "Accept-Encoding"
+        assert answer.headers["Vary"] == "Accept-Encoding, Origin"
     assert {seat["state"] for seat in in_postgres} == {"free", "held", "booked"}
 
 

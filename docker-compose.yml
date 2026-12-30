@@ -18,6 +18,7 @@ services:
       # Only for this computer. The live service has a key of its own, made by Render.
       TOKEN_KEY: only-for-this-computer-and-never-for-the-live-service
       REDIS_URL: redis://redis:6379/0 # for the limits
+      PAGES: http://127.0.0.1:8020,http://localhost:8020 # the page on this computer
     depends_on:
       postgres:
         condition: service_healthy
@@ -87,6 +88,7 @@ services:
       # seatrush, and number 0 in Redis.
       DATABASE_URL: postgresql://seatrush@postgres:5432/seatrush_test
       REDIS_URL: redis://redis:6379/1
+      PAGES: https://our-page.example
       TOKEN_KEY: only-for-the-tests-and-never-for-the-live-service
     depends_on:
       postgres:
