@@ -1356,3 +1356,16 @@ The documentation of Render showed two traps that were not in the plan:
 - An old build of a free service is kept for only 7 days. After that a rollback is not possible.
 
 With this, stage 5 is done. The price of its log lines and time limits is still open (task 7.5).
+
+## 48. How big the page may be (30 December 2026)
+
+This is written and committed before the first build of the page (6.1).
+
+- At most **100 KB of JavaScript**, compressed with gzip.
+- At most **250 KB for the whole first visit**: the HTML, the styles and the JavaScript compressed
+  with gzip, the typefaces and pictures as they are. The answers of the service are not in it.
+- 1 KB is 1,000 bytes, so the limit is the stricter one of the two usual ways to count.
+
+CI measures the files that it built, and is red if one of the two is too big. In a trial of the
+review an almost empty page had 68 KB of JavaScript and 67 KB of typefaces. So the limit leaves room
+for the page, but not for one more big library.
