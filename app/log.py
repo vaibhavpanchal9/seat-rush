@@ -15,6 +15,8 @@ from traceback import walk_tb
 
 from starlette.datastructures import MutableHeaders
 
+from app.metrics import count
+
 HERE = Path(__file__).parent
 # A visitor can send any word as the method.
 METHODS = {"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"}
@@ -71,6 +73,7 @@ class EveryRequest:
         seconds = perf_counter() - begin
         method = scope["method"] if scope["method"] in METHODS else "other"
         pattern = getattr(scope.get("route"), "path", "unknown")
+        count(method, pattern, status, seconds)
         if pattern == "/health" and status == 200:
             return  # the host asks every few seconds
         line = {
