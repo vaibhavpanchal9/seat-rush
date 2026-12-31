@@ -2068,3 +2068,49 @@ moment, exactly one gets it.
 
 **After this** a change starts on a new branch, as before. The tag never moves. A later version gets
 a tag of its own.
+
+## 78. The rules for the page of version 1.1 (31 December 2026)
+
+Vaibhav saw three faults on the live page: the map does not show which seat was clicked, the check
+mark of "Yours" is not in the middle, and on a phone the margins are wrong. This entry was committed
+before any code of the page changed. `app/` stays as it is.
+
+**The causes, measured in v1.0 with a real Chrome:**
+
+- **The clicked seat.** The page knows it (`buying.wanted` in `App.tsx`), but never gives it to the
+  map. The seat stays blue, and a screen reader still hears "free".
+- **The check mark** is a turned box. Its sizes are percent, but its borders are always 3 px. So its
+  middle is 9.2 percent too far to the right and 9.8 percent too low in the legend at 360 px.
+- **The margins.** At 360 px the texts begin 4, 9 and 18 px from the edge, and 30 px in the picture
+  of a rush. The seats have 18 px on the left and 5 px on the right, because the letters of the rows
+  stand only on the left.
+- **The bar** at the bottom comes up after a tap and nothing moves the seat. A seat that was tapped
+  low on the screen is 82 to 144 px below the upper edge of the bar, at all six sizes below.
+- **A phone held sideways.** The bar may take a quarter of the height, and its words fill that. At
+  740 x 360 all three buttons are cut, by up to 26 px, and at 844 x 390 by up to 19 px. With a hold
+  it is more: 30 and 23 px. With a sentence above the hold 52 and 45 px.
+- **The rush box** is 790 px high after a rush at 1470 px, because everything in it stands below
+  each other.
+
+**The rules.** "On a phone" means 320 to 430 px wide. They are checked at 320 x 568, 360 x 740, 390
+x 844, 412 x 850, and sideways at 740 x 360 and 844 x 390.
+
+- **a.** A clicked seat is marked on the map at once: dark blue like the chosen evening, with a
+  white point in the middle, so that colour is not the only sign. The legend gets a fifth word,
+  "Chosen". A screen reader hears "chosen, not held yet". When the seat is held, it turns green with
+  the check mark. If somebody else was faster, the map shows that and no longer the choice.
+- **b.** The middle of the check mark is at most 2 percent away from the middle of its box.
+- **c.** On a phone every heading and every paragraph begins 16 px from the edge. Only the words
+  that stand in the middle, "Stage" and the names of the halves, do not. The seats have the same
+  space on the left and on the right, at most 1 px different. No seat is smaller than 28 px.
+- **d.** On a phone the row of evenings runs to the edge of the screen, and the last card that one
+  sees is cut, so that one sees that the row goes on. Cut means: at least 8 px of it are there, and
+  at least 8 px are not.
+- **e.** After a tap the whole chosen seat is above the bar.
+- **f.** The bar takes at most 25 percent of the height, and none of its buttons is cut.
+- **g.** At 1470 px the rush box is at most 620 px high after a rush, and "Start the rush" does not
+  move when the picture comes.
+- **h.** The size limits of entry 48 and the contrast rules of entry 50 stay.
+
+The look stays too: its colours, Barlow, the words and the order of the page. A seat cannot be 44 px
+high for a finger, because ten seats stand in a row on a phone.
