@@ -55,10 +55,10 @@ BIG_HALL = text("""
     ORDER BY row_number, number
 """)
 
-# The rush (app/rush.py): one show, one seat, and the pretend buyers. With 50 of them, and then with
-# 40, it broke the rule of entry 60. Nobody can sign up or log in with these names, because a name
-# has no space. And the text that stands where the hash of a password is, is no hash.
-RUSH_BUYERS = [f"rush buyer {number:02}" for number in range(1, 31)]
+# The rush (app/rush.py): one show, one seat, and the pretend buyers. How many there are was decided
+# by a trial (entries 60, 61 and 65 of the log). Nobody can sign up or log in with these names,
+# because a name has no space. And the text that stands where the hash of a password is, is no hash.
+RUSH_BUYERS = [f"rush buyer {number:02}" for number in range(1, 51)]
 RUSH_HALL = text("""
     WITH new_show AS (
         INSERT INTO shows (hall, title, starts_at)

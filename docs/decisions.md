@@ -1770,3 +1770,37 @@ job of CI walks through the finished page in a real Chrome, with the real servic
 "is not a function" in the console.
 
 **Not shown:** other browsers. Safari and Firefox are not in it, and a phone is only pretended.
+
+## 65. The trial of the rush had a mistake, and it is repeated (31 December 2026)
+
+**What was wrong.** Vaibhav found it in the review. The health check in `docker-compose.yml` starts
+a whole Python program inside the container of the service, every 10 seconds. In the trial that
+program was paid from the same tenth of a processor. Render asks `/health` from outside and starts
+nothing inside. So the trial measured something that the live service never does. This is also the
+extra processor time of entry 61, for which I had no reason.
+
+**The proof,** on this Mac with 50 buyers, 12 rounds with the check inside and 12 with it outside.
+Docker writes when each check begins and ends:
+
+| Rounds | How many | Whole rush |
+|---|---|---|
+| A check ran for 1.8 seconds or longer beside the rush | 5 | 2.49 to 4.11 s |
+| A check ran for a moment, 0.6 seconds or less | 2 | 1.60 and 2.29 s |
+| No check beside it | 5 | 1.80 to 2.30 s |
+| All rounds with the check outside | 12 | 1.80 to 2.31 s |
+
+One check took 1.5 to 3.4 seconds with a tenth of a processor.
+
+**Why the trial may be repeated.** Not because its result was bad, but because it measured the wrong
+thing, and the cause is shown. The rule of entry 60 stays exactly as it is: 20 rushes, one winner
+each, nobody without an answer, each rush within 6 seconds, each map within 3. It begins again with
+50 buyers. If 50 break the rule, then 40, then 30, then 20. The largest number that keeps it goes
+live. This trial is not repeated again.
+
+**What is different now:** no health check runs inside the container (`load/rush_trial.yml`). The
+race container asks `/health` from outside every 5 seconds, as Render does. The script also keeps
+all single times of the round that is in the middle by its duration. The page will show that one as
+a recorded rush. Of 20 rounds it is the slower one of the two in the middle, so nothing is chosen
+because it looks good.
+
+The three old files stay. The new ones have `outside` in their name.

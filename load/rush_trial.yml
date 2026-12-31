@@ -1,0 +1,6 @@
+# Only for load/rush_trial.sh. Without this, Docker starts a Python program in the container every 10
+# seconds to ask /health, and that program is paid from the same tenth of a processor.
+services:
+  service:
+    healthcheck:
+      disable: true
