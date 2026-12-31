@@ -10,7 +10,7 @@ export type Answer<T> =
   | Refusal
 
 // The service answered with an error: its status, its fixed code word, its sentence for people, how
-// long to wait, and the fields that are wrong.
+// long to wait, the fields that are wrong, and the seats of an order that are taken.
 export type Refusal = {
   kind: 'error'
   status: number
@@ -18,10 +18,11 @@ export type Refusal = {
   sentence: string
   seconds: number
   fields: string[]
+  taken: number[]
 }
 
 export type Request = {
-  method?: 'POST' | 'DELETE'
+  method?: 'POST' | 'PUT' | 'DELETE'
   body?: object
   token?: string
   key?: string // the Idempotency-Key
@@ -62,11 +63,12 @@ export async function ask<T>(
         sentence: typeof body.detail === 'string' ? body.detail : UNKNOWN,
         seconds: Number(answer.headers.get('Retry-After')) || 0,
         fields: 'fields' in body ? names(body.fields) : [],
+        taken: 'seat_ids' in body && Array.isArray(body.seat_ids) ? body.seat_ids : [],
       }
     }
     // An error without our shape does not come from our service.
     if (answer.status >= 502 && answer.status <= 504) return { kind: 'silent' }
-    const nothing = { code: '', sentence: UNKNOWN, seconds: 0, fields: [] }
+    const nothing = { code: '', sentence: UNKNOWN, seconds: 0, fields: [], taken: [] }
     return { kind: 'error', status: answer.status, ...nothing }
   } catch {
     return { kind: 'silent' }

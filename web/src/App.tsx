@@ -1,6 +1,6 @@
 import { useSyncExternalStore, type ReactNode } from 'react'
 import type { Board, State } from './board'
-import type { Buyer } from './buyer'
+import { MOST_SEATS, type Buyer } from './buyer'
 import { Column } from './Column'
 import { Crowd } from './Crowd'
 import { Evenings } from './Evenings'
@@ -28,8 +28,8 @@ function App({ board, buyer, rush }: Props) {
   const { evenings, chosen, begun, seats } = state
   // The own seats are marked at once, without waiting for the next map.
   const own: Own = new Map(buying.bookings?.map((one) => [one.seat_id, 'booked']))
-  if (buying.ticket) own.set(buying.ticket.seat_id, 'booked')
-  if (buying.hold) own.set(buying.hold.place.seat_id, 'held')
+  for (const one of buying.ticket ?? []) own.set(one.seat_id, 'booked')
+  for (const one of buying.hold?.places ?? []) own.set(one.seat_id, 'held')
   const free = seats?.filter((seat) => seat.state === 'free' && !own.has(seat.id)).length
   // The map is newer than the list, so the number of the chosen evening comes from the map.
   const shown = evenings?.map((one) =>
@@ -65,11 +65,17 @@ function App({ board, buyer, rush }: Props) {
         )}
         <div className="columns">
           <section className="field" aria-label="The hall">
-            <h2>
-              {evening
-                ? `${longDay(evening.starts_at)}, ${time(evening.starts_at)} in India`
-                : 'The hall'}
-            </h2>
+            <div className="title">
+              <h2>
+                {evening
+                  ? `${longDay(evening.starts_at)}, ${time(evening.starts_at)} in India`
+                  : 'The hall'}
+              </h2>
+              {evening && free !== 0 && !begun.includes(evening.id) && (
+                // While seats are held, no other one can be chosen. The map must not move for that.
+                <p className={buying.hold ? 'gone' : undefined}>Choose up to {MOST_SEATS} seats.</p>
+              )}
+            </div>
             {begun.includes(chosen ?? 0) && (
               <p>This evening has begun. Please choose another one.</p>
             )}
@@ -82,14 +88,14 @@ function App({ board, buyer, rush }: Props) {
                 key={chosen}
                 seats={seats}
                 own={own}
-                wanted={buying.wanted?.seat_id}
+                wanted={buying.wanted}
                 choose={choose}
               />
             )}
             {!seats && state.service !== 'lost' && <p className="wait">The seats are coming.</p>}
             <Legend />
           </section>
-          <Column buyer={buyer} state={buying} />
+          <Column buyer={buyer} state={buying} shown={evening?.id} />
         </div>
       </main>
       <footer>

@@ -57,7 +57,7 @@ test('what does not work yet is not on the screen', () => {
   expect([...document.querySelectorAll('a')].map((one) => one.textContent)).toEqual([
     'See how it is built',
   ])
-  expect(text()).toContain('Choose a free seat. It is held for you for two\u00a0minutes.')
+  expect(text()).toContain('Choose up to 6 free seats, and hold them together for two minutes.')
   expect(text()).not.toContain('You can only look')
   expect(text()).toContain('A demo: no real show, no money')
 })

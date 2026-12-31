@@ -207,6 +207,22 @@ button[aria-disabled='true'] {
   background: var(--field);
 }
 
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 16px;
+}
+
+.title p {
+  color: var(--second);
+}
+
+.title .gone {
+  visibility: hidden;
+}
+
 .stage {
   width: 60%;
   margin: 16px auto 20px;
@@ -388,6 +404,17 @@ button[aria-disabled='true'] {
   font-size: 44px;
   font-weight: 600;
   line-height: 1.2;
+}
+
+/* "B 12 to 14 and C 5" */
+.several {
+  font-size: 28px;
+}
+
+/* Only in a small bar, in the place of the date. */
+.day {
+  display: none;
+  white-space: nowrap;
 }
 
 .time {
@@ -740,8 +767,20 @@ footer {
   }
 
   .stays .after,
+  .stays .more,
   .stays .how {
     display: none;
+  }
+
+  /* With a sentence in the bar there is no room for the date and the question. The date also stands
+     above the map, or else the day stands beside the seats. The buttons ask the question too. */
+  .stays .news ~ .which .date,
+  .stays .news ~ .who {
+    display: none;
+  }
+
+  .stays .news ~ .which .day {
+    display: inline;
   }
 
   .stays p {
@@ -756,6 +795,7 @@ footer {
     font-size: 24px;
   }
 
+  .stays .several,
   .stays .time {
     font-size: 20px;
   }
@@ -794,10 +834,18 @@ footer {
     grid-column: 1;
   }
 
+  .stays .several ~ .date {
+    display: none;
+  }
+
+  .stays .several ~ .day {
+    display: inline;
+  }
+
   .stays > .buttons {
     grid-row: 1 / span 9;
     grid-column: 2;
-    position: static;
+    inset-block: 5px; /* in sight, also if the words are too long for the bar */
     align-self: center;
     margin: 0;
     padding: 0;
@@ -946,18 +994,25 @@ footer {
     --letter: 10px;
   }
 
-  /* With a sentence in the bar there is no room for the date. It also stands above the map. So the
-     seat and its time fit into one line and stay in sight. */
+  /* The words share their lines, and several seats stand without their date. So the seats and their
+     time stay in sight. */
   .stays {
     padding-top: 5px;
+    line-height: 1.2;
   }
 
-  .stays .news ~ p:not(.how) {
+  .stays > p:not(.news, .how, .more, .who),
+  .stays .several ~ .day {
     display: inline;
   }
 
-  .stays .news ~ .which span {
+  .stays .several ~ .date,
+  .stays .elsewhere ~ .who {
     display: none;
+  }
+
+  .stays .elsewhere .several {
+    font-size: 16px; /* six names and the day fit into one line */
   }
 
   .stays button {

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import type { Place } from './buyer'
 import type { Seat } from './service'
 
 const AISLE = 10 // after this seat
@@ -9,8 +10,8 @@ const HALVES = [
 
 // The seats of this buyer. The map of the service does not say whose a seat is.
 export type Own = Map<number, 'held' | 'booked'>
-// wanted: the seat that was clicked and is not held yet, because the page still asks who is buying.
-type Props = { seats: Seat[]; own: Own; wanted: number | undefined; choose: (seat: Seat) => void }
+// wanted: the seats that were clicked and are not held yet, the newest last.
+type Props = { seats: Seat[]; own: Own; wanted: Place[]; choose: (seat: Seat) => void }
 
 // One Tab reaches the map. Inside it the arrow keys move, and Home and End go to the ends of a row.
 export function Hall({ seats, own, wanted, choose }: Props) {
@@ -20,14 +21,20 @@ export function Hall({ seats, own, wanted, choose }: Props) {
   const map = useRef<HTMLDivElement>(null)
 
   // If somebody else was faster, the map shows that, and no longer the choice.
-  const isChosen = (seat: Seat) => seat.id === wanted && seat.state === 'free'
+  const isChosen = (seat: Seat) =>
+    seat.state === 'free' && wanted.some((one) => one.seat_id === seat.id)
   const look = (seat: Seat) => (own.has(seat.id) ? 'yours' : isChosen(seat) ? 'chosen' : seat.state)
 
-  // On a phone the bar at the bottom comes up after a click. The chosen seat moves above it.
+  // On a phone the bar at the bottom comes up after a click. A seat that was just chosen moves
+  // above it. If a seat is removed again, nothing moves.
+  const before = useRef(wanted)
   useEffect(() => {
-    if (wanted === undefined) return
+    const newest = wanted.at(-1)
+    const isNew = newest && !before.current.includes(newest)
+    before.current = wanted
+    if (!isNew) return
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
-    const seat = map.current?.querySelector(`[data-id="${wanted}"]`)
+    const seat = map.current?.querySelector(`[data-id="${newest.seat_id}"]`)
     seat?.scrollIntoView({ block: 'nearest', behavior: calm ? 'instant' : 'smooth' })
   }, [wanted])
 
@@ -71,7 +78,7 @@ export function Hall({ seats, own, wanted, choose }: Props) {
       className="hall"
       role="grid"
       tabIndex={-1}
-      aria-label="The seats. The arrow keys move from seat to seat, and Enter chooses one."
+      aria-label="The seats. The arrow keys move between them. Enter chooses one, or removes it."
       aria-rowcount={rows.length}
       aria-colcount={last}
       ref={map}

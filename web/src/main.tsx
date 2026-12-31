@@ -9,7 +9,7 @@ import { Buyer } from './buyer'
 import { Rush } from './rush'
 
 const board = new Board()
-const buyer = new Buyer(() => board.mapNow())
+const buyer = new Buyer(board.mapNow)
 board.start()
 buyer.start()
 createRoot(document.getElementById('page')!).render(

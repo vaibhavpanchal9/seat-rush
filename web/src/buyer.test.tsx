@@ -1,11 +1,13 @@
-// Who is buying, the hold, the countdown and the ticket. Entries 56 to 58 of docs/decisions.md.
+// Who is buying, the hold, the countdown and the ticket, with one seat. Entries 56 to 58 and 85 of
+// docs/decisions.md. Several seats in one order are in orders.test.tsx.
 
 import { act } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { MINUTE, SECOND } from './board'
 import {
-  asGuestOn, buttons, click, closePage, column, evening, EVENINGS, hangs, heard, json, nobody, NOON,
-  now, open, pass, press, problem, push, radios, refuse, scrolled, seat, seats, Service, type,
+  asGuestOn, booking, buttons, click, closePage, column, evening, EVENINGS, hangs, heard, idIn, json,
+  logIn, myBookings, nobody, NOON, now, open, pass, press, problem, push, radios, refuse, scrolled,
+  seat, seats, Service, taken, ticket, type,
 } from './pretend'
 
 let service: Service
@@ -33,17 +35,9 @@ const kept = () => JSON.parse(sessionStorage.getItem('seat-rush') ?? 'null')
 const label = (row: number, number: number) => seat(row, number)?.getAttribute('aria-label')
 const keys = () =>
   service.got.filter((one) => one.what.endsWith('/confirm')).map((one) => one.headers['Idempotency-Key'])
-const booked = (booking_id: number, seat_id: number, row: string, number: number) => ({
-  booking_id, seat_id, row, number, show_id: 1, title: 'The Evening Show', starts_at: EVENINGS[0]!.starts_at,
-})
+// The number of the last order that the page asked for.
+const order = () => idIn(service.actions().findLast((one) => one.startsWith('PUT'))!)
 const C12 = 52
-const D5 = 65
-
-async function logIn(name = 'Asha') {
-  await push('Log in')
-  await type({ name, password: 'long enough' })
-  await push('Log in')
-}
 
 // --- Who is buying (6.3) ---
 
@@ -58,8 +52,10 @@ test('without a login a click asks who is buying, and holds nothing yet', async 
 
 test('a guest gets an account and the seat, and nobody sees or keeps the password', async () => {
   await asGuestOn(2, 12)
-  expect(service.actions()).toEqual(['POST /auth/signup', 'POST /auth/login', `POST /seats/${C12}/hold`])
+  expect(service.actions()).toEqual(['POST /auth/signup', 'POST /auth/login', `PUT /orders/${order()}`])
   const [made, entered, held] = service.got
+  expect(order()).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/)
+  expect(held!.body).toEqual({ seat_ids: [C12] })
   expect(made!.body.name).toMatch(/^guest-[a-z2-9]{6}$/)
   expect(made!.body.password).toMatch(/^[a-z2-9]{40}$/)
   expect(entered!.body).toEqual(made!.body)
@@ -116,9 +112,9 @@ test('a wrong password stands at its field, and a right one shows the bookings',
   await logIn()
   expect(document.querySelector('#password-wrong')?.textContent).toBe('Name or password is wrong.')
   service.logIn = () => json({ access_token: 'good' })
-  service.bookings = () => json({ bookings: [booked(9, 1, 'A', 1), booked(4, 2, 'A', 2)], more: false })
+  service.bookings = () => json({ bookings: [booking(9, 1), booking(4, 2)], more: false })
   await push('Log in')
-  expect([...column().querySelectorAll('li')].map((one) => one.textContent)).toEqual([
+  expect(myBookings()).toEqual([
     'A 1 Wednesday 30 December, 7:30 pm. Booking 9',
     'A 2 Wednesday 30 December, 7:30 pm. Booking 4',
   ])
@@ -165,8 +161,12 @@ test.each(['hold', 'confirm', 'letGo', 'bookings'] as const)(
   async (action) => {
     await asGuestOn(2, 12)
     expect(kept().token).toBe('token-1')
+    if (action === 'hold') await push('Let go') // while a seat is held, no other one can be asked for
     service[action] = refuse(401, 'not_logged_in', 'Please log in.')
-    if (action === 'hold') await click(seat(3, 5))
+    if (action === 'hold') {
+      await click(seat(3, 5))
+      await push('Hold this seat')
+    }
     if (action === 'confirm') await push('Confirm')
     if (action === 'letGo') await push('Let go')
     if (action === 'bookings') await reload()
@@ -184,7 +184,7 @@ test('"Log out" lets a living hold go first, and then removes everything', async
     return new Response(null, { status: 204 })
   }
   await push('Log out')
-  expect(service.actions().at(-1)).toBe(`DELETE /holds/hold-${C12}`)
+  expect(service.actions().at(-1)).toBe(`DELETE /orders/${order()}`)
   expect(service.got.at(-1)!.headers['Authorization']).toBe('Bearer token-1')
   expect(before).toBe('token-1')
   expect(kept()).toBeNull()
@@ -219,27 +219,21 @@ test('the countdown begins when the request was sent, not when the answer came',
 test('the own hold comes back after a lost answer, with the seconds that are left', async () => {
   service.hold = nobody
   await asGuestOn(2, 12)
-  service.hold = () => json({ hold_id: 'first', seat_id: C12, ends_at: '', seconds_left: 114.6 })
+  service.hold = ({ what }) => json({ order_id: idIn(what), seat_ids: [C12], seconds_left: 114.6 })
   await pass(5 * SECOND)
   expect(now()).toContain('Held for 1:55')
 })
 
-test('an old service does not send the seconds: then the page uses ends_at', async () => {
-  service.hold = () =>
-    json({ hold_id: 'h', seat_id: C12, ends_at: new Date(Date.now() + 90 * SECOND).toISOString() }, 201)
-  await asGuestOn(2, 12)
-  expect(now()).toContain('Held for 1:30')
-})
-
 test('no answer to "Confirm": the same key again, and it says that nothing is booked twice', async () => {
   await asGuestOn(2, 12)
+  const { confirm } = service
   service.confirm = nobody
   await push('Confirm')
   await pass(12 * SECOND)
   expect(now()).toContain('No answer yet. The page asks again by itself. Nothing can be booked twice.')
   service.confirm = refuse(503, 'database_down')
   await pass(5 * SECOND)
-  service.confirm = () => json({ booking_id: 17 }, 201)
+  service.confirm = confirm
   await pass(5 * SECOND)
   expect(now()).toContain('Your ticket')
   expect(keys().length).toBeGreaterThanOrEqual(4)
@@ -249,7 +243,7 @@ test('no answer to "Confirm": the same key again, and it says that nothing is bo
 test('no answer for two minutes: the page looks into the bookings', async () => {
   await asGuestOn(2, 12)
   service.confirm = nobody
-  service.bookings = () => json({ bookings: [booked(23, C12, 'C', 12)], more: false })
+  service.bookings = () => json({ bookings: [booking(23, C12, order())], more: false })
   await push('Confirm')
   await pass(110 * SECOND)
   expect(service.count('GET /me/bookings')).toBe(0)
@@ -271,6 +265,7 @@ test('no answer for two minutes, and it is not in the bookings', async () => {
 
 test('if the bookings do not answer either, it stays unclear, and one can ask again', async () => {
   await asGuestOn(2, 12)
+  const { confirm } = service
   service.confirm = nobody
   service.bookings = nobody
   await push('Confirm')
@@ -279,7 +274,7 @@ test('if the bookings do not answer either, it stays unclear, and one can ask ag
   expect(now()).not.toContain('two minutes are over')
   await click(seat(3, 5))
   expect(now()).toContain('Please ask again first.')
-  service.confirm = () => json({ booking_id: 17 }, 201)
+  service.confirm = confirm
   await push('Ask again')
   expect(now()).toContain('Your ticket')
   expect(new Set(keys()).size).toBe(1)
@@ -299,9 +294,10 @@ test('it was unclear, and later the bookings say no', async () => {
 
 test('a reload while "Confirm" has no answer: it goes on with the same key', async () => {
   await asGuestOn(2, 12)
+  const { confirm } = service
   service.confirm = nobody
   await push('Confirm')
-  service.confirm = () => json({ booking_id: 17 }, 201)
+  service.confirm = confirm
   await reload()
   expect(now()).toContain('Your ticket')
   expect(new Set(keys()).size).toBe(1)
@@ -309,18 +305,20 @@ test('a reload while "Confirm" has no answer: it goes on with the same key', asy
 
 test('only a refused payment gets a new key', async () => {
   await asGuestOn(2, 12)
+  const { confirm } = service
   service.confirm = refuse(402, 'payment_refused', 'Try again with a new Idempotency-Key.')
   await push('Confirm')
-  expect(now()).toContain('The payment was refused. You still hold the seat, so please try again.')
+  expect(now()).toContain('The payment was refused. Please try again.')
+  expect(now()).toContain('Held for 2:00') // the seat is still held, and one sees it
   expect(now()).not.toContain('Idempotency-Key')
-  service.confirm = () => json({ booking_id: 17 }, 201)
+  service.confirm = confirm
   await push('Confirm')
   expect(new Set(keys()).size).toBe(2)
   expect(now()).toContain('Your ticket')
 })
 
 test('somebody was faster: the page says so, and asks for the map at once', async () => {
-  service.hold = refuse(409, 'seat_taken', 'This seat is taken.')
+  service.hold = taken(C12)
   await click(seat(2, 12))
   const maps = await service.during(() => push('Go on as a guest'), '/shows/1/seats')
   expect(now()).toContain('Somebody was faster: C 12 is taken.')
@@ -329,50 +327,25 @@ test('somebody was faster: the page says so, and asks for the map at once', asyn
   expect(await service.during(pass(3 * SECOND), '/shows/1/seats')).toBe(1)
 })
 
-test('another seat: first the new one is held, and only then the old one is let go', async () => {
-  await asGuestOn(2, 12)
-  let answer!: (response: Response) => void
-  const hold = service.hold
-  service.hold = () => new Promise((resolve) => (answer = resolve))
-  await click(seat(3, 5))
-  expect(service.actions().at(-1)).toBe(`POST /seats/${D5}/hold`)
-  expect(service.count('DELETE')).toBe(0)
-  expect(now()).toContain('C 12') // still there
-  await act(async () => answer(await hold(service.got.at(-1)!)))
-  expect(service.actions().slice(-2)).toEqual([`POST /seats/${D5}/hold`, `DELETE /holds/hold-${C12}`])
-  expect(now()).toContain('D 5')
-})
-
-test('if the new seat is taken, the old one stays', async () => {
-  await asGuestOn(2, 12)
-  service.hold = refuse(409, 'seat_taken', 'This seat is taken.')
-  await click(seat(3, 5))
-  expect(now()).toContain('Somebody was faster: D 5 is taken. You still hold C 12.')
-  expect(now()).toContain('Held for')
-  expect(service.count('DELETE')).toBe(0)
-})
-
 test('after letting go the seat is free again', async () => {
   await asGuestOn(2, 12)
   await push('Let go')
-  expect(service.actions().at(-1)).toBe(`DELETE /holds/hold-${C12}`)
+  expect(service.actions().at(-1)).toBe(`DELETE /orders/${order()}`)
   expect(now()).toContain('You let C 12 go. It is free again.')
   expect(kept().hold).toBeNull()
 })
 
 test('the ticket has everything, and "My bookings" has the newest first', async () => {
   await logIn()
-  service.bookings = () => json({ bookings: [], more: false })
-  await click(seat(2, 12))
-  await push('Confirm')
-  await click(seat(3, 5))
-  service.confirm = () => json({ booking_id: 18 }, 201)
-  await push('Confirm')
-  const ticket = document.querySelector('.ticket')!.textContent
+  for (const [row, number] of [[2, 12], [3, 5]] as const) {
+    await click(seat(row, number))
+    await push('Hold this seat')
+    await push('Confirm')
+  }
   for (const words of [
-    'The Evening Show', 'Wednesday 30 December', '7:30 pm in India', 'RowD', 'Seat5', 'Booking18',
-  ]) expect(ticket).toContain(words)
-  expect([...column().querySelectorAll('li')].map((one) => one.textContent)).toEqual([
+    'The Evening Show', 'Wednesday 30 December', '7:30 pm in India', 'Seat D 5', 'Booking 18',
+  ]) expect(ticket()).toContain(words)
+  expect(myBookings()).toEqual([
     'D 5 Wednesday 30 December, 7:30 pm. Booking 18',
     'C 12 Wednesday 30 December, 7:30 pm. Booking 17',
   ])
@@ -407,19 +380,23 @@ test('a click on a held or a booked seat says what it is', async () => {
   await push('Confirm')
   await click(seat(2, 12))
   expect(now()).toContain('C 12 is yours. You have booked it.')
-  expect(service.count('POST /seats')).toBe(1)
+  expect(service.count('PUT')).toBe(1)
 })
 
 test('two quick clicks send one request', async () => {
+  const button = (name: string) =>
+    [...column().querySelectorAll('button')].find((one) => one.textContent === name)!
   await logIn()
+  await click(seat(2, 12))
   await act(async () => {
-    seat(2, 12)!.click()
-    seat(2, 12)!.click()
-    seat(3, 5)!.click()
+    button('Hold this seat').click()
+    button('Hold this seat').click()
+    seat(3, 5)!.click() // too late for this order
   })
-  expect(service.count('POST /seats')).toBe(1)
+  expect(service.count('PUT')).toBe(1)
+  expect(service.got.at(-1)!.body).toEqual({ seat_ids: [C12] })
   await act(async () => {
-    const confirm = [...column().querySelectorAll('button')].find((one) => one.textContent === 'Confirm')!
+    const confirm = button('Confirm')
     confirm.click()
     confirm.click()
   })
@@ -462,10 +439,14 @@ test('a broken hold in sessionStorage does not break the page', async () => {
   await asGuestOn(2, 12)
   const good = kept()
   await closePage()
-  for (const place of [undefined, {}, { ...good.hold.place, starts_at: 'never' }]) {
-    sessionStorage.setItem('seat-rush', JSON.stringify({ ...good, hold: { ...good.hold, place } }))
-    await reload()
-    expect(now()).toContain('Choose a free seat.')
+  const [place] = good.hold.places
+  for (const places of [undefined, {}, [], [{}], [place, { ...place, starts_at: 'never' }]]) {
+    const broken = { ...good.hold, places }
+    for (const change of [{ hold: broken }, { hold: null, unclear: broken }]) {
+      sessionStorage.setItem('seat-rush', JSON.stringify({ ...good, ...change }))
+      await reload()
+      expect(now()).toContain('Choose up to 6 free seats')
+    }
   }
 })
 
@@ -523,7 +504,7 @@ test('a screen reader hears each result once, and the time three times', async (
   await pass(2 * MINUTE)
   listen.disconnect()
   expect(all).toEqual([
-    'Who is buying C 12? The next Tab after the map reaches the answers.',
+    'C 12 is chosen. Who is buying? The next Tab after the map reaches the answers.',
     'C 12 is held for you for 2 minutes.',
     'C 12 is held for 30 seconds more.',
     'Your two minutes are over. C 12 is free again.',

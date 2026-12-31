@@ -303,6 +303,6 @@ test('if the connection breaks during a rush, it says that this device is offlin
 test('a rush changes nothing for the visitor: no login, no seat', async () => {
   await startRush()
   expect(service.got.at(-1)?.headers).toEqual({})
-  expect(text()).toContain('Choose a free seat.')
+  expect(text()).toContain('Choose up to 6 free seats')
   expect(seat(0, 1)).not.toBeNull()
 })

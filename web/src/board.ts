@@ -53,6 +53,7 @@ export class Board {
   private onSale: number[] = [] // the evenings that the service named the last time
   private errorFrom: Question | null = null
   private onceMore = false
+  private known = new Map<number, { state: Seat['state']; until: number }>() // see mapNow()
 
   start(): () => void {
     const timer = setInterval(this.beat, SECOND)
@@ -99,12 +100,23 @@ export class Board {
 
   // Something happened to a seat, so the map is asked for at once. The service may answer with a
   // copy that is one second old (entry 29), so the page asks once more after two seconds.
-  mapNow() {
+  // ids, state: what the service has just said about these seats. Until that second answer the page
+  // knows them better than the copy, so it marks them itself.
+  mapNow = (ids: number[] = [], state: Seat['state'] = 'free') => {
+    const now = Date.now()
+    for (const id of ids) this.known.set(id, { state, until: now + COPY_IS_OLD })
+    if (this.state.seats) this.show({ seats: this.corrected(this.state.seats, now) })
     if (this.onItsWay?.question === 'map') this.forget()
     this.due.map = 0
     this.onceMore = true
     this.beat()
   }
+
+  private corrected = (seats: Seat[], asked: number): Seat[] =>
+    seats.map((one) => {
+      const known = this.known.get(one.id)
+      return known && asked < known.until ? { ...one, state: known.state } : one
+    })
 
   private touch = () => {
     this.touched = Date.now()
@@ -160,7 +172,9 @@ export class Board {
     if (now >= this.due.evenings && (!mapWanted || this.due.evenings <= this.due.map)) {
       void this.send('evenings', '/shows', this.newEvenings)
     } else if (mapWanted && now >= this.due.map) {
-      void this.send('map', `/shows/${chosen}/seats`, (seats: Seat[]) => this.show({ seats }))
+      void this.send('map', `/shows/${chosen}/seats`, (seats: Seat[], asked) =>
+        this.show({ seats: this.corrected(seats, asked) }),
+      )
     }
   }
 

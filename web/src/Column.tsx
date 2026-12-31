@@ -1,50 +1,76 @@
-import { useEffect, useRef, type FormEvent, type ReactNode } from 'react'
-import { NAME_RULE, noAnswerYet, PASSWORD_RULE, seatName } from './buyer'
-import type { Buyer, Buying, Place, Ticket } from './buyer'
-import { longDay, time } from './time'
+import { Fragment, useEffect, useRef, type FormEvent, type ReactNode } from 'react'
+import { inOneLine, MOST_SEATS, NAME_RULE, noAnswerYet, PASSWORD_RULE } from './buyer'
+import { seatName, seatNames, type Buyer, type Buying, type Place, type Ticket } from './buyer'
+import { longDay, shortDay, time } from './time'
 
 type Props = { buyer: Buyer; state: Buying }
+// shown: the evening on the screen. It can be another one than the evening of the seats.
+type PropsOfSeats = Props & { shown: number | undefined }
 
-const when = (place: Place) => `${longDay(place.starts_at)}, ${time(place.starts_at)}`
+// \u00a0 is a space at which no line ends. It keeps "7:30 pm" together.
+const when = (place: Place) =>
+  `${longDay(place.starts_at)}, ${time(place.starts_at).replace(/\s/, '\u00a0')}`
 const clock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 
+// What stands in "now". other: the ticket, or how it works.
+function viewOf({ hold, busy, form, wanted, name }: Buying) {
+  if (hold) return 'hold'
+  if (busy === 'holding') return 'asking'
+  if (form) return 'form'
+  if (wanted.length === 0) return 'other'
+  return name === null ? 'who' : 'chosen'
+}
+
 // The column on the right. On a narrow screen it stands below the map, and "now" stays at the
 // bottom of the screen as long as there is a seat or something to say.
-export function Column({ buyer, state }: Props) {
-  const { hold, wanted, form, name, ticket, news, said, busy, slow } = state
-  const asks = wanted !== null && name === null
-  const view = hold ? 'hold' : wanted && !asks ? 'asking' : form ? 'form' : asks ? 'who' : 'other'
-  const stays = view === 'hold' || view === 'asking' || view === 'who' || (view === 'other' && news)
+export function Column({ buyer, state, shown }: PropsOfSeats) {
+  const { hold, wanted, form, name, ticket, news, said, busy } = state
+  const view = viewOf(state)
+  const stays = view !== 'form' && (view !== 'other' || news)
+  const many = (hold?.places ?? wanted).length > 1
   const heading = useFocus(view, ticket)
 
   return (
     <div className="column">
       <section className={stays ? 'now stays' : 'now'} aria-labelledby="your-seat">
         <h2 id="your-seat" ref={heading} tabIndex={-1}>
-          {ticket ? 'Your ticket' : 'Your seat'}
+          {ticket ? 'Your ticket' : many ? 'Your seats' : 'Your seat'}
         </h2>
         {news && <p className="news">{news}</p>}
-        {view === 'hold' && hold && <Held buyer={buyer} state={state} />}
-        {view === 'asking' && wanted && (
+        {view === 'hold' && hold && <Held buyer={buyer} state={state} shown={shown} />}
+        {view === 'asking' && (
           <>
-            <Seat place={wanted} />
-            <p>Asking the service.</p>
+            <Seats places={wanted} shown={shown} /> <p>Asking the service.</p>{' '}
+            <StillWaiting state={state} />
           </>
         )}
-        {view === 'who' && wanted && (
+        {view === 'chosen' && (
           <>
-            <Seat place={wanted} />
-            <WhoIsBuying buyer={buyer} busy={busy !== null} />
+            <Seats places={wanted} shown={shown} />
+            <p className="more">{MORE}</p>
+            <div className="buttons below">
+              <Button busy={busy !== null} onClick={() => void buyer.holdThem()}>
+                {many ? `Hold ${wanted.length} seats` : 'Hold this seat'}
+              </Button>
+            </div>
           </>
         )}
-        {view === 'form' && <Form key={form} buyer={buyer} state={state} />}
+        {view === 'who' && (
+          <>
+            <Seats places={wanted} shown={shown} />
+            <p className="more">{MORE}</p>
+            <WhoIsBuying buyer={buyer} state={state} />
+          </>
+        )}
+        {view === 'form' && <Form key={form} buyer={buyer} state={state} shown={shown} />}
         {view === 'other' && ticket && <TicketOf ticket={ticket} />}
         {view === 'other' && !ticket && (
-          // \u00a0 keeps the last two words together, so that none stands alone on a line.
-          <p className="how">{'Choose a free seat. It is held for you for two\u00a0minutes.'}</p>
+          <p className="how">
+            {`Choose up to ${MOST_SEATS} free seats, and hold them together for two\u00a0minutes.`}
+          </p>
         )}
-        {slow && busy && <p>{noAnswerYet(busy)}</p>}
+        {view === 'form' && <StillWaiting state={state} />}
       </section>
       <div className="rest">
         {name !== null && <Bookings buyer={buyer} state={state} />}
@@ -59,7 +85,7 @@ export function Column({ buyer, state }: Props) {
 
 // If the button with the focus is gone, the focus goes to the heading, and not to the top of the
 // page. A new ticket is scrolled into view, because on a phone it stands below the map.
-function useFocus(view: string, ticket: Ticket | null) {
+function useFocus(view: string, ticket: Ticket[] | null) {
   const heading = useRef<HTMLHeadingElement>(null)
   const wasHere = useRef(false)
   const before = useRef(view)
@@ -100,29 +126,44 @@ function Button(props: ButtonProps) {
   )
 }
 
-function Seat({ place }: { place: Place }) {
+// Above the buttons, because in the bar of a phone they cover what stands below them.
+function StillWaiting({ state: { slow, busy } }: { state: Buying }) {
+  return slow && busy ? <p>{noAnswerYet(busy)}</p> : null
+}
+
+const MORE = 'A click on a chosen seat removes it.'
+
+// They are all of one evening. In a small bar its date steps back, because it stands above the map.
+// If the map shows another evening, the day stands there instead, as on its card: "Wed 13".
+function Seats({ places, shown }: { places: Place[]; shown: number | undefined }) {
+  const [first] = places
+  if (!first) return null
+  const elsewhere = first.show_id !== shown
   return (
-    <p className="which">
-      <b className="place">{seatName(place)}</b> <span>{when(place)}</span>
+    <p className={elsewhere ? 'which elsewhere' : 'which'}>
+      <b className={places.length > 1 ? 'place several' : 'place'}>{seatNames(places)}</b>{' '}
+      <span className="date">{when(first)}</span>
+      {elsewhere && <span className="day">{shortDay(first.starts_at)}</span>}
     </p>
   )
 }
 
-function Held({ buyer, state }: Props) {
-  const { hold, left, busy, wanted } = state
+function Held({ buyer, state, shown }: PropsOfSeats) {
+  const { hold, left, busy, slow } = state
   if (!hold) return null
   const unclear = hold.asked && !busy
+  const many = hold.places.length > 1
   return (
     <>
-      <Seat place={hold.place} />
+      <Seats places={hold.places} shown={shown} />{' '}
       {!hold.asked && (
         <p>
           Held for <b className="time">{clock(left)}</b>.
-          <span className="after"> After that it is free again.</span>
+          <span className="after"> After that {many ? 'they are' : 'it is'} free again.</span>
         </p>
-      )}
-      {busy === 'confirming' && <p>Booking the seat.</p>}
-      {busy === 'holding' && wanted && <p>Asking for {seatName(wanted)}.</p>}
+      )}{' '}
+      {busy === 'confirming' && !slow && <p>Booking {many ? 'the seats' : 'the seat'}.</p>}
+      <StillWaiting state={state} />
       <div className="buttons below">
         <Button busy={busy !== null} onClick={() => void buyer.confirm()}>
           {unclear ? 'Ask again' : 'Confirm'}
@@ -139,10 +180,12 @@ function Held({ buyer, state }: Props) {
 
 const GUEST = 'A guest sees the bookings only in this tab, and for one hour.'
 
-function WhoIsBuying({ buyer, busy }: { buyer: Buyer; busy: boolean }) {
+function WhoIsBuying({ buyer, state }: Props) {
+  const busy = state.busy !== null
   return (
     <>
-      <p>Who is buying? {GUEST}</p>
+      {!state.slow && <p className="who">Who is buying? {GUEST}</p>}
+      <StillWaiting state={state} />
       <div className="buttons">
         <Button busy={busy} onClick={() => void buyer.asGuest()}>
           Go on as a guest
@@ -158,7 +201,7 @@ function WhoIsBuying({ buyer, busy }: { buyer: Buyer; busy: boolean }) {
   )
 }
 
-function Form({ buyer, state }: Props) {
+function Form({ buyer, state, shown }: PropsOfSeats) {
   const { form, wanted, wrong, busy } = state
   const isNew = form === 'sign up'
   const fields = useRef<HTMLFormElement>(null)
@@ -189,7 +232,7 @@ function Form({ buyer, state }: Props) {
 
   return (
     <form ref={fields} onSubmit={send} noValidate>
-      {wanted && <Seat place={wanted} />}
+      <Seats places={wanted} shown={shown} />
       <h3>{isNew ? 'Sign up' : 'Log in'}</h3>
       {isNew && <p>An account cannot be deleted, so a made-up name is best.</p>}
       <label htmlFor="name">Name</label>
@@ -235,25 +278,38 @@ function Form({ buyer, state }: Props) {
   )
 }
 
-function TicketOf({ ticket }: { ticket: Ticket }) {
+// One ticket for all seats of an order. Every seat has a booking of its own.
+function TicketOf({ ticket }: { ticket: Ticket[] }) {
+  const [first] = ticket
+  if (!first) return null
   return (
     <div className="ticket">
-      <p>{ticket.title}</p>
-      <p className="place">{seatName(ticket)}</p>
+      <p>{first.title}</p>
+      <p className={ticket.length > 1 ? 'place several' : 'place'}>{seatNames(ticket)}</p>
       <dl>
         <dt>Evening</dt>
-        <dd>{longDay(ticket.starts_at)}</dd>
+        <dd>{longDay(first.starts_at)}</dd>
         <dt>Time</dt>
-        <dd>{time(ticket.starts_at)} in India</dd>
-        <dt>Row</dt>
-        <dd>{ticket.row}</dd>
-        <dt>Seat</dt>
-        <dd>{ticket.number}</dd>
-        <dt>Booking</dt>
-        <dd>{ticket.booking_id}</dd>
+        <dd>{time(first.starts_at)} in India</dd>
+        {ticket.map((one) => (
+          <Fragment key={one.booking_id}>
+            <dt>Seat {seatName(one)}</dt>
+            <dd>Booking {one.booking_id}</dd>
+          </Fragment>
+        ))}
       </dl>
     </div>
   )
+}
+
+// The seats of one order stand in one line. A seat that was booked alone has no order.
+function inOrders(bookings: Ticket[]) {
+  const orders = new Map<string, Ticket[]>()
+  for (const one of bookings) {
+    const key = one.order_id ?? `alone ${one.booking_id}`
+    orders.set(key, [...(orders.get(key) ?? []), one])
+  }
+  return [...orders.values()]
 }
 
 function Bookings({ buyer, state }: Props) {
@@ -272,11 +328,15 @@ function Bookings({ buyer, state }: Props) {
       {bookings?.length === 0 && <p>None yet.</p>}
       {bookings && bookings.length > 0 && (
         <ul>
-          {bookings.map((one) => (
-            <li key={one.booking_id}>
-              <b>{seatName(one)}</b> {when(one)}. Booking {one.booking_id}
-            </li>
-          ))}
+          {inOrders(bookings).map((order) => {
+            const numbers = order.map((one) => one.booking_id).toSorted((a, b) => a - b)
+            const word = numbers.length === 1 ? 'Booking' : 'Bookings'
+            return (
+              <li key={numbers[0]}>
+                <b>{seatNames(order)}</b> {when(order[0]!)}. {word} {inOneLine(numbers)}
+              </li>
+            )
+          })}
         </ul>
       )}
       {more && <p>There are older ones that are not in this list.</p>}
@@ -287,7 +347,7 @@ function Bookings({ buyer, state }: Props) {
 function Account({ buyer, state }: Props) {
   const { name, guest, busy, wanted } = state
   if (name === null) {
-    if (wanted) return null // the question is on the screen already
+    if (wanted.length > 0) return null // the question is on the screen already
     return (
       <div className="buttons">
         <Button plain busy={busy !== null} onClick={() => buyer.open('log in')}>

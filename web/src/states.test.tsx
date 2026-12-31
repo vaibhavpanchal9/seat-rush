@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { MINUTE, SECOND } from './board'
 import {
   asGuestOn, click, closePage, evening, EVENINGS, json, message, NOON, nobody, now, online, open,
-  outcome, pass, radios, refuse, seat, seats, Service, startRush, text,
+  outcome, pass, radios, refuse, seat, seats, Service, startRush, taken, text,
 } from './pretend'
 
 let service: Service
@@ -67,7 +67,7 @@ const STATES: Record<string, { way: () => Promise<unknown>; where: () => string;
   'seat taken': {
     way: async () => {
       await open()
-      service.hold = refuse(409, 'seat_taken')
+      service.hold = taken(52)
       await asGuestOn(2, 12)
     },
     where: now,
@@ -181,7 +181,8 @@ test('buying while offline says so too', async () => {
   await pass(4 * SECOND)
   expect(now()).toContain('This device is offline. The page asks again by itself.')
   await pass(2 * MINUTE)
-  expect(now()).toContain('This device is offline. Please choose C 12 again.')
+  expect(now()).toContain('This device is offline. Please try again.')
+  expect(now()).toContain('C 12') // it is still chosen
 })
 
 // --- No free seat ---
