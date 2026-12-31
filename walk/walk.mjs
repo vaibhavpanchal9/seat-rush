@@ -9,6 +9,7 @@
 
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
+import { look } from './look.mjs'
 
 const PAGE = 'http://127.0.0.1:8020/'
 const SERVICE = 'http://127.0.0.1:8010/'
@@ -294,6 +295,10 @@ try {
     await page.locator('.rush').getByText(/times as text$/).click()
     await fits(page, false)
     await page.context().close()
+  })
+
+  await part('the rules of entry 78, at six sizes of a phone and on a laptop', async () => {
+    assert.deepEqual(await look(chrome), [], 'the page breaks a rule of entry 78')
   })
 
   assert.deepEqual(mistakes, [], 'the console has mistakes')

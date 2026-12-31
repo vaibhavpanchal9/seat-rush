@@ -12,6 +12,7 @@ PORT=9335
 script=walk.mjs
 if [ "${1:-}" = live ]; then script=live.mjs; fi
 if [ "${1:-}" = picture ]; then script=picture.mjs; fi
+if [ "${1:-}" = look ]; then script=look.mjs; fi
 profile=$(mktemp -d)
 "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new \
   --remote-debugging-port=$PORT --user-data-dir="$profile" --no-first-run --disable-sync \

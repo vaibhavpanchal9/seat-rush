@@ -40,6 +40,15 @@ p {
   margin: 0;
 }
 
+/* No word stands alone on the last line, if the browser can do it. */
+h2 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
 h1 {
   font-size: 26px;
   font-weight: 600;
@@ -75,6 +84,7 @@ a {
 }
 
 button {
+  min-height: 44px; /* for a finger */
   padding: 8px 18px;
   border: 0;
   border-radius: 6px;
@@ -285,13 +295,20 @@ button[aria-disabled='true'] {
   background: var(--yours);
 }
 
-/* The check mark. Every point is a percent of the seat, so it is in the middle at every size. */
-.yours::after {
+/* The two marks. Chrome draws a box at whole pixels, but not what clip-path cuts out of it. As a
+   layer of its own the mark moves with the box. Otherwise it can be half a pixel off. */
+.yours::after,
+.chosen::after {
   position: absolute;
   inset: 0;
   background: var(--field);
-  clip-path: polygon(20% 51%, 31% 40%, 43% 52%, 69% 26%, 80% 37%, 43% 74%);
+  will-change: transform;
   content: '';
+}
+
+/* The check mark. Every point is a percent of the seat, so it is in the middle at every size. */
+.yours::after {
+  clip-path: polygon(20% 51%, 31% 40%, 43% 52%, 69% 26%, 80% 37%, 43% 74%);
 }
 
 /* Clicked, and not held yet. Dark like the chosen evening, with a point in the middle. */
@@ -301,11 +318,7 @@ button[aria-disabled='true'] {
 }
 
 .chosen::after {
-  position: absolute;
-  inset: 0;
-  background: var(--field);
   clip-path: circle(20%);
-  content: '';
 }
 
 .legend {
@@ -326,6 +339,14 @@ button[aria-disabled='true'] {
 
 .legend .seat {
   width: 22px;
+}
+
+/* With a mouse one sees which seat or evening a click would take. A finger has no such moment. */
+@media (hover: hover) {
+  .hall .free:hover,
+  .face:hover {
+    border-color: var(--text);
+  }
 }
 
 /* --- The column: your seat, my bookings, who you are --- */
@@ -748,6 +769,15 @@ footer {
     flex: 1 1 auto;
     white-space: nowrap;
   }
+
+  /* If the words are too long for the bar, they scroll, and the buttons stay in sight below them. */
+  .stays > .buttons {
+    position: sticky;
+    bottom: -10px; /* over the space at the end of the bar */
+    margin-bottom: -10px;
+    padding-bottom: 10px;
+    background: var(--page);
+  }
 }
 
 /* A phone that is held sideways is low. So the buttons stand beside the words, and none is cut. */
@@ -757,6 +787,7 @@ footer {
     grid-template-columns: minmax(0, 1fr) auto;
     align-content: start;
     column-gap: 20px;
+    padding-block: 5px;
   }
 
   .stays > * {
@@ -766,8 +797,10 @@ footer {
   .stays > .buttons {
     grid-row: 1 / span 9;
     grid-column: 2;
+    position: static;
     align-self: center;
     margin: 0;
+    padding: 0;
   }
 }
 
@@ -811,6 +844,25 @@ footer {
     padding: 16px var(--side) 8px;
   }
 
+  .ticket {
+    margin-inline: calc(-1 * var(--side));
+    padding-inline: var(--side);
+    border-inline: 0;
+    border-radius: 0;
+  }
+
+  /* The blue line stands at the edge of the screen, and the words begin where all others do. */
+  .message p,
+  .news,
+  .wrong {
+    margin-left: calc(-1 * var(--side));
+    padding-left: calc(var(--side) - 4px);
+  }
+
+  .message p {
+    margin-right: calc(-1 * var(--side));
+  }
+
   .call {
     flex-direction: column;
     align-items: flex-start;
@@ -834,7 +886,6 @@ footer {
     margin-bottom: 16px;
     padding-inline: var(--side);
     scroll-padding-inline: var(--side);
-    scrollbar-width: none;
   }
 
   /* Four and a half fit on a phone. The half one says that the row goes on. */
@@ -895,6 +946,24 @@ footer {
     --letter: 10px;
   }
 
+  /* With a sentence in the bar there is no room for the date. It also stands above the map. So the
+     seat and its time fit into one line and stay in sight. */
+  .stays {
+    padding-top: 5px;
+  }
+
+  .stays .news ~ p {
+    display: inline;
+  }
+
+  .stays .news ~ .which span {
+    display: none;
+  }
+
+  .stays button {
+    padding-inline: 9px; /* so that three stand side by side */
+  }
+
   .hall {
     margin-inline: -12px;
   }
@@ -904,5 +973,13 @@ footer {
 @media (max-width: 319px) {
   :root {
     --seat: minmax(0, 1fr);
+  }
+}
+
+/* A finger pulls the row of evenings, and the cut card shows that it goes on. With a mouse the bar
+   for scrolling stays. */
+@media (pointer: coarse) {
+  .evenings {
+    scrollbar-width: none;
   }
 }
