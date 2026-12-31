@@ -6,9 +6,10 @@ two minutes, and confirms the hold. No money moves, and there is no real show.
 
 ## Try it
 
-**The page: <https://vaibhavpanchal9.github.io/seat-rush/>.** Choose an evening and click a free
-seat. Go on as a guest or with an account, and the seat is yours for two minutes. Confirm it, and
-you see the ticket. The map asks for news every 5 seconds.
+**The page: <https://vaibhavpanchal9.github.io/seat-rush/>.** Click "Start the rush": 50 pretend
+buyers want the same seat at the same moment, and one gets it. Or book a seat yourself: choose an
+evening and click a free seat. Go on as a guest or with an account, and the seat is yours for two
+minutes. Confirm it, and you see the ticket. The map asks for news every 5 seconds.
 
 **The service** is live at <https://seat-rush.onrender.com/shows>. The free server sleeps after 15
 minutes without a request. The first request after such a pause takes about a minute, or gets the
@@ -192,7 +193,7 @@ address headers did not help it, and a phone with another address still got the 
 | Holding | 20 | 120 | 1 minute |
 | Confirming | 20 | 120 | 1 minute |
 | Letting go | 20 | 120 | 1 minute |
-| Starting a rush (not live yet) | | 3 | 1 minute |
+| Starting a rush | | 3 | 1 minute |
 | Reading | | 120 | 1 minute |
 
 The counters lie in Redis. When Redis is down, the service counts in its own memory, and holding and
@@ -225,28 +226,33 @@ Stop everything with `docker compose down`.
 
 ## The rush
 
-**Built, and not live yet.** One button on the page: 30 pretend buyers want the same seat at the
-same moment, and one gets it. The same function decides as for a real hold. The page shows how long
-each of them waited. They start inside the service, so the way through the internet is not in these
-times.
+One button on the page: 50 pretend buyers want the same seat at the same moment, and one gets it. The
+same function decides as for a real hold. The page shows how long each of them waited. They start
+inside the service, so the way through the internet is not in these times. While the free server
+wakes up, the page shows a recorded rush and says so.
 
 The live server has a tenth of a processor. So the rush was tried in Docker with a tenth of a
 processor, 20 times in a row, while a visitor asked for seat maps. The rule was there first: each
 rush within 6 seconds, each map within 3.
 
-| Buyers | Slowest rush | Slowest map | Rule |
-|---|---|---|---|
-| 50 | 6.09 s | 5.48 s | broken |
-| 40 | 5.99 s | 4.10 s | broken |
-| 30 | 3.20 s | 2.90 s | kept |
+| Who asks if the service is healthy | Buyers | Slowest rush | Slowest map | Rule |
+|---|---|---|---|---|
+| a program inside | 50 | 6.09 s | 5.48 s | broken |
+| a program inside | 40 | 5.99 s | 4.10 s | broken |
+| a program inside | 30 | 3.20 s | 2.90 s | kept |
+| a request from outside | 50 | 3.10 s | 2.18 s | kept |
 
-So there are 30, and not 50 as planned. 2.90 is close to the limit, and the live server itself was
-not measured. The files are [results/rush_50.txt](results/rush_50.txt),
-[rush_40.txt](results/rush_40.txt) and [rush_30.txt](results/rush_30.txt).
+**Why there are two kinds.** In the first three trials Docker started a program inside the container
+every 10 seconds, only to ask if the service is healthy. That program was paid from the same tenth of
+a processor. The live server is asked from outside. So the trial was repeated without that program,
+with the same rule and again from 50 buyers down. The proof is in entry 65 of
+[docs/decisions.md](docs/decisions.md). The files are [rush_50.txt](results/rush_50.txt),
+[rush_40.txt](results/rush_40.txt), [rush_30.txt](results/rush_30.txt) and
+[rush_50_outside.txt](results/rush_50_outside.txt).
 
 ## What does not work yet
 
-- During a rush, a visitor can wait up to three seconds for the seat map.
+- During a rush, a visitor can wait two or three seconds for the seat map.
 - Five accounts can keep all 200 seats of an evening blocked without paying: each one can hold 20
   seats a minute, and every hold lasts two minutes.
 - Nobody can see a list of their own holds, only of their bookings.

@@ -6,7 +6,7 @@ and the order of cutting (part 9). Every decision is in `docs/decisions.md`.
 
 ## Where the work stands
 
-Stages 0 to 5 of 7 are done and live. Since 27 December 2026 the service is live at
+Stages 0 to 6 of 7 are done and live. Since 27 December 2026 the service is live at
 https://seat-rush.onrender.com. Buyers can make an account there, hold a seat and confirm the hold.
 The checking script was green on the live tables on 27 and 30 December. Stage 4 measured the load on
 the laptop: 15 kept database connections (entry 26), a copy of the seat map for one second (entry
@@ -17,9 +17,9 @@ and `/metrics` (entries 37 to 45). A commit with a failing test did not go live,
 was tried (entry 46). Stage 6 is the page. What stage 5 costs in speed is measured in 7.5. The page
 is at https://vaibhavpanchal9.github.io/seat-rush/. Its first screen shows the evenings and the
 seats (entries 48 to 54). One can book a seat there, as a guest or with an account (entries 56 to
-59). Then come 6.6 to 6.8, on the branch `stage-6`: the rush, every state in plain words, and the
-walk in a real browser (entries 60 to 64). They are built there and not live. Vaibhav reviews them
-first.
+59). The rush with 50 pretend buyers stands at the top of the page, every state has a plain
+sentence, and CI walks through the page in a real Chrome (entries 60 to 67). Next is stage 7,
+version 1.0, after the review of Vaibhav.
 
 Built so far: the six tables with their Alembic step, the seeds for both halls, reading (`/shows`,
 one show, its seats), compressed answers, the start as one process, accounts, the checking script,
@@ -63,7 +63,8 @@ waits for all four.
 | The page: when it asks the service, and what it says | `web/src/board.ts` |
 | The page: who is buying, the hold, the countdown, the bookings | `web/src/buyer.ts` |
 | The page: the rush, its sentence and its picture | `web/src/rush.ts`, `Crowd.tsx` |
-| The walk through the page in a real Chrome | `walk/` |
+| The walk through the page in a real Chrome, and three rushes on the live service | `walk/walk.mjs`, `walk/live.mjs` |
+| The recorded rush for a sleeping service. `load/recorded.py` makes it from a trial | `web/src/recorded.json` |
 | The page: what stands there if drawing fails | `web/src/Safe.tsx` |
 | The page: the screen, and the colours | `web/src/App.tsx`, `Evenings.tsx`, `Hall.tsx`, `Column.tsx`, `style.css` |
 | The page: a pretended service and clock for its tests | `web/src/pretend.tsx` |
@@ -118,8 +119,9 @@ another name, and ends with `docker compose down --volumes`.
 - An error is a new `Problem("code_word")` each time, never one object for all.
 - A step in `app/migrations/versions/` that has been pushed is never changed. A change is a new
   step.
-- Tests and the big load tests never touch a cloud service. The only exception was one small check
-  with ten buyers, `load/live_check.py`. It runs again only when Vaibhav says so.
+- Tests and the big load tests never touch a cloud service. The only exceptions were one small check
+  with ten buyers, `load/live_check.py`, and three rushes, `walk/live.mjs`. They run again only when
+  Vaibhav says so.
 - If the Mac slept, compare its clock with the clock of the database container before a test run.
 - Every report says what it does not show.
 - A wrong statement is corrected openly in a new log entry. Old entries are not rewritten.

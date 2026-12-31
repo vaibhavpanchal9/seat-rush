@@ -1804,3 +1804,49 @@ a recorded rush. Of 20 rounds it is the slower one of the two in the middle, so 
 because it looks good.
 
 The three old files stay. The new ones have `outside` in their name.
+
+## 66. 50 buyers keep the rule, and the rush comes first on the page (31 December 2026)
+
+**The new trial** (`results/rush_50_outside.txt`, commit `705c6b5`): 50 buyers, 20 rushes, exactly
+one winner each, nobody without an answer. The slowest rush took 3.10 seconds, the slowest map 2.18.
+The rule of entry 60 is kept, so 50 buyers go live, and 40 and 30 were not tried again.
+
+**The page is for interviewers,** often on a phone and for a minute. They should have seen the rush
+before they leave. On a phone it began one and a half screens down. So:
+
+- **The rush stands directly below the title and the message.** Before the first click it is small,
+  and the whole button is on the first screen, also on 320 x 568 and below the message of a sleeping
+  service.
+- **The winner always stands first in the picture.** Sometimes somebody is told no a little before
+  the winner hears yes. Then one sentence explains it: the database had already decided, and the
+  answer to the winner was still on its way.
+- **A click is remembered while the service does not answer.** Before, the request of the rush went
+  to a sleeping server, gave up after 45 seconds, and nothing started. Now the page waits until the
+  service has answered something, and only then asks for the rush. The same without a connection.
+  After three minutes without an answer it says so and promises nothing any more.
+- **After ten quiet minutes** the page does not believe the old answer, because the server may sleep
+  again. It asks first.
+- **A recorded rush while the service wakes up.** It is the middle round of the trial, so a slow one
+  of Docker and not a pretty one. It says "recorded", the date and where. It comes only if the
+  service has not answered since the page was opened, and after about three seconds, so nobody sees
+  it when the service is awake. Then it stays until a real rush takes its place, because otherwise
+  the page would jump.
+- **A service without `/rush`,** during a deploy or after a rollback: "The rush is not possible
+  right now."
+
+**Shown by:** 10 new tests of the page, 16 broken copies that were all noticed, and the walk in CI.
+The walk checks the button on both phone sizes, and a service that does not answer, a click, and a
+rush that starts by itself. `tests/test_readme.py` holds the recorded rush to the file of the trial.
+
+## 67. The rush goes live, and three rushes there: the rule (31 December 2026)
+
+With this commit the entries 60 to 66 go live. After the deploy `walk/live.mjs` opens the live page
+in Chrome, clicks three times with the pause in between, and asks for at most three maps during each
+rush. It holds and books nothing, and it runs once.
+
+**Right is only if in each of the three rushes** exactly one buyer won, nobody was without an
+answer, and the whole rush took at most 6 seconds, measured from the click to the answer in the
+browser. If not, nothing is changed on the live service. It is written down, and Vaibhav decides.
+
+The first rush after a start of the service will probably be slower than the next ones, because the
+service has to open its connections to Postgres first.
