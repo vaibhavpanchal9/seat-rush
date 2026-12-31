@@ -23,7 +23,9 @@ what came after stage 4 was measured (entries 70 and 71), the page got its last 
 and the README and the documents became new (entries 73 and 75). Vaibhav booked a seat from a phone
 (entry 76). `app/` in version 1.0 is exactly the one of `c72efca`, which was measured. After a
 change of `app/` the speed in the README belongs to version 1.0 only. What stays open is in entry
-77.
+77. Version 1.1 changes only the page. It is on the branch `ui-1` and not live yet: the clicked seat
+is marked on the map, and the margins, the bar and the rush box are repaired (entries 78 and 79).
+What waits is the review of Vaibhav.
 
 Built so far: the six tables with their Alembic step, the seeds for both halls, reading (`/shows`,
 one show, its seats), compressed answers, the start as one process, accounts, the checking script,
@@ -67,6 +69,7 @@ waits for all four.
 | The page: when it asks the service, and what it says | `web/src/board.ts` |
 | The page: who is buying, the hold, the countdown, the bookings | `web/src/buyer.ts` |
 | The page: the rush, its sentence and its picture | `web/src/rush.ts`, `Crowd.tsx` |
+| The rules for the look of the page, measured at every size (entry 78). The walk runs it | `walk/look.mjs` |
 | The walk through the page in a real Chrome, and three rushes on the live service | `walk/walk.mjs`, `walk/live.mjs` |
 | The recorded rush for a sleeping service. `load/recorded.py` makes it from a trial | `web/src/recorded.json` |
 | The page: what stands there if drawing fails | `web/src/Safe.tsx` |
@@ -89,6 +92,7 @@ Everything runs in Docker. Nothing uses the Python of the computer.
 | Lint and all tests, inside the image | `docker compose run --rm test` |
 | The same for the page, with its build and size | `docker compose run --rm web-test` |
 | The walk through the page in a real Chrome, while `docker compose up` runs | `./walk/run.sh` |
+| Only the measured rules for the look, with every number | `./walk/run.sh look` |
 | The trial of the rush with a tenth of a processor. Commit first | `./load/rush_trial.sh` |
 | Only some tests | `docker compose run --rm test pytest -k health` |
 | The races and the big runs. Each writes one file into `results/`. Commit first | `./race/run.sh simple`, `fixes` or `big` |

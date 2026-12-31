@@ -2114,3 +2114,73 @@ x 844, 412 x 850, and sideways at 740 x 360 and 844 x 390.
 
 The look stays too: its colours, Barlow, the words and the order of the page. A seat cannot be 44 px
 high for a finger, because ten seats stand in a row on a phone.
+
+## 79. The page of version 1.1, measured (31 December 2026)
+
+**What changed.** A clicked seat is marked on the map. The letters of the rows stand at both ends,
+so the seats are in the middle. On a phone every text begins 16 px from the edge, and the dark box
+and the white fields run from edge to edge. The chosen seat moves above the bar. On a phone held
+sideways the buttons stand beside the words. On a laptop the words of a rush stand beside its
+picture. The first step was the patch of a reviewer, read line by line and applied unchanged
+(`3833a21`). `app/` did not change.
+
+**The numbers,** measured by `walk/look.mjs` in Chrome 159 with the service in Docker. All rules are
+kept:
+
+| Screen | Smallest seat | Space beside the seats, left and right | Last card, seen of its width | Seat above the bar after a tap | The bar after a tap | The bar at its fullest |
+|---|---|---|---|---|---|---|
+| 320 x 568 | 28.1 px | 15.0 and 15.0 px | 26 of 62 px | 16 px | 25.0 percent | 25.0 percent |
+| 360 x 740 | 28.3 px | 25.0 and 25.0 px | 36 of 71 px | 55 px | 19.8 percent | 23.3 percent |
+| 390 x 844 | 31.3 px | 25.0 and 25.0 px | 39 of 78 px | 81 px | 17.3 percent | 20.4 percent |
+| 412 x 850 | 33.5 px | 25.0 and 25.0 px | 41 of 83 px | 83 px | 17.2 percent | 17.9 percent |
+| 740 x 360 | 40.0 px | 156.5 and 156.5 px | 66 of 88 px | 22 px | 23.4 percent | 25.0 percent |
+| 844 x 390 | 40.0 px | 208.5 and 208.5 px | 76 of 88 px | 49 px | 16.4 percent | 23.2 percent |
+
+No button is cut at any size. The middle of the check mark is 0.0 percent away in the legend at all
+six sizes, and 0.4 percent on a seat at 1470 px. The rush box is 592 px high at 1470 x 830, with the
+longest sentences and a buyer without an answer, and "Start the rush" moves by 0 px. The page has
+78.9 KB of JavaScript and 149.6 KB for the first visit.
+
+**The skill impeccable** was used with its playbooks adapt, layout and polish, in this order. Its
+scanner is a program that it would download first. It was not downloaded, so the checks were made by
+hand. Done:
+
+- Messages, news, the errors of the form and the ticket did not begin at 16 px. The patch had left
+  them.
+- With the longest sentence above a hold, the buttons were cut by 21 px at 320 px. Now they stay at
+  the end of the bar. At this width the date goes away beside a sentence, so that the seat and the
+  countdown stay in sight.
+- The check mark of the patch was up to 2.5 percent off. Chrome draws a box at whole pixels, but not
+  what `clip-path` cuts out of it. Now each mark is a layer of its own.
+- "Log out" was 42 px high. Every button has at least 44 px now.
+- No word stands alone on the last line of a heading or a paragraph, if the browser knows
+  `text-wrap`.
+- With a mouse, a free seat and an evening get a dark border below the pointer.
+- The bar for scrolling the evenings is hidden only for a finger. The patch had hidden it for a
+  mouse in a narrow window too.
+- At 320 px the three buttons were 3 px too wide for the margin.
+
+Not done:
+
+- Seats of 44 px. Ten seats stand in a row on a phone.
+- Another sign than the blue line beside a message. The skill advises against such lines on round
+  boxes. Ours are square, and they belong to the look.
+- Colours for selected text and for the cursor, and a border for buttons below the pointer:
+  decoration.
+- Space for the notch of a phone. Without `viewport-fit` the browser keeps it free by itself.
+- A bar that follows the address line of the browser. Its quarter is a quarter of the whole screen,
+  so while the address line is there, it can be a bit more of what one sees. A smaller bar would cut
+  the buttons again.
+
+**The tests.** Seven new tests for rule a are in `web/src/chosen.test.tsx`, and no old test changed.
+The walk measures the other rules. On the page of v1.0, 79 of the checks were red, at least one for
+each rule from a to g. What v1.0 had kept was broken on purpose: seats of 26 px, a page of 900 px, a
+last card that is not cut, too long words, a bar of 40 percent, a button that moves, and a covered
+countdown. All were red. Seven broken copies of the map were red too. One new check was green on the
+page of 900 px at first, because Chrome zooms out there and `innerWidth` grows too. It now compares
+with the width of the phone.
+
+**What is still open.** Chrome only pretends to be a phone here. No real phone, no Safari and no
+Firefox showed the new page. A real screen reader was not tried. `docs/rush.png` still shows the old
+rush box. It gets a new picture when the page is live. Version 1.1 is on the branch `ui-1`, not on
+main.

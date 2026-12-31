@@ -2,6 +2,7 @@
 # The walk on this Mac. The page and the service must run: docker compose up
 #
 #   ./walk/run.sh                                         the walk
+#   ./walk/run.sh look                                    only the rules for the look, measured
 #   ./walk/run.sh live COMMIT > results/rush_live.txt     three rushes on the live service. Only
 #                                                         when Vaibhav says so
 #   ./walk/run.sh picture > docs/rush.png                one rush there, for the README. The same

@@ -12,6 +12,7 @@ and what is tried by hand. "Entry" means an entry in the [log](decisions.md).
 | The tables | A checking script looks for what must never happen, for example a seat sold twice. It runs after the races, after the big runs, after every load run, and after the walk in CI | [app/check.py](../app/check.py) |
 | The page | A pretended browser, a pretended service and a pretended clock | [web/src](../web/src) |
 | The page and the service together | A walk in a real Chrome: book as a guest, be too late, sign up, log in, the keyboard alone, the rush, a sleeping service, and two phone sizes | [walk/walk.mjs](../walk/walk.mjs) |
+| How the page looks | The rules of entry 78, measured in the same walk at four sizes of a phone, two of a phone held sideways, and 1470 x 830: the chosen seat, the marks, the margins, the evenings, the bar, the rush box | [walk/look.mjs](../walk/look.mjs) |
 | The live image | CI starts it and asks `/health` and `/shows` | [ci.yml](../.github/workflows/ci.yml) |
 | The numbers in the documents | Tests compare the README, [load.md](load.md), [api.md](api.md) and this file with the result files and the code | [tests/test_readme.py](../tests/test_readme.py) |
 
