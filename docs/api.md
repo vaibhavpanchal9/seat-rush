@@ -1,6 +1,6 @@
 # The addresses of the service
 
-The live service is at <https://seat-rush.onrender.com>, and in Docker at <http://127.0.0.1:8010>.
+The live service is at `https://seat-rush.onrender.com`, and in Docker at `http://127.0.0.1:8010`.
 Both have the page `/docs`, where one can try every address. "Entry" means an entry in the
 [log](decisions.md).
 

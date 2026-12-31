@@ -1999,3 +1999,20 @@ of the limits are compared with the code, and the numbers of the claims with the
 
 **What the README says openly:** a change of `render.yaml` goes live without waiting for CI. The
 runbook has the steps for a Render without Auto Sync.
+
+## 74. The final checks, without the tag (31 December 2026)
+
+- **A fresh copy** of `58207f9` from GitHub in an empty folder, with only what the README says:
+  `docker compose up`, the page and `/docs` answered, 433 tests of the service, 127 of the page and
+  the walk were green, and the checking script too.
+- **The links** in the README and in `docs/`: all 81 links to files and headings are right. Of the 9
+  web addresses 7 answered 200. The bare address of the service answers 404, because it has no page
+  there. It is no link any more in `docs/api.md`. The other one is
+  `https://vaibhavpanchal9.github.io` in an old entry, the name of a permission and not a link.
+- **`app/`** is the same as in `c72efca`, the new version of entry 70.
+- **Part 11 of the plan** has five ticks with their proof. Three boxes stay open: the booking from a
+  phone, the tag, and "CI is the only way onto the live service". The last one is not true as long
+  as a change of `render.yaml` does not wait for CI.
+
+**What this does not show.** The fresh copy ran on the same Mac, where Docker had most layers of the
+images already. And the checking script did not run on the live tables: only Vaibhav runs it.

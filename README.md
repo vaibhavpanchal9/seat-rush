@@ -51,7 +51,7 @@ booking of the same seat.
 ## How it is built
 
 ```mermaid
-flowchart LR
+flowchart TD
     visitor([Visitor]) --> page["The page<br>React, GitHub Pages"]
     page -->|asks| service["The service<br>Python, FastAPI, Render"]
     service -->|decides who gets a seat| postgres[("Postgres<br>Neon")]

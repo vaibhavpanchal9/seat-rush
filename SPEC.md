@@ -287,7 +287,7 @@ A task that moves to another day keeps its number. So 3.3 is done on Monday, 3.9
 
 | No. | Task |
 |---|---|
-| 7.5 | Before 7.1: the price of stage 5, measured once. The final code against `7ac2c8a`, by the method of entry 24 of the log. |
+| 7.5 | Before 7.1: the price of everything after stage 4, measured once. The final code against `7ac2c8a`, by the method of entry 24 of the log (entries 70 and 71). |
 | 7.1 | The README: what it is, the live links, one picture of the parts, how a booking goes, the table of numbers from files, how to run it, the tests, what is not built and where it loses. |
 | 7.2 | The documents are complete: decisions, runbook, testing, and the load report with its method, the machine, the scripts and the raw files. |
 | 7.3 | Final checks: a fresh copy of the repository, `docker compose up`, all tests. CI green. A walk through the live page. The checking script on the live tables. |
@@ -360,14 +360,16 @@ A cut is written into the log with its reason, and the README says what is missi
 
 ## 11. Done means
 
-- [ ] All six claims of part 2 are proven, each by a file or a test that a reader can run.
-- [ ] The live page books a seat from a phone.
-- [ ] CI is green, and it is the only way onto the live service.
-- [ ] The README's numbers come from result files through a script, and a test holds them.
-- [ ] The README says what is not built and where the project loses.
-- [ ] `docs/decisions.md` holds every decision with its date and reason.
-- [ ] A fresh copy of the repository runs with `docker compose up` and passes its tests.
-- [ ] The tag v1.0 is set.
+A box is ticked only with its proof. Looked at on 31 December 2026 (entry 74 of the log).
+
+- [x] All six claims of part 2 are proven, each by a file or a test that a reader can run. *Proof: the table at the top of the README. Claim 6 was shown once, on one day, and has the exception of the next open box.*
+- [ ] The live page books a seat from a phone. *Open: Vaibhav tries it.*
+- [ ] CI is green, and it is the only way onto the live service. *Open: CI is green, but a change of `render.yaml` goes live without waiting for it (entry 55), as long as Auto Sync is on in Render.*
+- [x] The README's numbers come from result files through a script, and a test holds them. *Proof: `tests/test_readme.py`. `load/table.py` makes the table of the speed. The other numbers are written by hand, and the test compares them with the files.*
+- [x] The README says what is not built and where the project loses. *Proof: its part "What does not work, and where it loses".*
+- [x] `docs/decisions.md` holds every decision with its date and reason. *Proof: the entries 1 to 74.*
+- [x] A fresh copy of the repository runs with `docker compose up` and passes its tests. *Proof: a copy of `58207f9` from GitHub in an empty folder: 433 and 127 tests and the walk were green (entry 74).*
+- [ ] The tag v1.0 is set. *Open: after the review.*
 
 ---
 
