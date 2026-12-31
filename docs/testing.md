@@ -22,9 +22,9 @@ No test may be skipped: a skipped one makes the run red.
 Each race has 200 buyers and one free seat, and all of them are inside the database at the same
 time. They are not a part of CI, because they take long.
 
-**The simple way**, with its mistake: in 100 of 100 races, more than one buyer was told that the seat
-is theirs ([race_simple.txt](../results/race_simple.txt)). This way is only in the races and the
-tests, never in the service.
+**The simple way**, with its mistake: in 100 of 100 races, more than one buyer was told that the
+seat is theirs ([race_simple.txt](../results/race_simple.txt)). This way is only in the races and
+the tests, never in the service.
 
 **Two fixes**, in the same kind of race ([race_fixes.txt](../results/race_fixes.txt)):
 
@@ -60,9 +60,9 @@ A test that cannot fail shows nothing.
   [tests/test_check.py](../tests/test_check.py), and the script has to turn red.
 - **A commit with one test that fails on purpose** was pushed to main once
   ([deploys.txt](../results/deploys.txt)). CI was red with 1 failed, 366 passed. In the next 21.0
-  minutes the live service was asked 43 times which commit it runs, and 0 answers named this one. The
-  commit that took it back went live by itself. After that, a rollback to an older version was tried
-  once too. This was one commit on one day.
+  minutes the live service was asked 43 times which commit it runs, and 0 answers named this one.
+  The commit that took it back went live by itself. After that, a rollback to an older version was
+  tried once too. This was one commit on one day.
 - **Redis is stopped and paused** in the middle of a load run ([load.md](load.md)), and Postgres was
   stopped, paused and cut off by hand (entry 42).
 - **Broken copies.** For a new test one line of the code is broken in a copy, and the test has to
@@ -73,9 +73,11 @@ A test that cannot fail shows nothing.
 - **The pretended browser is not a browser.** It lacked a function that Chrome has, and so the tests
   were green while the page went white (entry 59). Therefore the walk uses a real Chrome.
 - **Only Chrome.** Safari and Firefox are never started by a script.
-- **No real phone and no real screen reader.** The walk only makes Chrome as small as a phone.
-- **The live service.** No test goes there. It has a tenth of a processor, its Postgres and Redis are
-  other computers, and it sleeps. Small checks were done by hand: [load.md](load.md).
+- **One real phone, once, and no real screen reader.** On 31 December 2026 Vaibhav booked a seat on
+  the live page with an Android phone, by hand. No iPhone was tried. The walk only makes Chrome as
+  small as a phone.
+- **The live service.** No test goes there. It has a tenth of a processor, its Postgres and Redis
+  are other computers, and it sleeps. Small checks were done by hand: [load.md](load.md).
 - **Races are luck.** 100 correct races do not prove that a mistake is impossible. That is why the
   last guard is a rule inside the database.
 - **An attack.** Nobody from outside has tried to break in. What is covered is in

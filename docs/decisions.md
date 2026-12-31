@@ -2036,3 +2036,14 @@ Render really leaves such a change alone, or what "Manual sync" does.
 "Everything that came after stage 4" said nothing to a stranger and is now "The log, the time limits
 and all later parts". `docs/load.md` says what stage 4 was. The plan is no longer called "the plan
 from the first day", because it changed on the way.
+
+## 76. Two tests by hand (31 December 2026)
+
+Vaibhav did both by hand, once, and told the results. No file shows them.
+
+- **A phone.** On an Android phone Vaibhav booked a seat on the live page and saw the ticket.
+- **The live tables.** `./check-live.sh` was GREEN: all 11 rules are 0.
+
+**What this does not show.** It was one booking on one phone, by the person who knows the page best.
+Stage 6 of the plan speaks of a stranger, and no stranger was watched. No iPhone and no real screen
+reader was tried.

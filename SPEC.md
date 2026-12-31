@@ -360,10 +360,10 @@ A cut is written into the log with its reason, and the README says what is missi
 
 ## 11. Done means
 
-A box is ticked only with its proof. Looked at on 31 December 2026 (entries 74 and 75 of the log).
+A box is ticked only with its proof. Looked at on 31 December 2026 (entries 74 to 77 of the log).
 
-- [x] All six claims of part 2 are proven, each by a file or a test that a reader can run. *Proof: the table at the top of the README. Claim 6 was shown once, on one day,.*
-- [ ] The live page books a seat from a phone. *Open: Vaibhav tries it.*
+- [x] All six claims of part 2 are proven, each by a file or a test that a reader can run. *Proof: the table at the top of the README. Claim 6 was shown once, on one day.*
+- [x] The live page books a seat from a phone. *Proof: Vaibhav booked a seat on an Android phone and saw the ticket, by hand, once, on 31 December 2026 (entry 76). No file shows it.*
 - [x] CI is green, and it is the only way onto the live service. *Proof: Render waits for all checks of a commit, and a commit with a failing test stayed away (`results/deploys.txt`). A change of `render.yaml` did not wait (entry 55), so Auto Sync is off since 31 December 2026 (entry 75). Two clicks that Vaibhav can make by hand do not wait for CI: "Manual Deploy" and "Manual sync".*
 - [x] The README's numbers come from result files through a script, and a test holds them. *Proof: `tests/test_readme.py`. `load/table.py` makes the table of the speed. The other numbers are written by hand, and the test compares them with the files.*
 - [x] The README says what is not built and where the project loses. *Proof: its part "What does not work, and where it loses".*
