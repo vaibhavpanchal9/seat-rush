@@ -3,6 +3,7 @@
 #
 #   ./walk/run.sh                                         the walk
 #   ./walk/run.sh look                                    only the rules for the look, measured
+#   ./walk/run.sh bar                                     only the bar of a small screen, every state
 #   ./walk/run.sh live COMMIT > results/rush_live.txt     three rushes on the live service. Only
 #                                                         when Vaibhav says so
 #   ./walk/run.sh picture > docs/rush.png                one rush there, for the README. The same
@@ -14,6 +15,7 @@ script=walk.mjs
 if [ "${1:-}" = live ]; then script=live.mjs; fi
 if [ "${1:-}" = picture ]; then script=picture.mjs; fi
 if [ "${1:-}" = look ]; then script=look.mjs; fi
+if [ "${1:-}" = bar ]; then script=bar.mjs; fi
 profile=$(mktemp -d)
 "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new \
   --remote-debugging-port=$PORT --user-data-dir="$profile" --no-first-run --disable-sync \

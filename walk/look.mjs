@@ -5,13 +5,13 @@
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
 
-const PAGE = 'http://127.0.0.1:8020/'
-const SERVICE = 'http://127.0.0.1:8010/'
-const PHONES = [[320, 568], [360, 740], [390, 844], [412, 850]]
-const SIDEWAYS = [[740, 360], [844, 390]]
+export const PAGE = 'http://127.0.0.1:8020/'
+export const SERVICE = 'http://127.0.0.1:8010/'
+export const PHONES = [[320, 568], [360, 740], [390, 844], [412, 850]]
+export const SIDEWAYS = [[740, 360], [844, 390]]
 const SIDE = 16 // px from the edge to every text
 const SMALLEST = 28 // px of a seat, for a finger
-const BAR_AT_MOST = 25 // percent of the height
+export const BAR_AT_MOST = 25 // percent of the height
 const RUSH_AT_MOST = 620 // px at 1470 px, after a rush
 const DARK = 'rgb(18, 49, 77)' // the chosen evening
 
@@ -259,27 +259,20 @@ export async function look(chrome) {
     if (width <= 430) await texts(page, size, 'with a rush and a hold')
     await barFits(page, size, 'with a hold')
   }
-  // The longest sentence stands above the hold: somebody else was faster with the next seat. The
-  // service does not say this here, the walk does, so that nobody has to be faster.
-  const taken = { detail: 'This seat is taken.', code: 'seat_taken' }
-  const headers = { 'access-control-allow-origin': '*' }
-  await page.route(/\/seats\/\d+\/hold$/, (route) =>
-    route.request().method() === 'POST'
-      ? route.fulfill({ status: 409, headers, json: taken })
-      : route.continue(),
-  )
+  // A sentence stands above the hold: no other seat can be chosen now (entry 85). All the other
+  // sentences are measured in bar.mjs.
   await page.getByRole('gridcell', { name: /, free$/ }).last().click()
-  await page.locator('.now').getByText('You still hold').waitFor()
+  await page.locator('.now').getByText('First confirm this seat, or let it go.').waitFor()
   for (const [width, height] of [...PHONES, ...SIDEWAYS]) {
     await page.setViewportSize({ width, height })
-    await barFits(page, `${width} x ${height}`, 'with a hold and a long sentence')
+    await barFits(page, `${width} x ${height}`, 'with a hold and a sentence')
   }
 
   // The texts of the other states, at the size of a common phone.
   const [width, height] = PHONES[1]
   const size = `${width} x ${height}`
   await page.setViewportSize({ width, height })
-  await texts(page, size, 'below a long sentence')
+  await texts(page, size, 'below a sentence')
   await page.locator('.column').getByRole('button', { name: 'Confirm' }).click()
   await page.getByRole('heading', { name: 'Your ticket' }).waitFor()
   await texts(page, size, 'with a ticket')
@@ -298,6 +291,7 @@ export async function look(chrome) {
   // Entry 80. A made-up service: the seat A 2 is booked, and the second evening begins in three
   // seconds. Its list is sent only once, so that this evening stays on the screen.
   let lists = 0
+  const headers = { 'access-control-allow-origin': '*' }
   const other = await visit(...PHONES[0], false, false, async (page) => {
     const answer = (route, json) => route.fulfill({ headers, json })
     await page.route(/\/shows$/, (route) => {
@@ -325,7 +319,9 @@ export async function look(chrome) {
   for (const [width, height] of [...PHONES, ...SIDEWAYS]) {
     await other.setViewportSize({ width, height })
     const said = await other.locator('.stays p').evaluateAll((all) =>
-      all.filter((one) => one.getClientRects().length > 0).map((one) => one.textContent),
+      all
+        .filter((one) => one.getClientRects().length > 0)
+        .map((one) => one.textContent.replaceAll('\u00a0', ' ')), // no line ends at this space
     )
     const good = said.length === 1 && said[0].startsWith('A 2 is booked.')
     rule('f', `${width} x ${height}`, 'the bar after a tap on a booked seat', said.join(' | '), good)
