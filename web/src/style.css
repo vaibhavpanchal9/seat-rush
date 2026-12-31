@@ -344,7 +344,7 @@ button[aria-disabled='true'] {
 /* With a mouse one sees which seat or evening a click would take. A finger has no such moment. */
 @media (hover: hover) {
   .hall .free:hover,
-  .face:hover {
+  .evening input:enabled + .face:hover {
     border-color: var(--text);
   }
 }
@@ -952,7 +952,7 @@ footer {
     padding-top: 5px;
   }
 
-  .stays .news ~ p {
+  .stays .news ~ p:not(.how) {
     display: inline;
   }
 

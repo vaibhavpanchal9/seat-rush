@@ -21,7 +21,7 @@ export async function look(chrome) {
     if (!good) broken.push(`${letter} at ${size}: ${what} ${value}`)
     console.log(`  ${good ? 'ok ' : 'RED'}  ${letter}  ${size.padEnd(10)} ${what}: ${value}`)
   }
-  const visit = async (width, height, phone, asleep) => {
+  const visit = async (width, height, phone, asleep, before) => {
     const context = await chrome.newContext({
       viewport: { width, height },
       isMobile: phone,
@@ -30,6 +30,7 @@ export async function look(chrome) {
     })
     context.setDefaultTimeout(15_000)
     const page = await context.newPage()
+    if (before) await before(page)
     if (asleep) await page.route(`${SERVICE}**`, () => {}) // no answer ever comes
     await page.goto(PAGE)
     if (asleep) return page
@@ -293,6 +294,56 @@ export async function look(chrome) {
   await texts(asleep, size, 'while the service sleeps')
   await asleep.context().close()
   await page.context().close()
+
+  // Entry 80. A made-up service: the seat A 2 is booked, and the second evening begins in three
+  // seconds. Its list is sent only once, so that this evening stays on the screen.
+  let lists = 0
+  const other = await visit(...PHONES[0], false, false, async (page) => {
+    const answer = (route, json) => route.fulfill({ headers, json })
+    await page.route(/\/shows$/, (route) => {
+      lists += 1
+      if (lists > 1) return // no answer
+      const evenings = [1, 2, 3].map((id) => {
+        const starts = Date.now() + (id === 2 ? 3_000 : id * 86_400_000)
+        const starts_at = new Date(starts).toISOString()
+        return { id, title: 'The Evening Show', starts_at, free_seats: 199 }
+      })
+      return answer(route, evenings)
+    })
+    await page.route(/\/shows\/\d+\/seats$/, (route) => {
+      const seats = Array.from({ length: 200 }, (_, n) => ({
+        id: n + 1,
+        row: 'ABCDEFGHIJ'[Math.floor(n / 20)],
+        number: (n % 20) + 1,
+        state: n === 1 ? 'booked' : 'free',
+      }))
+      return answer(route, seats)
+    })
+  })
+  await other.getByRole('gridcell', { name: 'Row A, seat 2, booked' }).click()
+  await other.locator('.now').getByText('A 2 is booked.').waitFor()
+  for (const [width, height] of [...PHONES, ...SIDEWAYS]) {
+    await other.setViewportSize({ width, height })
+    const said = await other.locator('.stays p').evaluateAll((all) =>
+      all.filter((one) => one.getClientRects().length > 0).map((one) => one.textContent),
+    )
+    const good = said.length === 1 && said[0].startsWith('A 2 is booked.')
+    rule('f', `${width} x ${height}`, 'the bar after a tap on a booked seat', said.join(' | '), good)
+  }
+
+  // With a mouse: an evening that one can choose gets a dark border, and one that has begun does not.
+  await other.setViewportSize({ width: 1470, height: 830 })
+  await other.locator('.evening input:disabled').waitFor({ state: 'attached' })
+  const border = async (n) => {
+    const face = other.locator('.face').nth(n)
+    await face.hover()
+    return face.evaluate((one) => getComputedStyle(one).borderTopColor)
+  }
+  const open = await border(2)
+  rule('d', '1470 x 830', 'an evening below the mouse', open, open === DARK)
+  const begun = await border(1)
+  rule('d', '1470 x 830', 'one that has begun, below the mouse', begun, begun !== DARK)
+  await other.context().close()
   await reader.context().close()
   return broken
 }
