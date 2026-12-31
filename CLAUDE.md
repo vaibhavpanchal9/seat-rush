@@ -118,8 +118,9 @@ another name, and ends with `docker compose down --volumes`.
   push to main starts a deploy.
 - When a test decides something, its rule is committed before the test runs.
 - npm runs only in Docker. A new package only when Vaibhav says so.
-- A new setting in `render.yaml` goes live without waiting for CI (entry 55). So main only gets
-  commits that were green on a branch.
+- Auto Sync is off in Render since 31 December 2026 (entry 75). A change of `render.yaml` needs
+  green CI and then a click of Vaibhav on "Manual sync". Main only gets commits that were green on a
+  branch.
 - No test may be skipped. Break a copy on purpose to see that a new test or guard can fail.
 - An error is a new `Problem("code_word")` each time, never one object for all.
 - A step in `app/migrations/versions/` that has been pushed is never changed. A change is a new

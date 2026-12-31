@@ -4,8 +4,10 @@ A small ticket service: many buyers want the same seat at the same moment, and e
 Tests and measurements show that no seat is sold twice, and what each change did to the speed. The
 show and the payment are pretended. The service and its database are real.
 
+Built with Python 3.12, FastAPI, PostgreSQL 16, Redis, React, TypeScript, Docker, GitHub Actions.
+
 **Try it: <https://vaibhavpanchal9.github.io/seat-rush/>.** Click "Start the rush". The free server
-sleeps after 15 quiet minutes and then needs about a minute to wake up.
+sleeps after 15 quiet minutes and needs about a minute to wake up.
 
 ![50 pretend buyers want one seat. Buyer 5 had it after 851 ms, and 49 were told no. The last answer came after 1,743 ms.](docs/rush.png)
 
@@ -20,7 +22,7 @@ sleeps after 15 quiet minutes and then needs about a minute to wake up.
 | 3 | A request that is sent twice books once | 5 equal requests at the same moment: 1 payment, 1 booking | `test_same_key_at_the_same_moment` in [tests/test_booking.py](tests/test_booking.py) |
 | 4 | The effect of each change on the speed is shown, also when it is bad | from 77.8 times as many requests to 10.5 percent fewer | [The table below](#what-each-change-did-to-the-speed), made by a script |
 | 5 | The service stays correct when Redis is down | Redis stopped in the middle of a sale: 2,500 of 2,500 bookings, 0 errors | [limits.txt](results/limits.txt) |
-| 6 | A commit with a failing test does not go live | tried once: asked 43 times in 21.0 minutes, 0 answers named it | [deploys.txt](results/deploys.txt), and [the exception](#how-a-commit-goes-live) |
+| 6 | A commit with a failing test does not go live | tried once, on one day: asked 43 times in 21.0 minutes, 0 answers named it | [deploys.txt](results/deploys.txt), and [how a commit goes live](#how-a-commit-goes-live) |
 
 ## One seat, one winner
 
@@ -28,7 +30,7 @@ sleeps after 15 quiet minutes and then needs about a minute to wake up.
 can both read "free" before one of them writes. In 100 of 100 races, more than one buyer was told
 that the seat is theirs ([race_simple.txt](results/race_simple.txt)).
 
-**The fix.** Look and change in one single step. This is the statement, shortened:
+**The fix.** Look and change in one single step. Shortened:
 
 ```sql
 UPDATE seats
@@ -45,7 +47,7 @@ Only one buyer at a time can change a row. The second one waits, and then Postgr
 Locking the row first was just as correct. The two were less than 10 percent apart, so the one with
 fewer steps won, by a rule written before.
 
-**The last guard.** Even if this code were wrong, a `UNIQUE` rule in the database refuses a second
+**The last guard.** If this code were wrong, a `UNIQUE` rule in the database refuses a second
 booking of the same seat.
 
 ## How it is built
@@ -79,16 +81,16 @@ confirm. **Browsing** only loads the map.
 
 | The change | The test | Before | After | In words |
 |---|---|---|---|---|
+| A copy of the seat map for one second | Browsing | 67.6 per second | 5,263.9 per second | 77.8 times as many |
+| A copy of the seat map for one second | The sale | 138.7 per second | 1,140.9 per second | 8.2 times as many |
+| Limits | One normal hold beside a greedy client, middle time | 55.4 ms | 8.2 ms | without limits 6.7 times as long. Without the greedy client it is 8.3 ms |
+| Limits | The rush | 855.3 per second | 765.2 per second | the price: 10.5 percent fewer |
+| The log, the time limits and all later parts | The rush | 744.0 per second | 667.0 per second | slower: 10.4 percent fewer |
+| The log, the time limits and all later parts | The sale | 1,018.7 per second | 929.5 per second | no clear difference (8.8 percent fewer) |
+| The log, the time limits and all later parts | Browsing | 4,848.9 per second | 4,708.4 per second | no clear difference (2.9 percent fewer) |
 | 15 kept database connections, not 5 and up to 10 extra | The rush | 824.7 per second | 836.6 per second | no clear difference (1.4 percent more) |
 | 15 kept database connections, not 5 and up to 10 extra | The sale | 168.7 per second | 161.3 per second | no clear difference (4.3 percent fewer) |
 | 15 kept database connections, not 5 and up to 10 extra | Browsing | 69.4 per second | 64.0 per second | no clear difference (7.8 percent fewer) |
-| A copy of the seat map for one second | The sale | 138.7 per second | 1,140.9 per second | 8.2 times as many |
-| A copy of the seat map for one second | Browsing | 67.6 per second | 5,263.9 per second | 77.8 times as many |
-| Limits | The rush | 855.3 per second | 765.2 per second | the price: 10.5 percent fewer |
-| Limits | One normal hold beside a greedy client, middle time | 55.4 ms | 8.2 ms | without limits 6.7 times as long. Without the greedy client it is 8.3 ms |
-| Everything that came after stage 4 | The rush | 744.0 per second | 667.0 per second | slower: 10.4 percent fewer |
-| Everything that came after stage 4 | The sale | 1,018.7 per second | 929.5 per second | no clear difference (8.8 percent fewer) |
-| Everything that came after stage 4 | Browsing | 4,848.9 per second | 4,708.4 per second | no clear difference (2.9 percent fewer) |
 
 All 74 load runs together had 2,282,339 requests and 49,520 bookings, with no wrong answer and no
 seat sold twice.
@@ -96,8 +98,8 @@ seat sold twice.
 <!-- The end of what load/table.py makes. -->
 
 How to read it: compare only the two numbers of one row. "No clear difference" means less than 10
-percent, or not in all three rounds. The last three rows are the price of the log, the time limits,
-`/metrics` and the rush: the new service was slower in all nine pairs.
+percent, or not in all three rounds. The later parts are also `/metrics` and the rush. With them the
+service was slower in all nine pairs.
 
 Everything ran on one laptop, with a hall of 5,000 seats. The live server is much slower, and with
 200 seats the copy helps less. The method and all runs: [docs/load.md](docs/load.md).
@@ -121,10 +123,10 @@ Each of them had exactly one winner. The slowest live one was the first after a 
   server is asked from outside. A review found the cause, it was proven, and the trial was repeated
   with the same rule ([entry 65](docs/decisions.md)).
 - **A white page behind 79 green tests.** After "Sign up" the whole page went white in a real
-  Chrome. The pretended browser of the tests lacked one function. It was found before it went live.
-  Now CI also walks through the page in a real Chrome ([entry 59](docs/decisions.md)).
-- **A deploy that did not wait for CI.** Render began to deploy a commit with a new setting while
-  its tests were still running. They were green in the end ([entry 55](docs/decisions.md)).
+  Chrome. The pretended browser of the tests lacked one function. It never was live. Now CI also
+  walks through it in a real Chrome ([entry 59](docs/decisions.md)).
+- **A deploy that did not wait for CI.** Render began to deploy a new setting while the tests were
+  still running. They were green in the end ([entry 55](docs/decisions.md)).
 
 ## How a commit goes live
 
@@ -132,9 +134,10 @@ Work happens on a branch. Main only moves to a commit that was green there. Then
 and all tests, the page, and the walk in a real Chrome. When all are green, the page and the service
 go live by themselves.
 
-**The exception:** a change of [render.yaml](render.yaml), the file with the settings of the server,
-is deployed at once and does not wait for CI. So "a commit goes live only after its tests were
-green" is not the whole truth. The trial with a failing test was one commit on one day.
+**One file is different:** [render.yaml](render.yaml), with the settings of the server. Until 31
+December 2026 a change of it was deployed at once and did not wait for CI. Since then Auto Sync is
+off in Render, and such a change needs green CI and then a click by hand. Nobody has tried such a
+change since.
 
 ## Run it and its tests
 
@@ -180,4 +183,4 @@ The page is then at <http://127.0.0.1:8020>, and all addresses of the service ar
 - [docs/api.md](docs/api.md): all addresses, errors and limits
 - [docs/safety.md](docs/safety.md), [docs/runbook.md](docs/runbook.md): what is protected, and what
   to do when something breaks
-- [SPEC.md](SPEC.md): the plan from the first day
+- [SPEC.md](SPEC.md): the plan, with its changes

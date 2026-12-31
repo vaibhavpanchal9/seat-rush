@@ -251,6 +251,33 @@ def test_the_rush_in_the_readme():
     assert rows[0][0] == whole  # "the slowest live one was the first after a start"
 
 
+def test_the_tools_are_named_at_the_top():
+    software = read_runs("stages")[0]["software"]
+    python = ".".join(software["Python"].split(".")[:2])
+    postgres = software["Postgres"].split(".")[0]
+    assert (
+        f"Built with Python {python}, FastAPI, PostgreSQL {postgres}, Redis, React, TypeScript, "
+        "Docker, GitHub Actions. **Try it:"
+    ) in README
+
+
+def test_the_table_begins_with_the_biggest_effect():
+    rows = [line.split(" | ") for line in table().splitlines() if line.startswith("| ")][1:]
+    changes = list(dict.fromkeys(row[0].removeprefix("| ") for row in rows))
+    assert changes == [
+        "A copy of the seat map for one second",
+        "Limits",
+        "The log, the time limits and all later parts",
+        "15 kept database connections, not 5 and up to 10 extra",
+    ]
+    assert "77.8 times" in rows[0][-1]
+
+
+def test_the_readme_says_how_a_change_of_the_settings_goes_live():
+    assert "Until 31 December 2026 a change of it was deployed at once and did not wait" in README
+    assert "such a change needs green CI and then a click by hand. Nobody has tried" in README
+
+
 # --- docs/api.md and docs/load.md -----------------------------------------------------------------
 
 

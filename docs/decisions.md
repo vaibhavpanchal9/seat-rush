@@ -2016,3 +2016,23 @@ runbook has the steps for a Render without Auto Sync.
 
 **What this does not show.** The fresh copy ran on the same Mac, where Docker had most layers of the
 images already. And the checking script did not run on the live tables: only Vaibhav runs it.
+
+## 75. Auto Sync is off, and the README after the review (31 December 2026)
+
+**A change of `render.yaml` does not go live by itself any more.** Vaibhav switched off Auto Sync in
+Render today at about 13:00 Indian time (Blueprint, Settings). The deploy of `96f2a9d` at 14:03 came
+by itself after green CI. So normal deploys do not need Auto Sync. Entry 73 says that a change of
+this file goes live without waiting for CI. That was true until today. From now on such a change
+needs green CI and then a click on "Manual sync".
+
+**So the box "CI is green, and it is the only way onto the live service"** in part 11 of the plan
+has its tick. Two clicks by hand do not wait for CI: "Manual Deploy" and "Manual sync". A rollback
+is a click too, but it only brings back a version that was live before.
+
+**What this does not show.** Nobody has changed `render.yaml` since then. So it was not tried if
+Render really leaves such a change alone, or what "Manual sync" does.
+
+**The README** names its tools at the top. The table of the speed begins with the biggest effect.
+"Everything that came after stage 4" said nothing to a stranger and is now "The log, the time limits
+and all later parts". `docs/load.md` says what stage 4 was. The plan is no longer called "the plan
+from the first day", because it changed on the way.

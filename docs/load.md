@@ -44,7 +44,12 @@ The big hall has 5,000 seats and exists only for these runs.
 | 5 or 15 kept database connections, and logging in | 21 | [load_connections.txt](../results/load_connections.txt) | [results/load](../results/load) | 24 to 26 |
 | A copy of the seat map: none, in Redis, in memory | 18 | [seat_map.txt](../results/seat_map.txt) | [results/seat_map](../results/seat_map) | 28, 29 |
 | The limits: a greedy client, their price, and Redis that goes away | 17 | [limits.txt](../results/limits.txt) | [results/limits](../results/limits) | 30 to 32 |
-| The end of stage 4 against the live service | 18 | [stages.txt](../results/stages.txt) | [results/stages](../results/stages) | 70, 71 |
+| The service before and after its log, its time limits and all later parts | 18 | [stages.txt](../results/stages.txt) | [results/stages](../results/stages) | 70, 71 |
+
+**Stage 4** was the part of the plan in which the service got its speed and its limits: the kept
+connections, the copy of the seat map, and the counting in Redis. The last series compares the end
+of it with the finished service. In between came the log, the time limits for Postgres, one shape
+for errors, `/metrics`, letting go, my bookings and the rush.
 
 The table in the [README](../README.md#what-each-change-did-to-the-speed) is made from these files
 by [load/table.py](../load/table.py). How to read it:
@@ -76,14 +81,14 @@ processor, 20 times in a row, while a visitor asked for seat maps. The rule was 
 | a request from outside | 50 | 3.10 s | 2.18 s | kept |
 
 **Why there are two kinds.** In the first three trials Docker started a program inside the container
-every 10 seconds, only to ask if the service is healthy. That program was paid from the same tenth of
-a processor. The live server is asked from outside. So the trial was repeated without that program,
-with the same rule and again from 50 buyers down. The proof is in entry 65. The files are
+every 10 seconds, only to ask if the service is healthy. That program was paid from the same tenth
+of a processor. The live server is asked from outside. So the trial was repeated without that
+program, with the same rule and again from 50 buyers down. The proof is in entry 65. The files are
 [rush_50.txt](../results/rush_50.txt), [rush_40.txt](../results/rush_40.txt),
 [rush_30.txt](../results/rush_30.txt) and [rush_50_outside.txt](../results/rush_50_outside.txt).
 
-**On the live server** the page was opened on 31 December 2026, and the rush was started three times.
-Each time exactly one of the 50 got the seat, and nobody was without an answer:
+**On the live server** the page was opened on 31 December 2026, and the rush was started three
+times. Each time exactly one of the 50 got the seat, and nobody was without an answer:
 
 | Rush | The winner had the seat | Last answer | From the click to the answer | Slowest map |
 |---|---|---|---|---|
@@ -117,8 +122,8 @@ One load run that does not count. It shows its numbers and writes no file:
 
 ## What this does not show
 
-- How many requests per second the live service can answer. No load goes there. The live server has a
-  tenth of a processor, so it is much slower.
+- How many requests per second the live service can answer. No load goes there. The live server has
+  a tenth of a processor, so it is much slower.
 - Buyers who think between two clicks. Except beside the greedy client, everybody asks again as soon
   as the answer is there, so most of the waiting time is waiting in line.
 - Many shows at the same time, or two copies of the service.

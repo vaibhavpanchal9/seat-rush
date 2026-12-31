@@ -96,15 +96,14 @@ A commit with red CI does not go live. This is for a commit that is green and st
      them off.
 - **If a green commit does not go live:** Render waits for all jobs of CI, also for the one that
   brings the page to GitHub Pages and for the walk in a real browser. A new version of Chrome can
-  turn the walk red without a change of ours. Start a failed job again on GitHub. If it is urgent, click
-  "Manual Deploy" in Render.
-- **If a commit goes live before CI is green:** a change of `render.yaml` does that (entries 55 and
-  59 of the log). So such a commit must be green on a branch first.
+  turn the walk red without a change of ours. Start a failed job again on GitHub. If it is urgent,
+  click "Manual Deploy" in Render.
 - **After a change of `render.yaml`:** first green CI on main, then Vaibhav clicks "Manual sync" on
-  the page of the Blueprint in Render. This holds once Auto Sync is off there (Blueprint, Settings,
-  Auto Sync: No). As long as it is on, Render deploys such a change at once, without waiting for CI.
-  Without the sync the new setting is not there, although the new code can be live already. Not tried
-  yet.
+  the page of the Blueprint in Render. Auto Sync is off there since 31 December 2026 (Blueprint,
+  Settings). Before, Render deployed such a change at once, without waiting for CI (entries 55 and
+  59 of the log). Without the click the new setting is not there, although the new code can be live
+  already. Nobody has tried such a change since.
+- **Two clicks do not wait for CI:** "Manual Deploy" and "Manual sync". So look at CI before.
 - **Three traps:**
   - **A new table step.** If the bad version brought one, the old version does not start: "Can't
     locate revision identified by ...". Then a rollback is not possible. Repair it with a new

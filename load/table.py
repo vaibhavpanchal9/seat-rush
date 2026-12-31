@@ -66,18 +66,18 @@ def table() -> str:
     everything = connections + seat_map + limits + stages
     pool = "15 kept database connections, not 5 and up to 10 extra"
     copy = "A copy of the seat map for one second"
-    later = "Everything that came after stage 4"
-    rows = [
-        speed_row(pool, "The rush", *pair(connections, "rush", "A", "B")),
-        speed_row(pool, "The sale", *pair(connections, "sale", "A", "B")),
-        speed_row(pool, "Browsing", *pair(connections, "browse", "A", "B")),
-        speed_row(copy, "The sale", *pair(seat_map, "sale", "A", "M")),
+    later = "The log, the time limits and all later parts"
+    rows = [  # the biggest effect first
         speed_row(copy, "Browsing", *pair(seat_map, "browse", "A", "M")),
-        speed_row("Limits", "The rush", *pair(limits, "rush", "O", "H"), price=True),
+        speed_row(copy, "The sale", *pair(seat_map, "sale", "A", "M")),
         greedy_row(limits),
+        speed_row("Limits", "The rush", *pair(limits, "rush", "O", "H"), price=True),
         speed_row(later, "The rush", *pair(stages, "rush", "old", "new")),
         speed_row(later, "The sale", *pair(stages, "sale", "old", "new")),
         speed_row(later, "Browsing", *pair(stages, "browse", "old", "new")),
+        speed_row(pool, "The rush", *pair(connections, "rush", "A", "B")),
+        speed_row(pool, "The sale", *pair(connections, "sale", "A", "B")),
+        speed_row(pool, "Browsing", *pair(connections, "browse", "A", "B")),
     ]
     requests = sum(run["requests"] for run in everything)
     bookings = sum(run["bookings"] for run in everything)
