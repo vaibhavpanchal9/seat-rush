@@ -2,6 +2,7 @@
 # Each of these writes one file into results/:
 #   ./race/run.sh simple   100 races with the simple hold and its mistake: race_simple.txt
 #   ./race/run.sh fixes    100 races each with fix A and fix B:            race_fixes.txt
+#   ./race/run.sh orders   three seats at once, three ways, and a crowd:   race_orders.txt
 #   ./race/run.sh big      200 and 1,000 buyers through the real service: big_runs.txt
 #
 # The container knows neither the commit nor the machine, so this script tells it.
@@ -11,9 +12,10 @@ cd "$(dirname "$0")/.."
 case "${1:-}" in
   simple) MODULE=race.simple ;;
   fixes) MODULE=race.compare ;;
+  orders) MODULE=race.orders ;;
   big) MODULE=race.big ;;
   *)
-    echo "Say which one: ./race/run.sh simple | fixes | big" >&2
+    echo "Say which one: ./race/run.sh simple | fixes | orders | big" >&2
     exit 1
     ;;
 esac

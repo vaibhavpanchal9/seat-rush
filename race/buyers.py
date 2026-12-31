@@ -49,9 +49,9 @@ def buyers_inside(engine: Engine) -> int:
         return connection.scalar(question, {"name": NAME})
 
 
-def wait_until_all_are_inside(engine: Engine) -> int:
+def wait_until_all_are_inside(engine: Engine, all_of_them: int = BUYERS) -> int:
     end = monotonic() + LONGEST_WAIT
-    while (inside := buyers_inside(engine)) < BUYERS and monotonic() < end:
+    while (inside := buyers_inside(engine)) < all_of_them and monotonic() < end:
         sleep(0.01)
     return inside
 
