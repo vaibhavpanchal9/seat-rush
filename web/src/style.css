@@ -1011,8 +1011,14 @@ footer {
     display: none;
   }
 
+  /* So also the widest six names fit into one line, and beside them the day. */
+  .stays .several {
+    font-size: 18px;
+  }
+
   .stays .elsewhere .several {
-    font-size: 16px; /* six names and the day fit into one line */
+    margin-right: 2px;
+    font-size: 15px;
   }
 
   .stays button {

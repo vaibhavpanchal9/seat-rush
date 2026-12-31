@@ -356,9 +356,10 @@ export class Buyer {
     this.begin('letting go', { news: null })
     const answer = await this.giveBack(hold, { until: hold.ends, alsoAfterErrors: true })
     if (this.gone) return
+    const one = hold.places.length === 1
     if (answer.kind === 'good') {
       this.end({ hold: null })
-      const they = hold.places.length === 1 ? 'It is' : 'They are'
+      const they = one ? 'It is' : 'They are'
       return this.tell(`You let ${seatNames(hold.places)} go. ${they} free again.`)
     }
     if (isLoginEnded(answer)) {
@@ -367,8 +368,9 @@ export class Buyer {
       return this.loginHasEnded()
     }
     if (isCode(answer, 'booking_is_final')) return this.lookForBooking(hold)
+    // The time stands below this sentence. A longer one does not fit into the bar of a phone.
     this.end({})
-    this.tell(`${silence()} When the two minutes are over, ${theyAre(hold.places)} free again.`)
+    this.tell(`No answer. After this time ${one ? 'it is' : 'they are'} free.`)
   }
 
   // --- Who is buying -----------------------------------------------------------------------------

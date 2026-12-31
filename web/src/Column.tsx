@@ -58,8 +58,7 @@ export function Column({ buyer, state, shown }: PropsOfSeats) {
         )}
         {view === 'who' && (
           <>
-            <Seats places={wanted} shown={shown} />
-            <p className="more">{MORE}</p>
+            <Seats places={wanted} shown={shown} /> <p className="more">{MORE}</p>
             <WhoIsBuying buyer={buyer} state={state} />
           </>
         )}

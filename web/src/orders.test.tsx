@@ -335,6 +335,21 @@ test('nobody can log in as a guest again, so the seats of a guest are not chosen
   expect(chosen()).toEqual([])
 })
 
+test('no answer to "Let go": the seats are held until their time is over', async () => {
+  await logIn()
+  await choose('A11', 'B13')
+  await push('Hold 2 seats')
+  service.letGo = nobody
+  await push('Let go')
+  await pass(4 * SECOND)
+  expect(now()).toContain('No answer yet. The page asks again by itself.')
+  await pass(112 * SECOND)
+  expect(now()).toContain('No answer. After this time they are free.')
+  expect(now()).toContain('Held for 0:04')
+  await pass(4 * SECOND)
+  expect(now()).toContain('Your two minutes are over. A 11 and B 13 are free again.')
+})
+
 test('the login ends at "Let go": later the old order goes first', async () => {
   await logIn()
   await choose('A11', 'B13')
