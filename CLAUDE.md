@@ -1,20 +1,35 @@
 # seat-rush
 
 A small ticket service for one show. Many buyers want the same seat at the same moment, and exactly
-one of them may get it. The plan is `SPEC.md`: what is in, what is out, the stages with their dates,
+one of them may get it. Version 2.0 is being built: a buyer can hold up to 6 seats of one evening
+together and pays once. The plan is `SPEC.md`: what is in, what is out, the stages with their dates,
 and the order of cutting (part 9). Every decision is in `docs/decisions.md`.
 
 ## Where the work stands
 
-All stages, 0 to 7, are done and live. This is version 1.0, with the tag v1.0 (entry 77). Since 27
-December 2026 the service is live at https://seat-rush.onrender.com. Buyers can make an account
-there, hold a seat and confirm the hold. The checking script was green on the live tables on 27, 30
-and 31 December. Stage 4 measured the load on the laptop: 15 kept database connections (entry 26), a
-copy of the seat map for one second (entry 29), and limits that go on counting without Redis
-(entries 30 to 33). The limit for an address was tested live (entry 34), and ten buyers used the
-live service for a minute (entry 35). Stage 5 brought letting a hold go, my bookings, one shape for
-errors, time limits for Postgres, the JSON log and `/metrics` (entries 37 to 45). A commit with a
-failing test did not go live, and one rollback was tried (entry 46). Stage 6 is the page. The page
+**Version 2.0, several seats in one order, has three parts** (end of part 6 of the plan). Part 1,
+the service, is done on the branch `orders`, with its tests, its race and its documents (entries 82
+and 83). Nothing of it is live. Main and the live service are still version 1.1. Open are part 2,
+the page and then the README, and part 3, going live. Until then:
+
+- `./check-live.sh` runs only from main. The checking script of `orders` needs the new tables, and
+  the live database does not have them yet.
+- In part 3 the commit `8dc5f43`, which has only the table step, goes live alone, and the rest after
+  it. Otherwise no rollback is possible (runbook).
+- Whoever goes back from `orders` to main in this folder needs `docker compose down --volumes`
+  first. The old code does not start with the newer tables.
+- `app/` has changed, and its speed was not measured again. The speed in the README was measured
+  with the `app/` of version 1.0.
+
+**Version 1.0 and 1.1.** All stages, 0 to 7, are done and live. Version 1.0 has the tag v1.0 (entry
+77). Since 27 December 2026 the service is live at https://seat-rush.onrender.com. Buyers can make
+an account there, hold a seat and confirm the hold. The checking script was green on the live tables
+on 27, 30 and 31 December. Stage 4 measured the load on the laptop: 15 kept database connections
+(entry 26), a copy of the seat map for one second (entry 29), and limits that go on counting without
+Redis (entries 30 to 33). The limit for an address was tested live (entry 34), and ten buyers used
+the live service for a minute (entry 35). Stage 5 brought letting a hold go, my bookings, one shape
+for errors, time limits for Postgres, the JSON log and `/metrics` (entries 37 to 45). A commit with
+a failing test did not go live, and one rollback was tried (entry 46). Stage 6 is the page. The page
 is at https://vaibhavpanchal9.github.io/seat-rush/. Its first screen shows the evenings and the
 seats (entries 48 to 54). One can book a seat there, as a guest or with an account (entries 56 to
 59). The rush with 50 pretend buyers stands at the top of the page, every state has a plain
@@ -27,12 +42,12 @@ change of `app/` the speed in the README belongs to version 1.0 only. What stays
 bar and the rush box are repaired (entries 78 to 80). It is live since 31 December 2026, Vaibhav
 looked at it on a phone, and it has the tag v1.1 (entry 81).
 
-Built so far: the six tables with their Alembic step, the seeds for both halls, reading (`/shows`,
-one show, its seats), compressed answers, the start as one process, accounts, the checking script,
-the races with the simple hold and with two fixes, holding, confirming, the big runs over HTTP, the
-load runs, the limits, letting go, my bookings, and what stage 5 brought. `render.yaml` describes
-the live service. Render deploys every push to main after its CI run is green, also if only
-documents changed.
+Built so far: the seven tables with their two Alembic steps, the seeds for both halls, reading
+(`/shows`, one show, its seats), compressed answers, the start as one process, accounts, the
+checking script, the races with the simple hold and with two fixes, holding, confirming, the big
+runs over HTTP, the load runs, the limits, letting go, my bookings, what stage 5 brought, and the
+three addresses for an order with their race. `render.yaml` describes the live service. Render
+deploys every push to main after its CI run is green, also if only documents changed.
 
 CI runs lint and all tests on every push of every branch. Then it starts the live image and asks
 `/health` and `/shows`. A second job checks and builds the page. A third one walks
@@ -54,6 +69,7 @@ waits for all four.
 | Asking Redis without waiting long | `app/redis_client.py` |
 | Accounts: password, token, the three addresses | `app/accounts.py` |
 | Holding, confirming and letting go: here it is decided who gets a seat | `app/booking.py` |
+| Several seats in one order: holding, confirming and letting go, all or none | `app/orders.py` |
 | My bookings | `app/bookings.py` |
 | The rush: pretend buyers, one seat, one winner | `app/rush.py` |
 | All errors with their code words | `app/errors.py` |
@@ -61,8 +77,9 @@ waits for all four.
 | `/metrics` | `app/metrics.py` |
 | The names of all settings. A test compares them with `app/` | `.env.example` |
 | The pretend payment | `app/payment.py` |
-| The checking script | `app/check.py` |
+| The checking script, with 15 rules | `app/check.py` |
 | The simple hold with its mistake, fix A, the races and the big runs. Not in the live image | `race/` |
+| Two ways to hold several seats that go wrong, and their race against the service | `race/order_ways.py`, `race/orders.py` |
 | What they wrote. Tests hold the README and `docs/` to these files | `results/` |
 | The load runs: k6 scripts, their fixed work, the reset, the report. Not in the live image | `load/` |
 | Which pages may read the answers | `app/pages.py` |
@@ -95,7 +112,7 @@ Everything runs in Docker. Nothing uses the Python of the computer.
 | Only the measured rules for the look, with every number | `./walk/run.sh look` |
 | The trial of the rush with a tenth of a processor. Commit first | `./load/rush_trial.sh` |
 | Only some tests | `docker compose run --rm test pytest -k health` |
-| The races and the big runs. Each writes one file into `results/`. Commit first | `./race/run.sh simple`, `fixes` or `big` |
+| The races and the big runs. Each writes one file into `results/`. Commit first | `./race/run.sh simple`, `fixes`, `orders` or `big` |
 | One load run that does not count. It writes no file | `./load/run.sh try rush H` |
 | How Postgres runs the statements that matter | `COMMIT=$(git rev-parse --short HEAD) docker compose run --rm race python -m load.explain > results/explain.txt` |
 | All measured load runs. Only when Vaibhav says so, with the charger in. Commit first | `./load/run.sh all` |
@@ -129,6 +146,7 @@ another name, and ends with `docker compose down --volumes`.
   branch.
 - No test may be skipped. Break a copy on purpose to see that a new test or guard can fail.
 - An error is a new `Problem("code_word")` each time, never one object for all.
+- Code that locks the rows of several seats begins with the smallest number (entry 82).
 - A step in `app/migrations/versions/` that has been pushed is never changed. A change is a new
   step.
 - A link check compares addresses as text and asks nobody (entry 80).

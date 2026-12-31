@@ -1,7 +1,7 @@
 # Seat booking under load: the plan
 
 Repository: `seat-rush`.
-Agreed on Saturday 26 December 2026, before the first line of code. When the plan changes, the change and its reason go into `docs/decisions.md`, and this file is brought up to date. The first changes came on the evening of the same day, after a review: entry 6 of the log.
+Agreed on Saturday 26 December 2026, before the first line of code. When the plan changes, the change and its reason go into `docs/decisions.md`, and this file is brought up to date. The first changes came on the evening of the same day, after a review: entry 6 of the log. The biggest one came on 31 December 2026, after version 1.1: version 2.0, in which a buyer can hold several seats together (entry 82, and the end of part 6).
 
 ---
 
@@ -30,6 +30,7 @@ Every claim in the README comes from this table. A claim without its proof is no
 | 4 | The effect of each change on the speed is measured and shown, also when it is small or bad. | Load runs before and after, saved as files. The README's table is built from those files by a script. |
 | 5 | The service stays correct when Redis is down. | A drill: Redis is stopped in the middle of a load run. |
 | 6 | A commit with a failing test never reaches the live service. | Shown once on purpose, and written down. |
+| 7 | Version 2.0: of up to six seats a buyer gets all or none, and two orders never wait for each other at the same time. | Two buyers want the same three seats from two sides. Three ways to hold them are raced 100 times each, and only a way that is right in every race may go into the service. Then 100 races with 50 buyers. |
 
 Numbers are never estimated and never rounded in our favour. Before a test decides something, its rule goes into `docs/decisions.md` and is committed.
 
@@ -49,6 +50,7 @@ Numbers are never estimated and never rounded in our favour. Before a test decid
 | F6 | See my bookings. | 5 |
 | F7 | Get a clear answer when something does not work: seat taken, hold ended, no seat free, slow down. | 3, 4, 6 |
 | F8 | On the page: watch "the rush". 50 pretend buyers go for one seat at the same moment, and one wins. | 6 |
+| F9 | Hold up to 6 seats of one evening together, all or none, and pay once. | 2.0 |
 
 ### What works behind the scenes
 
@@ -65,7 +67,7 @@ Numbers are never estimated and never rounded in our favour. Before a test decid
 
 ### What is stored about a buyer
 
-The name they choose, a hash of the password, the moment when the account was made, their holds and their bookings. For the limits, their internet address is kept for a short time, in Redis or in the memory of the service, and then forgotten. Nothing else. The README says this too.
+The name they choose, a hash of the password, the moment when the account was made, their holds and their bookings, and since version 2.0 their orders. For the limits, their internet address is kept for a short time, in Redis or in the memory of the service, and then forgotten. Nothing else. The README says this too, and it names the orders when the page can make them.
 
 ### What is out
 
@@ -73,10 +75,10 @@ The README will say each of these plainly.
 
 - Real payments, card numbers, refunds. The page never asks for card details.
 - Giving a booked seat back. A booking is final.
-- A cap on how many seats one buyer may book.
+- A cap on how many seats one buyer may book. An order has at most 6 seats, but a buyer can make several orders.
+- Changing an order. A buyer lets it go and makes a new one.
 - E-mail, password reset.
 - A screen to create shows. Shows come from a seed script.
-- Holding several seats in one go. One hold is one seat.
 - A waiting list, or a queue in front of the sale.
 - Live updates by WebSocket. The page asks again every few seconds.
 - A background worker, several copies of the service, several regions.
@@ -110,6 +112,16 @@ Step 4 needs both, the lock and the "booked" in the seat's row. A hold can end w
 
 With a real payment, step 4 would have to be different: no row may stay locked while a bank answers. There the hold would first be made longer. This is not built.
 
+### How an order of several seats goes (version 2.0)
+
+1. The page makes a number for the order and sends it together with the seats. If the answer gets lost, it sends the same request again, and that is still one order.
+2. In one transaction the service locks the rows of all these seats, the smallest number first, and then looks at them. If all are free, every seat gets a hold of its own, and all of these end at the same moment. If one is taken, nothing is held, and the answer names the taken seats.
+3. The buyer confirms once. In one transaction the service locks the same rows in the same order, checks all holds, takes one pretend payment, and writes a booking and "booked" for every seat.
+
+Why the smallest number first: one order has locked seat 1 and wants seat 3, and another one has locked seat 3 and wants seat 1. Then both wait for each other, and neither can go on. This is called a deadlock. If everybody begins with the smallest number, it cannot happen.
+
+Every seat keeps a hold and a booking of its own. So the rules of version 1.0 stay true for each seat.
+
 ### Five choices that are fixed from the start
 
 1. **Postgres decides who gets a seat. Redis never does.** The seat map may be a second old. The hold itself is always decided in Postgres.
@@ -136,6 +148,8 @@ Sundays are off: 27 December and 3 January.
 | 7 | Tue 5 Jan, afternoon | Write-up and the tag v1.0. | Every number in the README traces to a file. |
 
 There is no spare day. Part 9 says what is cut first when a stage runs over.
+
+All stages were done by 31 December 2026. Version 2.0 is not in this table. Its three parts are at the end of part 6.
 
 ---
 
@@ -297,6 +311,20 @@ A task that moves to another day keeps its number. So 3.3 is done on Monday, 3.9
 
 ---
 
+### Version 2.0. Several seats in one order (from Thu 31 Dec)
+
+**Goal:** a buyer holds up to 6 seats of one evening together and pays once. Why this came in is in entry 82 of the log.
+
+| Part | What |
+|---|---|
+| 1 | The service, on the branch `orders`. First the rules of the race, committed before any code. Then the table step in a commit of its own, the three addresses with their tests, the race, and the documents (entry 83). Nothing goes live. |
+| 2 | The page: choose several seats, and pay once. After that the README, which says nothing about orders until the page can do it. |
+| 3 | Going live. The commit with only the table step has to be live before the rest, so that a rollback stays possible (runbook). |
+
+**Part 1 is done when** the way of the service is right in 100 of 100 races, the crowd is right in 100 of 100 races, and CI is green on the branch. The tasks of the parts 2 and 3 are written down when they begin.
+
+---
+
 ## 7. What was corrected before the first line of code
 
 The first plan was read once more on 26 December. These places were wrong or missing.
@@ -360,7 +388,7 @@ A cut is written into the log with its reason, and the README says what is missi
 
 ## 11. Done means
 
-A box is ticked only with its proof. Looked at on 31 December 2026 (entries 74 to 77 of the log).
+This is the list of version 1.0. A box is ticked only with its proof. Looked at on 31 December 2026 (entries 74 to 77 of the log).
 
 - [x] All six claims of part 2 are proven, each by a file or a test that a reader can run. *Proof: the table at the top of the README. Claim 6 was shown once, on one day.*
 - [x] The live page books a seat from a phone. *Proof: Vaibhav booked a seat on an Android phone and saw the ticket, by hand, once, on 31 December 2026 (entry 76). No file shows it.*
@@ -393,8 +421,10 @@ These limits can change. They are checked again on the day the accounts are made
 |---|---|
 | Race | Two requests that arrive so close together that each acts on what it saw before the other one wrote. |
 | Hold | A seat kept for one buyer for a short time, before it is paid. |
+| Order | Up to six seats of one evening that are held together and paid once. |
 | Transaction | Several changes to the database that happen together or not at all. |
 | Row lock | The database lets only one request change a row until that request is finished. |
+| Deadlock | Two transactions wait for each other, so neither can go on. Postgres notices it after a second and ends one of them with an error. |
 | UNIQUE rule | A rule inside the database: this value may exist only once. |
 | Idempotent | Doing it twice has the same result as doing it once. |
 | Migration | One numbered step that changes the tables. |
@@ -421,3 +451,7 @@ Decided on 26 December:
 Decided on 30 December:
 
 5. **The look of the page:** the bright counter, chosen from three pictures (entry 50 of the log).
+
+Decided on 31 December:
+
+6. **Several seats:** an order has up to 6 seats of one evening, all are held or none, and one payment books them all (entry 82 of the log).

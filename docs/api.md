@@ -4,6 +4,9 @@ The live service is at `https://seat-rush.onrender.com`, and in Docker at `http:
 Both have the page `/docs`, where one can try every address. "Entry" means an entry in the
 [log](decisions.md).
 
+**This is the list of version 2.0, and the live service still runs version 1.1** (31 December 2026).
+Not live yet: the three addresses with `/orders`, their errors, and `order_id` in `/me/bookings`.
+
 The free server sleeps after 15 minutes without a request. The first request after such a pause
 takes about a minute, or gets the error 502. Then ask again.
 
@@ -35,7 +38,7 @@ good for one hour. Both take a `name` and a `password`. `GET /me` says who is lo
 travels in the header `Authorization: Bearer ...`.
 
 Take a made-up name. The service stores the name, a hash of the password, when the account was made,
-and the holds and bookings of this buyer.
+and the holds, orders and bookings of this buyer.
 
 ## Holding and booking
 
@@ -46,10 +49,26 @@ These need the token.
 | `POST /seats/{id}/hold` | The seat is held for two minutes. The answer says how many seconds are left. Who holds it already gets the same hold back, with the same end. 409 if it is taken, 410 if its evening has begun. |
 | `POST /holds/{id}/confirm` with a header `Idempotency-Key` | A pretend payment, and the seat is booked. The same request with the same key pays and books only once. 410 if the hold has ended. |
 | `DELETE /holds/{id}` | The hold is let go, and the seat is free at once. The same request twice does no harm. 409 if the seat is booked. |
-| `GET /me/bookings` | The bookings of this buyer, the newest first. At most 200, and `more` says if there are others. |
+| `GET /me/bookings` | The bookings of this buyer, the newest first. At most 200, and `more` says if there are others. Seats that were paid together have the same `order_id`. A seat that was booked alone has `null` there. |
 
 A booking is final: nobody can give the seat back. All answers and their reasons are in the entries
 19, 21, 37 and 38.
+
+## Several seats in one order
+
+These need the token too. An order is 1 to 6 seats of one evening. All of them are held, or none.
+One payment books them all. The rules and their reasons are in entry 82.
+
+| Request | Answer |
+|---|---|
+| `PUT /orders/{number}` with `{"seat_ids": [3, 4, 5]}` | All these seats are held for two minutes. Whoever asks makes the number. It is a UUID, a long number made by chance. The same request again gives the same order back, with the same end (200). So a lost answer does no harm. 409 `seats_taken` if a seat is taken, and then none is held. 410 if the evening has begun. |
+| `POST /orders/{number}/confirm` with a header `Idempotency-Key` | One pretend payment, and all seats are booked. The answer names a booking for each seat. The same request with the same key pays and books only once. 410 if the order has ended. |
+| `DELETE /orders/{number}` | All seats are let go, and they are free at once. The same request twice does no harm. 409 if the order is booked. |
+
+- The seats of an order cannot be changed. Let the order go, and make a new one with a new number.
+- A seat that you hold already counts as taken for a new order.
+- The addresses for one seat do not see the seats of an order. So nobody can confirm or let go one
+  seat of an order alone.
 
 ## The rush
 
@@ -66,7 +85,8 @@ Every error has the same shape:
 
 `detail` is a sentence for people, `code` is a fixed word for a program, and `request` is the number
 of the request in the log. It is also in the header `X-Request-ID` of every answer. A wrong input
-also has `fields`: what is wrong and where, and never what was sent.
+also has `fields`: what is wrong and where, and never what was sent. `seats_taken` also has
+`seat_ids`: the seats of this request that are taken.
 
 If Postgres does not answer, a buyer gets 503 after some seconds. After a 503 at "confirm", send the
 same request with the same key again: it says if the seat is booked.
@@ -121,6 +141,10 @@ phone with another address still got the list (entry 34).
 | Letting go | 20 | 120 | 1 minute |
 | Starting a rush | | 3 | 1 minute |
 | Reading | | 120 | 1 minute |
+
+**An order counts as often as it has seats.** So with orders of 6 seats a buyer gets 3 in a minute,
+and the fourth is refused. After a refusal everything of this kind is refused until the minute ends,
+also an order that would still have fitted. Confirming and letting go count an order as one.
 
 The counters lie in Redis, except those for reading. When Redis is down, the service counts in its
 own memory, and holding and booking go on. For the limits an internet address is kept for at most

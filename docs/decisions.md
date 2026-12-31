@@ -2314,3 +2314,96 @@ The time of the slowest answer is written down too, but it decides nothing. No r
 left out. The first full run of the finished script is the one that is kept, whatever it says.
 
 Ways 1 and 2 stand only in `race/`, and never in the live image.
+
+## 83. The service can hold several seats in one order (31 December 2026)
+
+This is part 1 of version 2.0. It is on the branch `orders`, and nothing of it is live.
+
+**The race** went by the rules of entry 82. It ran once, with the finished script of commit
+`5e9c0c2`, and this run is kept: [results/race_orders.txt](../results/race_orders.txt).
+
+| Way | Right | What happened |
+|---|---|---|
+| 1: each seat in a transaction of its own | 0 of 100 | In every race both buyers got only a part, and nobody had three seats. No error. |
+| 2: one transaction, in the order of the request | 0 of 100 | In every race the two waited for each other. After a second Postgres ended one of them with an error, and the other one got all three. |
+| 3: one transaction, the smallest number first | 100 of 100 | One got all three, and the other none. No error. |
+| 3 with the crowd of 50 | 100 of 100 | In 82 races 3 buyers got their seats, in 18 races 2. All others got none. No error. |
+
+So way 3 may be in the service, and only way 3. The slowest answer was 4.5 ms in way 1, 1,018.2 ms
+in way 2, 6.0 ms in way 3, and 61.7 ms with the crowd. That decides nothing.
+
+**What the race does not show**
+
+- How often the mistakes of the ways 1 and 2 happen in real life. The race is made for them: both
+  buyers start together, and from opposite ends.
+- That way 3 needs its `ORDER BY`. New rows lie on the disk in the order of their numbers. So a copy
+  of the service without the `ORDER BY` was right in the small races of the tests too.
+  `test_the_smallest_number_is_locked_first` shows it without luck: with this copy it was red.
+- The way over HTTP, or the speed of a server. The buyers call the function, and they run on the
+  same laptop as Postgres.
+
+**The patch of the reviewer** changes only `app/`. I read every line before I used it. The tables,
+the locks and the steps of confirming are as they were in it. What I changed:
+
+| Changed | Why |
+|---|---|
+| The seat of the rush is not found, as for one seat. | The patch locked its row for a moment and then refused it. A real buyer should not touch the rush at all. |
+| The checking script has a fourth new rule: a booked order that was not paid exactly once. | "Pays once" is what an order promises, and the script could not see an order that was paid twice or not at all. |
+| A seat that stands twice in a request is called `seat_twice` in `fields`. | It was called `value_error`, and that says nothing. |
+| `wrong_input` names every mistake once. | The limits read the seats too. So FastAPI checks them twice, and named every mistake twice. Logging in had this mistake since version 1.0. |
+| Three sentences of errors. | They spoke of one hold, one seat or two minutes. That is wrong for an order, or after letting go. |
+| The description at `/docs` names both good answers of `PUT`. | It had only 201, and not the 200 for the same order again. |
+| The text in the table step. | It said that a rollback stays possible. That is true only back to the commit with the step alone. |
+
+**The two traps** were closed in the patch already. Both have tests now: the addresses for one seat
+do not see the seats of an order, and every seat of an order counts for the limit.
+
+**Three old tests changed, as announced.** `GET /me/bookings` has the new field `order_id`, our page
+may send `PUT`, and `docs/api.md` has the new error words. No other old test changed.
+
+**The tests.** There are 548 now, and 436 before. I tried 58 copies of the service that were broken
+in one place each, by hand. Every one of them turned at least one test red. The most important ones:
+
+| Broken | Red |
+|---|---|
+| The addresses for one seat see the seats of an order again. | `test_the_addresses_for_one_seat_do_not_see_an_order` |
+| An order counts as one, with Redis or without it. | `test_every_seat_of_an_order_counts` |
+| The rows are locked without an order, in the one of the request, or the largest number first. | `test_the_smallest_number_is_locked_first` |
+| A part of a new rule of the checking script is missing. | the test of this rule in `tests/test_check.py` |
+| The table step throws the keys away, or it changes the end of the holds. | `test_the_step_for_orders_keeps_every_row` |
+
+Two of my own tests were too weak at first, and only the broken copies showed it. In one copy a
+buyer could confirm an ended order, although somebody else held all of its seats by now. In another
+one a booked seat was free again when the time of its hold was over. No test was red. Now both are
+tested, and the service never did either.
+
+**The table step in Docker, tried once by hand.** Version 1.1 made its tables, with a booking and a
+hold. Then the commit with only the step started beside it. Version 1.1 went on holding, confirming
+and letting go without an error, and the new one confirmed the old hold. After that version 1.1 did
+not start any more: "Can't locate revision identified by '0002'". The commit with only the step did.
+No script in the repository repeats this.
+
+**What stays open**
+
+- **The page cannot make an order yet.** That is part 2. So the README says nothing about orders
+  until then.
+- **Going live is part 3.** The commit with only the table step, `8dc5f43`, has to be live before
+  the rest, because Render can only go back to a version that it has deployed. Until then
+  `./check-live.sh` runs only from main: the new checking script needs the new tables.
+- **After such a rollback** the old code does not know orders. For up to two minutes a buyer could
+  then confirm one seat of a living order alone. The new checking script would name it.
+- **The speed was not measured.** The speed in the README was measured with the `app/` of version
+  1.0, and now `app/` has changed.
+- **The weakness of the entries 20 and 21 has a third way.** A hold of one seat can wait behind an
+  order that is then refused. No row was written, so the hold is not checked again. Tried once: the
+  evening began during the waiting, and the buyer still got the seat. It needs a lock that is kept
+  for long, and the pretend payment keeps none.
+
+**What the page of part 2 has to know.** Each of these was tried once, by hand:
+
+- A seat that the buyer holds already is taken for a new order. So "first hold the new one, then let
+  the old one go" (entry 56) does not work if a seat is in both.
+- The same `PUT` again counts again for the limit. With 6 seats the fourth one was refused. After
+  that also a single seat is refused until the minute is over.
+- A `DELETE` that comes while the `PUT` still waits gets 404, and then the `PUT` holds the seats all
+  the same.

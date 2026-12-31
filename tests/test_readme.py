@@ -60,6 +60,30 @@ def test_fixes(fix, end, name):
     assert f"| {name} | {value('Correct races')} | {milliseconds} ms |" in TESTING
 
 
+@pytest.mark.parametrize(
+    "way",
+    [
+        "1: each seat in a transaction of its own",
+        "2: one transaction, in the order of the request",
+        "3: one transaction, the smallest number first",
+    ],
+)
+def test_the_ways_to_hold_several_seats(way):
+    _, value = part("race_orders.txt", rf"Way {way}(?: \(the service\))?$", "$")
+    only_a_part = value("Races in which a buyer had only a part")
+
+    cells = (way, value("Right races"), only_a_part, value("Races with an error"))
+    assert f"| {' | '.join(cells)} |" in TESTING
+
+
+def test_the_crowd_that_wants_several_seats():
+    _, value = part("race_orders.txt", "Way 3 with the crowd$", "$")
+    three = re.match(r"fewest (\d), most (\d)", value("Buyers with three seats in one race"))
+
+    assert f"only with way 3. {value('Right races')} races were right" in TESTING
+    assert f"in each of them {three[1]} or {three[2]} buyers got all their seats" in TESTING
+
+
 @pytest.mark.parametrize(("kind", "end"), [("One seat:", "Full hall"), ("Full hall:", "$")])
 def test_big_runs(kind, end):
     text, value = part("big_runs.txt", kind, end)

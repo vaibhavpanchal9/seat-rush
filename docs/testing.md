@@ -9,6 +9,9 @@ and what is tried by hand. "Entry" means an entry in the [log](decisions.md).
 |---|---|---|
 | The service | Real requests against a real Postgres and a real Redis, in Docker. A race cannot be tested against a pretended database | [tests/](../tests) |
 | Things at the same moment | Every request has a thread of its own, and a gate lets all start together | `together` in [tests/test_booking.py](../tests/test_booking.py) |
+| Several seats in one order | All or none, one payment, the same request twice, an order that has ended, and what the addresses for one seat may not do with it | [tests/test_orders.py](../tests/test_orders.py) |
+| In which order the rows are locked | Without luck: somebody keeps the lock of the smallest seat, an order waits for it, and its other seats must still be free of locks | `test_the_smallest_number_is_locked_first` in [tests/test_orders.py](../tests/test_orders.py) |
+| The step from version 1.1 to the new tables | It runs on tables that already have holds, bookings and keys, and every row must still be there | [tests/test_tables.py](../tests/test_tables.py) |
 | The tables | A checking script looks for what must never happen, for example a seat sold twice. It runs after the races, after the big runs, after every load run, and after the walk in CI | [app/check.py](../app/check.py) |
 | The page | A pretended browser, a pretended service and a pretended clock | [web/src](../web/src) |
 | The page and the service together | A walk in a real Chrome: book as a guest, be too late, sign up, log in, the keyboard alone, the rush, a sleeping service, and two phone sizes | [walk/walk.mjs](../walk/walk.mjs) |
@@ -20,8 +23,8 @@ No test may be skipped: a skipped one makes the run red.
 
 ## The races
 
-Each race has 200 buyers and one free seat, and all of them are inside the database at the same
-time. They are not a part of CI, because they take long.
+In every race all buyers are inside the database before the start signal. The full races are not a
+part of CI, because they take long. The first ones have 200 buyers and one free seat.
 
 **The simple way**, with its mistake: in 100 of 100 races, more than one buyer was told that the
 seat is theirs ([race_simple.txt](../results/race_simple.txt)). This way is only in the races and
@@ -37,6 +40,24 @@ the tests, never in the service.
 The service uses B. The rule for this was written before the comparison: if the two are less than 10
 percent apart, B wins, because it needs fewer steps. It did not win by its speed.
 
+**Several seats in one order** ([race_orders.txt](../results/race_orders.txt)). Two buyers want the
+same three free seats at the same moment. One asks for them as 1, 2, 3 and the other as 3, 2, 1. A
+race is right if one buyer gets all three, the other one none, and there is no error:
+
+| Way | Right races | Races in which a buyer had only a part | Races with an error |
+|---|---|---|---|
+| 1: each seat in a transaction of its own | 0 of 100 | 100 | 0 |
+| 2: one transaction, in the order of the request | 0 of 100 | 0 | 100 |
+| 3: one transaction, the smallest number first | 100 of 100 | 0 | 0 |
+
+The service uses way 3. In way 1 both buyers keep a part, and nobody has all three seats. In way 2
+the two buyers wait for each other. This is a deadlock. Postgres notices it after a second and ends
+one of them with an error. The race is made for these two mistakes: both buyers start together, and
+from opposite ends. How often they happen in real life is not known.
+
+Then 50 buyers want 3 of 10 free seats each, by chance and in any order, only with way 3. 100 of 100
+races were right, and in each of them 2 or 3 buyers got all their seats and the others got none.
+
 **Through the real service**, over HTTP. Who gets a seat confirms it
 ([big_runs.txt](../results/big_runs.txt)):
 
@@ -50,13 +71,15 @@ correct, not how fast a server would be. Each command writes its file anew:
 
     ./race/run.sh simple
     ./race/run.sh fixes
+    ./race/run.sh orders
     ./race/run.sh big
 
 ## What is broken on purpose
 
 A test that cannot fail shows nothing.
 
-- **The simple way** stays in `race/`, so that the races can be seen to find the mistake.
+- **The simple way** and the ways 1 and 2 for several seats stay in `race/`, so that the races can
+  be seen to find the mistakes. The live image does not have them.
 - **Every rule of the checking script** is broken once in
   [tests/test_check.py](../tests/test_check.py), and the script has to turn red.
 - **A commit with one test that fails on purpose** was pushed to main once
@@ -80,6 +103,9 @@ A test that cannot fail shows nothing.
 - **The live service.** No test goes there. It has a tenth of a processor, its Postgres and Redis
   are other computers, and it sleeps. Small checks were done by hand: [load.md](load.md).
 - **Races are luck.** 100 correct races do not prove that a mistake is impossible. That is why the
-  last guard is a rule inside the database.
+  last guard is a rule inside the database. And a race can be right for a wrong reason: way 3 would
+  win its race also without sorting the seats, because new rows lie on the disk in the order of
+  their numbers. So the order of the locks has a test of its own.
+- **Orders in a browser.** The page cannot make an order yet, so the walk has none.
 - **An attack.** Nobody from outside has tried to break in. What is covered is in
   [safety.md](safety.md).
