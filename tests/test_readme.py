@@ -160,3 +160,15 @@ def test_the_trials_of_the_rush(file, health, buyers):
 def test_the_recorded_rush_of_the_page_is_the_one_of_the_trial():
     page = Path("web/src/recorded.json").read_text()
     assert page == recorded(f"results/rush_{len(RUSH_BUYERS)}_outside.txt")
+
+
+def test_the_three_rushes_on_the_live_service():
+    text = Path("results/rush_live.txt").read_text()
+    row = r"^(\d) +50 +1 +0 +([\d.]+) +([\d.]+) +([\d.]+) +\d +([\d.]+)$"
+    rows = re.findall(row, text, re.MULTILINE)
+    assert [number for number, *_ in rows] == ["1", "2", "3"]  # each with one winner, none silent
+    assert "Rush 1 is the first one after a start" in text
+    assert "GOOD: every rush is right." in text
+    for number, winner, last, whole, slowest_map in rows:
+        name = f"{number}, the first after a start" if number == "1" else number
+        assert f"| {name} | {winner} ms | {last} ms | {whole} s | {slowest_map} s |" in README

@@ -1850,3 +1850,20 @@ browser. If not, nothing is changed on the live service. It is written down, and
 
 The first rush after a start of the service will probably be slower than the next ones, because the
 service has to open its connections to Postgres first.
+
+## 68. The rush is live, and what three rushes there showed (31 December 2026)
+
+The commit `cae8d31` went live after green CI. The rule of entry 67 is kept
+(`results/rush_live.txt`): three rushes, exactly one winner each, nobody without an answer, and at
+most 3.07 seconds from the click to the answer.
+
+- **The first rush after a start took 3.07 seconds,** the next ones 1.34 and 1.26. That fits the
+  reason that was expected: the service has to open its connections to Postgres first. This was not
+  measured on its own.
+- **A map during a rush** took 2.49 seconds in the first one, and 1.22 and 1.11 later, with the way
+  through the internet.
+- Nothing was held or booked by hand, and eight maps were asked for. The script asked for `/health`,
+  `/metrics` and `/shows` once each.
+
+**What this does not show:** a bad day of the free server, two visitors who click at the same time
+there, and a server that really slept. Each of the three was only tried in tests or in Docker.

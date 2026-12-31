@@ -242,7 +242,19 @@ rush within 6 seconds, each map within 3.
 | a program inside | 30 | 3.20 s | 2.90 s | kept |
 | a request from outside | 50 | 3.10 s | 2.18 s | kept |
 
-**Why there are two kinds.** In the first three trials Docker started a program inside the container
+**On the live server** the page was opened on 31 December 2026, and the rush was started three times.
+Each time exactly one of the 50 got the seat, and nobody was without an answer:
+
+| Rush | The winner had the seat | Last answer | From the click to the answer | Slowest map |
+|---|---|---|---|---|
+| 1, the first after a start | 1002.5 ms | 2298.6 ms | 3.07 s | 2.49 s |
+| 2 | 264.7 ms | 1068.4 ms | 1.34 s | 1.22 s |
+| 3 | 281.4 ms | 994.9 ms | 1.26 s | 1.11 s |
+
+The last two columns have the way through the internet in them. Three rushes are a small check and
+say little about a bad day ([results/rush_live.txt](results/rush_live.txt)).
+
+**Why there are two kinds of trials.** In the first three trials Docker started a program inside the container
 every 10 seconds, only to ask if the service is healthy. That program was paid from the same tenth of
 a processor. The live server is asked from outside. So the trial was repeated without that program,
 with the same rule and again from 50 buyers down. The proof is in entry 65 of
@@ -252,7 +264,8 @@ with the same rule and again from 50 buyers down. The proof is in entry 65 of
 
 ## What does not work yet
 
-- During a rush, a visitor can wait two or three seconds for the seat map.
+- During a rush, a visitor can wait two or three seconds for the seat map. The first rush after a
+  start of the service is slower than the next ones.
 - Five accounts can keep all 200 seats of an evening blocked without paying: each one can hold 20
   seats a minute, and every hold lasts two minutes.
 - Nobody can see a list of their own holds, only of their bookings.
