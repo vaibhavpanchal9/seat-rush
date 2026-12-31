@@ -2439,3 +2439,69 @@ buyers can find the rows in different orders, and so they can wait for each othe
 The result file keeps its wrong sentence. Nobody changes such a file by hand, and the rules of entry
 82 say that the race is not repeated. The script and `docs/testing.md` are repaired. No script in
 the repository repeats the trial of today.
+
+## 85. Version 2.0: choosing several seats on the page, the rules (31 December 2026)
+
+Written and committed before any code of the page changed. One thing has to be said: a reviewer has
+already built a trial of this page and measured its bar, and I have read the trial. Its result, as I
+was told: 312 states, and the highest bar had 24.5 percent. The rules are Vaibhav's. Two additions
+in rule d are mine, and it says so there.
+
+**The rules**
+
+- **a. Choosing.** A click on a free seat chooses it, and a second click removes it. At most 6
+  seats, all of one evening, because the service takes no other order. A seventh click changes
+  nothing and says why. A click on a seat of another evening starts a new choice and says so.
+  Choosing holds nothing yet, so people can change their mind and nobody else has to wait.
+- **b. Who is buying.** Without a login the question "Who is buying?" comes with the first seat. Its
+  answer also says that the choice is finished, so a guest needs no click more than before. With a
+  login there is one click more, "Hold 3 seats", because the page cannot know when somebody has
+  finished choosing.
+- **c. All or none.** If somebody was faster, the page names the taken seats. The others stay
+  chosen, and nothing is held until the buyer clicks again. Three friends may not want two seats,
+  and only they know that.
+- **d. The number of the order.** The page makes it. The same seats keep this number until there is
+  a clear answer, because the seats may be held already and only the answer got lost. For other
+  seats the old order is let go first, because it may hold some of them. After a lost answer, a 429
+  or a 5xx is not the end, for the same reason: every try counts for the limit, so with six seats
+  the fourth one gets a 429 although the seats are held (entry 83). If the login ends, the same
+  buyer gets the same order back with this number.
+- **Two additions to rule d, by me.** The number and its seats are kept over a reload, beside the
+  login. And the page asks for other seats only after a clear answer to the `DELETE`. Without the
+  two, the page would say that somebody else has the seats, although this very buyer holds them.
+  After a reload version 1.1 has this fault too.
+- **e. One order at a time.** While seats are held, no other seat can be chosen. First confirm them,
+  or let them go. This replaces the way of entry 56, which first held the new seat and then let the
+  old one go. It does not work with orders: a seat that the buyer holds already is taken for a new
+  order (entry 83).
+- **f. What is newer.** What the service has just said counts more than a map that can be one second
+  old (entry 29). Seats that this buyer gives back look free at once, and a taken seat looks taken
+  at once. Otherwise the sentence and the map would say two different things.
+- **g. The ticket.** One ticket for all seats, with a booking number for every seat, because every
+  seat keeps a booking of its own (entry 82). "My bookings" has one line for each order, because it
+  was bought as one thing.
+- **h. The bar on a small screen.** It is measured with six seats that are no neighbours, because
+  then every single one has to be named: A 11, B 13, C 15, D 17, E 19, F 20. At the six sizes of
+  entry 78 and in every state that the bar can have, it takes at most 25 percent of the height. No
+  button is cut, nothing is covered, and nothing must be scrolled inside the bar. All of this also
+  while the map shows another evening. Then the bar names the day of the seats. Otherwise somebody
+  could book the wrong day.
+- **i. The name of a seat.** A line never ends between a row and its number.
+
+The rules of the entries 78 and 80 stay, and so do the limits for the size of the page (entry 48).
+
+**What "every state" means in rule h.** The bar asks who is buying, or it has the button "Hold 6
+seats", or it waits for the service, or the seats are held, or only a sentence stands there. Each of
+these is measured alone and with every sentence that can come there. That includes an answer that
+does not come, a device that is offline, and somebody who was faster with one to six of the seats.
+If one state breaks the rule, the page is repaired and not the rule.
+
+**Not chosen: to hold every seat at its click,** as version 1.1 does it with one seat. Then a buyer
+could end with two of three seats, and every seat would have two minutes of its own. All or none
+needs one request for all seats.
+
+**What the page accepts.** If a `PUT` is still on its way when the `DELETE` comes, the `DELETE`
+finds no order and gets 404. After that the `PUT` holds the seats, and they stay held for two
+minutes although nobody has them. For that one request has to overtake another one. Nobody pays for
+it, no seat is sold twice, and it ends by itself. To prevent it, the service would have to remember
+numbers of orders that never came.
