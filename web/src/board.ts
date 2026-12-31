@@ -24,6 +24,8 @@ export type State = {
   // waking: no answer yet. lost: no answer for three minutes. resting: nobody touched the page.
   // offline: no answer, and the browser says that this device has no connection.
   service: 'answers' | 'waking' | 'offline' | 'lost' | 'resting'
+  awake: boolean // the last thing we know is an answer. The rush waits for this
+  everAnswered: boolean // since this page was opened
   error: string | null // a sentence of the service
 }
 
@@ -36,6 +38,8 @@ export class Board {
     seats: null,
     begun: [],
     service: 'answers',
+    awake: false,
+    everAnswered: false,
     error: null,
   }
 
@@ -89,7 +93,7 @@ export class Board {
     this.touch()
     this.silentSince = null
     this.due = { evenings: 0, map: 0 }
-    this.show({ service: 'answers' })
+    this.show({ service: 'answers', awake: false }) // it may have fallen asleep since then
     this.beat()
   }
 
@@ -179,7 +183,7 @@ export class Board {
       return
     }
     this.silentSince = null
-    this.show({ service: 'answers' })
+    this.show({ service: 'answers', awake: true, everAnswered: true })
     if (answer.kind === 'error') {
       this.askSoon(question, answer.seconds * SECOND)
       this.errorFrom = question
@@ -201,7 +205,7 @@ export class Board {
     // Without a connection the service is not to blame, so the three minutes do not run. The page
     // still asks, because a browser can be wrong about the connection.
     this.silentSince = isOffline() ? null : (this.silentSince ?? since)
-    this.show({ service: isOffline() ? 'offline' : 'waking' })
+    this.show({ service: isOffline() ? 'offline' : 'waking', awake: false })
   }
 
   private newEvenings = (evenings: Evening[], asked: number) => {

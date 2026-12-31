@@ -50,9 +50,9 @@ test('one Tab reaches the map, and the arrow keys move inside it', async () => {
 
 test('what does not work yet is not on the screen', () => {
   expect([...document.querySelectorAll('button')].map((one) => one.textContent)).toEqual([
+    'Start the rush',
     'Log in',
     'Sign up',
-    'Start the rush',
   ])
   expect([...document.querySelectorAll('a')].map((one) => one.textContent)).toEqual([
     'See how it is built',

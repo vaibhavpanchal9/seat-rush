@@ -13,5 +13,5 @@ const buyer = new Buyer(() => board.mapNow())
 board.start()
 buyer.start()
 createRoot(document.getElementById('page')!).render(
-  <Page board={board} buyer={buyer} rush={new Rush()} again={() => location.reload()} />,
+  <Page board={board} buyer={buyer} rush={new Rush(board)} again={() => location.reload()} />,
 )

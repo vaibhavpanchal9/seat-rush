@@ -166,7 +166,7 @@ export async function open(again = () => {}) {
   const root = createRoot(document.getElementById('page')!)
   const board = new Board()
   const buyer = new Buyer(() => board.mapNow())
-  await act(async () => root.render(<Page board={board} buyer={buyer} rush={new Rush()} again={again} />))
+  await act(async () => root.render(<Page board={board} buyer={buyer} rush={new Rush(board)} again={again} />))
   const stop = board.start()
   let leave = () => {}
   await act(async () => {

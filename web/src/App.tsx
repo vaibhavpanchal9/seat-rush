@@ -55,6 +55,7 @@ function App({ board, buyer, rush }: Props) {
         <div className="message" role="status">
           <Message state={state} goOn={() => board.goOn()} />
         </div>
+        <Crowd rush={rush} asleep={!state.everAnswered && isSilent(state)} />
         {shown && (
           <Evenings
             evenings={shown}
@@ -83,7 +84,6 @@ function App({ board, buyer, rush }: Props) {
           </section>
           <Column buyer={buyer} state={buying} />
         </div>
-        <Crowd rush={rush} />
       </main>
       <footer>
         <p>
@@ -94,6 +94,9 @@ function App({ board, buyer, rush }: Props) {
     </>
   )
 }
+
+const isSilent = ({ service }: State) =>
+  service === 'waking' || service === 'offline' || service === 'lost'
 
 // No seat of this evening is free. A seat that somebody else holds can come back.
 const fullInWords = (seats: Seat[], own: Own) =>

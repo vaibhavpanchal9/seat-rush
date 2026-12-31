@@ -1,6 +1,7 @@
-// The rush: one click, and pretend buyers want one seat at the same moment. Entry 62 of
+// The rush: one click, and pretend buyers want one seat at the same moment. Entries 62 and 66 of
 // docs/decisions.md. The service does the whole rush and sends the times. The page only shows them.
 
+import type { Board } from './board'
 import { ask, silence } from './service'
 
 const SECOND = 1000
@@ -8,23 +9,33 @@ const SLOW = 5 * SECOND // after this the page says that there is no answer yet
 const LONGEST_REQUEST = 45 * SECOND // the service itself gives up earlier
 
 // The service decides how many there are. The walk in a real browser compares both numbers.
-export const BUYERS = 30
+export const BUYERS = 50
 
 export type OneBuyer = { buyer: number; result: 'won' | 'lost' | 'no answer'; ms: number | null }
 export type Result = { buyers: OneBuyer[]; seat_is_free: boolean }
 
 export type Rushing = {
-  running: boolean
+  // waiting: somebody clicked, and the service has to answer something first.
+  now: 'nothing' | 'waiting' | 'running'
   number: number // of the last rush on this page, so that every picture grows once
-  result: Result | null // sorted by the answers, those without one at the end
-  news: string // one sentence, also for a screen reader
+  result: Result | null
+  news: string // what happens, also for a screen reader
 }
 
+const WAITING = 'The service is waking up. The rush starts by itself as soon as it answers.'
+const OFFLINE = 'This device is offline. The rush starts by itself when the connection is back.'
+const GAVE_UP = 'The service has not answered for three minutes. Please start the rush again.'
+const NOT_POSSIBLE = 'The rush is not possible right now.'
+
 export class Rush {
-  state: Rushing = { running: false, number: 0, result: null, news: '' }
+  state: Rushing = { now: 'nothing', number: 0, result: null, news: '' }
 
   private listeners = new Set<() => void>()
   private later: ReturnType<typeof setTimeout> | undefined
+
+  constructor(private board: Board) {
+    board.subscribe(this.look)
+  }
 
   subscribe = (listener: () => void) => {
     this.listeners.add(listener)
@@ -33,12 +44,30 @@ export class Rush {
 
   read = () => this.state
 
-  async begin() {
-    if (this.state.running) return
+  click() {
+    if (this.state.now !== 'nothing') return
     clearTimeout(this.later)
-    this.show({ running: true, news: 'The rush is running.' })
+    const { service } = this.board.state
+    this.show({ now: 'waiting', news: WAITING })
+    // Then the page no longer asks by itself, so nobody would notice when the service answers.
+    if (service === 'lost' || service === 'resting') this.board.goOn()
+    this.look()
+  }
+
+  // Something changed on the board. A sleeping service would let the request of a rush wait for a
+  // minute, and it would end without a rush. So a remembered click waits for the first answer.
+  private look = () => {
+    if (this.state.now !== 'waiting') return
+    const { awake, service } = this.board.state
+    if (awake) void this.begin()
+    else if (service === 'lost') this.show({ now: 'nothing', news: GAVE_UP })
+    else this.say(service === 'offline' ? OFFLINE : WAITING)
+  }
+
+  private async begin() {
+    this.show({ now: 'running', news: 'The rush is running.' })
     this.later = setTimeout(() => {
-      this.show({ news: 'The rush is running. There is no answer yet.' })
+      this.say('The rush is running. There is no answer yet.')
     }, SLOW)
     const stop = new AbortController()
     const tooLong = setTimeout(() => stop.abort(), LONGEST_REQUEST)
@@ -46,29 +75,45 @@ export class Rush {
     clearTimeout(tooLong)
     clearTimeout(this.later)
     if (answer.kind === 'good') {
-      const buyers = answer.data.buyers.toSorted((a, b) => (a.ms ?? Infinity) - (b.ms ?? Infinity))
-      const result = { ...answer.data, buyers }
-      const number = this.state.number + 1
-      this.show({ running: false, number, result, news: inWords(result) })
+      const result = answer.data
+      this.show({ now: 'nothing', number: this.state.number + 1, result, news: inWords(result) })
       return
     }
     if (answer.kind === 'silent') {
-      this.show({ running: false, news: `${silence()} Please start the rush again.` })
+      this.show({ now: 'nothing', news: `${silence()} Please start the rush again.` })
       return
     }
-    this.show({ running: false, news: answer.sentence })
+    // During a deploy and after a rollback the page can meet a service that knows no rush yet.
+    const known = answer.code !== 'unknown_address'
+    this.show({ now: 'nothing', news: known ? answer.sentence : NOT_POSSIBLE })
     // "Try again in 7 seconds" is wrong after 7 seconds.
     if (answer.seconds > 0) {
       this.later = setTimeout(() => {
-        this.show({ news: 'You can start a rush now.' })
+        this.say('You can start a rush now.')
       }, answer.seconds * SECOND)
     }
+  }
+
+  private say(news: string) {
+    if (news !== this.state.news) this.show({ news })
   }
 
   private show(change: Partial<Rushing>) {
     this.state = { ...this.state, ...change }
     for (const listener of this.listeners) listener()
   }
+}
+
+// The winner first, then the others by their times, and those without an answer at the end.
+export function inOrder(buyers: OneBuyer[]): OneBuyer[] {
+  const place = ({ result, ms }: OneBuyer) => (result === 'won' ? -1 : (ms ?? Infinity))
+  return buyers.toSorted((a, b) => place(a) - place(b) || a.buyer - b.buyer)
+}
+
+// Was somebody told no before the winner heard yes?
+export function noCameFirst(buyers: OneBuyer[]): boolean {
+  const winner = buyers.find((one) => one.result === 'won')
+  return buyers.some((one) => one.result === 'lost' && one.ms! < (winner?.ms ?? 0))
 }
 
 // Whole milliseconds, always rounded up, so that nothing looks faster than it was.

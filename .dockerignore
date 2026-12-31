@@ -10,6 +10,7 @@
 !pyproject.toml
 !requirements.txt
 !requirements-dev.txt
+!web/src/recorded.json
 
 # Never these, wherever they are
 **/.env*

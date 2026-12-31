@@ -2,7 +2,8 @@
 
 The function that decides is hold_seat, the same one as for a real hold. Every pretend buyer has a
 thread and a transaction of its own, and gets its connection from the same pool as all requests. At
-the end the winner lets the seat go, with the same code as "Let go". Entries 60, 61 and 65 of the log.
+the end the winner lets the seat go, with the same code as "Let go". Entries 60, 61 and 65 of the
+log.
 
 Nothing here may wait forever. If a buyer has no answer in time, the answer says so.
 """

@@ -21,7 +21,7 @@ const asked = new Set()
 const mistakes = []
 
 // A visitor with a browser of their own: nothing is shared with the others.
-async function visitor(width, height) {
+async function visitor(width, height, asleep) {
   // A small one is a phone, with a finger, and its scroll bar takes no room.
   const phone = width < 500
   const context = await chrome.newContext({
@@ -38,7 +38,11 @@ async function visitor(width, height) {
     const wanted = /status of (401|409|429)/.test(line.text())
     if (line.type() === 'error' && !wanted) mistakes.push(line.text())
   })
+  if (asleep) await asleep(page)
   await page.goto(PAGE)
+  if (asleep) return page
+  await free(page).first().waitFor()
+  if (phone) await startIsInSight(page) // before anything scrolls
   await chooseEvening(page)
   return page
 }
@@ -69,6 +73,30 @@ async function part(name, work) {
   await work()
   parts.push(name)
   console.log(`${((Date.now() - from) / 1000).toFixed(1).padStart(5)} s  ${name}`)
+}
+
+const start = (page) => page.getByRole('button', { name: 'Start the rush' })
+
+// The whole button is on the first screen, before anybody scrolls.
+async function startIsInSight(page) {
+  const seen = await start(page).evaluate((button) => {
+    const { top, bottom } = button.getBoundingClientRect()
+    return { top, bottom, scrolled: scrollY, height: innerHeight }
+  })
+  assert.equal(seen.scrolled, 0)
+  assert.ok(seen.top >= 0 && seen.bottom <= seen.height, `the button is at ${JSON.stringify(seen)}`)
+}
+
+const happened = (page) => page.locator('.outcome').getByText(/^Buyer \d+ had the seat after/)
+
+// Between two rushes there is a pause, and 3 a minute for one address. So it clicks until a real
+// rush is there.
+async function rushOn(page) {
+  for (let n = 0; n < 80 && !(await happened(page).isVisible()); n += 1) {
+    await start(page).click()
+    await page.waitForTimeout(1000)
+  }
+  await happened(page).waitFor()
 }
 
 // Nothing scrolls sideways, the bar stays small, and the last seat can be reached with a finger.
@@ -192,18 +220,42 @@ try {
     await page.context().close()
   })
 
+  await part('a service that sleeps, a click, and the rush starts by itself', async () => {
+    let wakeUp = () => {}
+    const awake = new Promise((resolve) => (wakeUp = resolve))
+    let rushes = 0
+    const page = await visitor(320, 568, (page) =>
+      page.route(`${SERVICE}**`, async (route) => {
+        if (route.request().url().endsWith('/rush')) rushes += 1
+        await awake
+        await route.continue().catch(() => {}) // the page may have given this question up
+      }),
+    )
+    await page.locator('.message').getByText('The service is waking up.').waitFor()
+    await page.locator('.recorded').waitFor()
+    await startIsInSight(page) // also below the message
+    await fits(page, false)
+    await start(page).click()
+    await page.locator('.outcome').getByText('The rush starts by itself').waitFor()
+    await page.waitForTimeout(1000)
+    assert.equal(rushes, 0, 'the rush was asked for before the service answered')
+    wakeUp()
+    await happened(page).waitFor()
+    assert.equal(rushes, 1)
+    assert.equal(await page.locator('.recorded').count(), 0)
+    await page.context().close()
+  })
+
   await part('the rush, and a second one that comes too early', async () => {
     const rush = guest.locator('.rush')
-    const start = rush.getByRole('button', { name: 'Start the rush' })
-    await start.click()
-    await rush.getByText(/^Buyer \d+ had the seat after/).waitFor({ timeout: 30_000 })
+    await rushOn(guest)
     const all = Number((await rush.getByRole('heading').textContent()).match(/^\d+/)[0])
     assert.equal(await rush.locator('.bars .bar').count(), all)
     assert.equal(await rush.locator('.bars .won').count(), 1)
     assert.equal(await rush.locator('.bars .lost').count(), all - 1)
     await rush.getByText(`All ${all} times as text`).click()
     assert.equal(await rush.getByRole('listitem').filter({ hasText: /^Buyer/ }).count(), all)
-    await start.click()
+    await start(guest).click()
     await rush.getByText(/^The last rush has just ended\./).waitFor()
   })
 
@@ -225,13 +277,8 @@ try {
   // The rush on a small screen: the picture of the first one is gone, so it is a new rush.
   await part('the rush at 320 px', async () => {
     const page = await visitor(320, 568)
-    const rush = page.locator('.rush')
-    const picture = rush.locator('.bars')
-    for (let n = 0; n < 30 && !(await picture.isVisible()); n += 1) {
-      await rush.getByRole('button', { name: 'Start the rush' }).click()
-      await page.waitForTimeout(1000)
-    }
-    await rush.getByText(/times as text$/).click()
+    await rushOn(page)
+    await page.locator('.rush').getByText(/times as text$/).click()
     await fits(page, false)
     await page.context().close()
   })

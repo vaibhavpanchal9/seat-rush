@@ -91,8 +91,8 @@ def trial() -> bool:
         nothing = sum(one["result"] == "no answer" for one in buyers)
         last = max((one["ms"] for one in buyers if one["ms"] is not None), default=0)
         print(
-            f"{number:5}  {clock}  {len(buyers):6}  {len(won):3}  {nothing:9}  {(won or [0])[0]:9.1f}"
-            f"  {last:7.1f}  {seconds:10.2f}  {len(seen):4}  {max(seen):11.2f}",
+            f"{number:5}  {clock}  {len(buyers):6}  {len(won):3}  {nothing:9}"
+            f"  {(won or [0])[0]:9.1f}  {last:7.1f}  {seconds:10.2f}  {len(seen):4}  {max(seen):11.2f}",
             flush=True,
         )
         good = good and len(won) == 1 and nothing == 0 and body["seat_is_free"]

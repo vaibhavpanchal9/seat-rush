@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from app.seed import RUSH_BUYERS
+from load.recorded import recorded
 from load.table import BEGIN, END, put_into, speed_row, table, times_as_many
 
 README = " ".join(Path("README.md").read_text().split())
@@ -129,18 +130,33 @@ def test_the_commit_that_did_not_go_live():
     assert f"and {named} answers named this one." in README
 
 
-@pytest.mark.parametrize("buyers", [50, 40, 30])
-def test_the_trials_of_the_rush(buyers):
+OLD, NEW = "a program inside", "a request from outside"
+
+
+@pytest.mark.parametrize(
+    ("file", "health", "buyers"),
+    [
+        ("rush_50.txt", OLD, 50),
+        ("rush_40.txt", OLD, 40),
+        ("rush_30.txt", OLD, 30),
+        ("rush_50_outside.txt", NEW, 50),
+    ],
+)
+def test_the_trials_of_the_rush(file, health, buyers):
     slowest = r"([\d.]+)  \(rule: at most \d\)"
     rush, seat_map, verdict = result(
-        f"rush_{buyers}.txt",
-        rf"^slowest rush +{slowest}",
-        rf"^slowest map +{slowest}",
-        r"^(GOOD|NOT GOOD):",
+        file, rf"^slowest rush +{slowest}", rf"^slowest map +{slowest}", r"^(GOOD|NOT GOOD):"
     )
     word = "kept" if verdict == "GOOD" else "broken"
-    assert f"| {buyers} | {rush} s | {seat_map} s | {word} |" in README
-    rounds = Path("results", f"rush_{buyers}.txt").read_text()
+    assert f"| {health} | {buyers} | {rush} s | {seat_map} s | {word} |" in README
     # In every round exactly one winner, and nobody without an answer.
-    assert len(re.findall(rf"^ +\d+ +{buyers} +1 +0 ", rounds, re.MULTILINE)) == 20
-    assert (len(RUSH_BUYERS) == buyers) == (word == "kept")
+    rounds = Path("results", file).read_text()
+    good = rf"^ +\d+ +(?:[\d:]+ +)?{buyers} +1 +0 "
+    assert len(re.findall(good, rounds, re.MULTILINE)) == 20
+    if health == NEW:
+        assert (len(RUSH_BUYERS) == buyers) == (word == "kept")
+
+
+def test_the_recorded_rush_of_the_page_is_the_one_of_the_trial():
+    page = Path("web/src/recorded.json").read_text()
+    assert page == recorded(f"results/rush_{len(RUSH_BUYERS)}_outside.txt")

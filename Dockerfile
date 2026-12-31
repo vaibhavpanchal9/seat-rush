@@ -23,6 +23,8 @@ COPY tests ./tests
 COPY README.md .
 COPY .env.example .
 COPY results ./results
+# Another one compares the recorded rush of the page with the trial that it comes from.
+COPY web/src/recorded.json ./web/src/
 # Lint, then all tests. If lint finds something, the run is red and the tests do not start.
 CMD ["sh", "-c", "ruff check . && pytest"]
 
