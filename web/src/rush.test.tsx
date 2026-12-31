@@ -6,7 +6,7 @@ import { MINUTE, SECOND } from './board'
 import { BUYERS, type OneBuyer } from './rush'
 import {
   closePage, crowd, hangs, json, NOON, nobody, online, open, outcome, pass, refuse, rushed, seat,
-  Service, startRush, text,
+  sentence, Service, startRush, text,
 } from './pretend'
 
 let service: Service
@@ -28,7 +28,7 @@ afterEach(async () => {
 const bars = () => [...crowd().querySelectorAll<HTMLElement>('.bars .bar')]
 const list = () => [...crowd().querySelectorAll('details li')].map((one) => one.textContent)
 const note = () => crowd().querySelector('.note')?.textContent ?? ''
-const recorded = () => crowd().querySelector('.recorded')?.textContent ?? ''
+const recorded = () => crowd().querySelector('.sentence:not([role])')?.textContent ?? ''
 const rushes = () => service.count('POST /rush')
 
 test('before the first click it is small, says what it is, and asks nothing', () => {
@@ -52,7 +52,7 @@ test('it is the first thing below the title and the message, above the evenings'
 
 test('one sentence with the real numbers, for the screen and for a screen reader', async () => {
   await startRush()
-  expect(outcome()).toBe(
+  expect(sentence()).toBe(
     `Buyer 17 had the seat after 201 ms. ${BUYERS - 1} were told no, and the last answer came` +
       ` after ${200 + 10 * BUYERS} ms.`,
   )
@@ -106,9 +106,9 @@ test('who has no answer in time is in the sentence, the picture and the text', a
   )
   service.rush = () => json(rushed({ buyers, seat_is_free: false }))
   await startRush()
-  expect(outcome()).toContain(`${BUYERS - 3} were told no`)
-  expect(outcome()).toContain('2 got no answer in time.')
-  expect(outcome()).toContain('The winner could not let the seat go')
+  expect(sentence()).toContain(`${BUYERS - 3} were told no`)
+  expect(sentence()).toContain('2 got no answer in time.')
+  expect(sentence()).toContain('The winner could not let the seat go')
   expect(bars().slice(-2).map((one) => one.className)).toEqual(['bar silent', 'bar silent'])
   expect(list().at(-1)).toBe('Buyer 2: no answer in time')
   expect(crowd().querySelector('.legend')?.textContent).toContain('No answer in time')
@@ -118,8 +118,29 @@ test('if nobody wins, it does not name a winner', async () => {
   const buyers = [{ buyer: 1, result: 'no answer' as const, ms: null }]
   service.rush = () => json(rushed({ buyers }))
   await startRush()
-  expect(outcome()).toBe('Nobody got the seat. 1 got no answer in time.')
+  expect(sentence()).toBe('Nobody got the seat. 1 got no answer in time.')
   expect(note()).not.toContain('Some were told no')
+})
+
+test('the sentence belongs to the picture, and a screen reader hears it once', async () => {
+  const status = crowd().querySelector('.sentence[role=status]')!
+  expect(status.textContent).toBe('') // it is there before, otherwise nothing is heard
+  await startRush()
+  expect(crowd().querySelector('.sentence[role=status]')).toBe(status)
+  expect(status.closest('.picture')).not.toBeNull()
+  expect(crowd().textContent!.split('Buyer 17 had the seat')).toHaveLength(2)
+  expect(outcome()).toBe('')
+})
+
+test('below the picture it says why only one wins, with a link to that part', async () => {
+  await startRush()
+  expect(crowd().querySelector('.why')!.textContent).toBe(
+    'Why only one? The database changes the seat in one single step, and only if it is still free.' +
+      ' Whoever comes a moment later finds it taken. See how it is built',
+  )
+  expect(crowd().querySelector('.why a')!.getAttribute('href')).toBe(
+    'https://github.com/vaibhavpanchal9/seat-rush#one-seat-one-winner',
+  )
 })
 
 test('every picture grows once: a new one is drawn only for a new rush', async () => {
@@ -154,14 +175,24 @@ test('two quick clicks send one request, and the button keeps the focus', async 
   expect(crowd().querySelector('button')?.getAttribute('aria-disabled')).toBe('false')
 })
 
-test('a sentence with seconds goes away when they are over, and the last picture stays', async () => {
+test('a second click in the pause: the line says it, and the picture keeps its winner', async () => {
   await startRush()
-  const sentence = 'The last rush has just ended. Try again in 7 seconds.'
-  service.rush = refuse(429, 'rush_needs_a_pause', sentence, { 'Retry-After': '7' })
+  const pause = 'The last rush has just ended. Try again in 7 seconds.'
+  const winner = sentence()
+  const status = crowd().querySelector('.sentence[role=status]')!
+  let said = 0
+  const listener = new MutationObserver((changes) => (said += changes.length))
+  listener.observe(status, { childList: true, characterData: true, subtree: true })
+  service.rush = refuse(429, 'rush_needs_a_pause', pause, { 'Retry-After': '7' })
   await startRush()
-  expect(outcome()).toBe(sentence)
+  expect(outcome()).toBe(pause)
   expect(bars()).toHaveLength(BUYERS)
+  expect(winner).toContain('Buyer 17 had the seat')
+  expect(sentence()).toBe(winner)
   await pass(7 * SECOND)
+  expect(sentence()).toBe(winner)
+  expect(said).toBe(0) // so a screen reader does not say the winner again
+  listener.disconnect()
   expect(outcome()).toBe('You can start a rush now.')
 })
 
@@ -191,7 +222,7 @@ test.each([
   service.both(() => json([]))
   await pass(40 * SECOND)
   expect(rushes()).toBe(1)
-  expect(outcome()).toContain('Buyer 17 had the seat')
+  expect(sentence()).toContain('Buyer 17 had the seat')
 })
 
 test('the same without a connection: it starts when the device is online', async () => {
@@ -204,7 +235,7 @@ test('the same without a connection: it starts when the device is online', async
   service.both(() => json([]))
   await online(true)
   expect(rushes()).toBe(1)
-  expect(outcome()).toContain('Buyer 17 had the seat')
+  expect(sentence()).toContain('Buyer 17 had the seat')
 })
 
 test('the service falls asleep later: then a click waits too', async () => {
@@ -246,7 +277,7 @@ test('a sleeping service: a recorded rush, clearly marked, until a real one take
     /^A recorded rush of \d+ \w+ 202\d, in Docker, with a tenth of a processor\. Buyer \d+ had the seat/,
   )
   expect(bars()).toHaveLength(BUYERS)
-  expect(outcome()).toBe('') // a screen reader does not hear it as news
+  expect(outcome() + sentence()).toBe('') // a screen reader does not hear it as news
 
   service.both(() => json([]))
   await pass(6 * SECOND)

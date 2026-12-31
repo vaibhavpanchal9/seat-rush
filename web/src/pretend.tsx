@@ -190,6 +190,7 @@ export const text = () => document.body.textContent ?? ''
 export const message = () => document.querySelector('[role=status]')?.textContent ?? ''
 export const crowd = () => document.querySelector('.rush')!
 export const outcome = () => crowd().querySelector('[role=status]')?.textContent ?? ''
+export const sentence = () => crowd().querySelector('.sentence[role=status]')?.textContent ?? ''
 export const startRush = () => click(crowd().querySelector('button'))
 export const button = () => document.querySelector('[role=status] button')
 export const radios = () => [...document.querySelectorAll<HTMLInputElement>('input[type=radio]')]

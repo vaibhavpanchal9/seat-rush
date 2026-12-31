@@ -4,12 +4,14 @@
 #   ./walk/run.sh                                         the walk
 #   ./walk/run.sh live COMMIT > results/rush_live.txt     three rushes on the live service. Only
 #                                                         when Vaibhav says so
+#   ./walk/run.sh picture > docs/rush.png                one rush there, for the README. The same
 # npm and the script run in Docker, only Chrome runs here: without a window, with an empty profile.
 set -Eeuo pipefail
 cd "$(dirname "$0")"
 PORT=9335
 script=walk.mjs
 if [ "${1:-}" = live ]; then script=live.mjs; fi
+if [ "${1:-}" = picture ]; then script=picture.mjs; fi
 profile=$(mktemp -d)
 "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new \
   --remote-debugging-port=$PORT --user-data-dir="$profile" --no-first-run --disable-sync \

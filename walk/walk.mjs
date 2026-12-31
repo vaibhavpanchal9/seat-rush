@@ -47,10 +47,11 @@ async function visitor(width, height, asleep) {
   return page
 }
 
-// Not the evening of today: it begins at 19:30, and then nothing can be chosen any more. After a
+// The last evening of the list. It is new every day, so that the seats of earlier walks do not fill
+// it. The evening of today begins at 19:30, and then nothing can be chosen any more. After a
 // reload the page shows the first evening again, so this is needed once more.
 async function chooseEvening(page) {
-  await page.getByRole('radio').nth(2).check({ force: true })
+  await page.getByRole('radio').last().check({ force: true })
   await free(page).first().waitFor()
 }
 
@@ -87,7 +88,7 @@ async function startIsInSight(page) {
   assert.ok(seen.top >= 0 && seen.bottom <= seen.height, `the button is at ${JSON.stringify(seen)}`)
 }
 
-const happened = (page) => page.locator('.outcome').getByText(/^Buyer \d+ had the seat after/)
+const happened = (page) => page.locator('.picture .sentence[role=status]').getByText(/^Buyer \d+ had the seat after/)
 
 // Between two rushes there is a pause, and 3 a minute for one address. So it clicks until a real
 // rush is there.
@@ -97,6 +98,15 @@ async function rushOn(page) {
     await page.waitForTimeout(1000)
   }
   await happened(page).waitFor()
+}
+
+// The links and "All times as text" are high enough for a finger.
+async function forAFinger(page) {
+  const all = await page.locator('a, summary').evaluateAll((found) =>
+    found.map((one) => ({ text: one.textContent, height: one.getBoundingClientRect().height })),
+  )
+  assert.equal(all.length, 3) // two links and one summary
+  for (const { text, height } of all) assert.ok(height >= 44, `"${text}" is ${height} px high`)
 }
 
 // Nothing scrolls sideways, the bar stays small, and the last seat can be reached with a finger.
@@ -201,7 +211,7 @@ try {
       }
       throw new Error(`Tab never reached "${name}"`)
     }
-    await page.getByRole('radio').nth(2).focus()
+    await page.getByRole('radio').last().focus()
     await keyboard.press('Tab') // one Tab from the evenings to the map
     await keyboard.press('ArrowDown')
     await keyboard.press('ArrowRight')
@@ -232,7 +242,7 @@ try {
       }),
     )
     await page.locator('.message').getByText('The service is waking up.').waitFor()
-    await page.locator('.recorded').waitFor()
+    await page.getByText('A recorded rush').waitFor()
     await startIsInSight(page) // also below the message
     await fits(page, false)
     await start(page).click()
@@ -242,7 +252,7 @@ try {
     wakeUp()
     await happened(page).waitFor()
     assert.equal(rushes, 1)
-    assert.equal(await page.locator('.recorded').count(), 0)
+    assert.equal(await page.getByText('A recorded rush').count(), 0)
     await page.context().close()
   })
 
@@ -255,8 +265,10 @@ try {
     assert.equal(await rush.locator('.bars .lost').count(), all - 1)
     await rush.getByText(`All ${all} times as text`).click()
     assert.equal(await rush.getByRole('listitem').filter({ hasText: /^Buyer/ }).count(), all)
+    const winner = await happened(guest).textContent()
     await start(guest).click()
     await rush.getByText(/^The last rush has just ended\./).waitFor()
+    assert.equal(await happened(guest).textContent(), winner) // it belongs to the picture
   })
 
   for (const [width, height] of [[390, 844], [320, 568]]) {
@@ -278,6 +290,7 @@ try {
   await part('the rush at 320 px', async () => {
     const page = await visitor(320, 568)
     await rushOn(page)
+    await forAFinger(page)
     await page.locator('.rush').getByText(/times as text$/).click()
     await fits(page, false)
     await page.context().close()

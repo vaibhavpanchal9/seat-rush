@@ -66,8 +66,12 @@ footer,
   color: var(--second);
 }
 
+/* At least 44 px high for a finger. The space above and below moves nothing else, because a link
+   stands inside its line. */
 a {
+  padding-block: 13px;
   color: var(--text);
+  white-space: nowrap;
 }
 
 button {
@@ -501,8 +505,19 @@ dd {
   margin-top: 10px;
 }
 
-.recorded {
+.sentence {
   margin-bottom: 14px;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.sentence:empty {
+  margin: 0;
+}
+
+.why {
+  margin-top: 12px;
 }
 
 .note {
@@ -582,6 +597,7 @@ dd {
 }
 
 .picture summary {
+  padding-block: 10px;
   cursor: pointer;
   font-weight: 500;
 }

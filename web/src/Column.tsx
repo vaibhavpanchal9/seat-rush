@@ -41,7 +41,8 @@ export function Column({ buyer, state }: Props) {
         {view === 'form' && <Form key={form} buyer={buyer} state={state} />}
         {view === 'other' && ticket && <TicketOf ticket={ticket} />}
         {view === 'other' && !ticket && (
-          <p className="how">Choose a free seat. It is held for you for two minutes.</p>
+          // \u00a0 keeps the last two words together, so that none stands alone on a line.
+          <p className="how">{'Choose a free seat. It is held for you for two\u00a0minutes.'}</p>
         )}
         {slow && busy && <p>{noAnswerYet(busy)}</p>}
       </section>

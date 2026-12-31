@@ -19,7 +19,7 @@ export type Rushing = {
   now: 'nothing' | 'waiting' | 'running'
   number: number // of the last rush on this page, so that every picture grows once
   result: Result | null
-  news: string // what happens, also for a screen reader
+  news: string // what happens now. The sentence of a result belongs to its picture
 }
 
 const WAITING = 'The service is waking up. The rush starts by itself as soon as it answers.'
@@ -76,7 +76,7 @@ export class Rush {
     clearTimeout(this.later)
     if (answer.kind === 'good') {
       const result = answer.data
-      this.show({ now: 'nothing', number: this.state.number + 1, result, news: inWords(result) })
+      this.show({ now: 'nothing', number: this.state.number + 1, result, news: '' })
       return
     }
     if (answer.kind === 'silent') {

@@ -72,7 +72,7 @@ try {
         `  ${last.toFixed(1).padStart(7)}  ${seconds(took).padStart(10)}` +
         `  ${String(maps.length).padStart(4)}  ${seconds(Math.max(...maps)).padStart(11)}`,
     )
-    await page.locator('.outcome').getByText(/^Buyer \d+ had the seat after/).waitFor()
+    await page.locator('.picture .sentence[role=status]').getByText(/^Buyer \d+ had the seat after/).waitFor()
     if (n < 3) await page.waitForTimeout(12_000)
   }
   if (mistakes.length > 0) throw new Error(mistakes.join())

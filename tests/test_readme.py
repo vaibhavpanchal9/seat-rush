@@ -172,3 +172,9 @@ def test_the_three_rushes_on_the_live_service():
     for number, winner, last, whole, slowest_map in rows:
         name = f"{number}, the first after a start" if number == "1" else number
         assert f"| {name} | {winner} ms | {last} ms | {whole} s | {slowest_map} s |" in README
+
+
+def test_the_part_that_the_page_links_to_is_there():
+    # web/src/links.ts has the address of this heading.
+    lines = Path("README.md").read_text().splitlines()
+    assert lines.count("## One seat, one winner") == 1

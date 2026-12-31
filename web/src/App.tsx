@@ -5,12 +5,11 @@ import { Column } from './Column'
 import { Crowd } from './Crowd'
 import { Evenings } from './Evenings'
 import { Hall, Legend, type Own } from './Hall'
+import { REPOSITORY } from './links'
 import type { Rush } from './rush'
 import { Safe } from './Safe'
 import type { Seat } from './service'
 import { longDay, time } from './time'
-
-const REPOSITORY = 'https://github.com/vaibhavpanchal9/seat-rush'
 
 type Props = { board: Board; buyer: Buyer; rush: Rush }
 
@@ -49,7 +48,7 @@ function App({ board, buyer, rush }: Props) {
     <>
       <header>
         <h1>The Evening Show</h1>
-        <p>A demo: no real show, no money</p>
+        <p>A ticket service that sells each seat only once. A demo: no real show, no money.</p>
       </header>
       <main>
         <div className="message" role="status">

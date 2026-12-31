@@ -1948,3 +1948,27 @@ round 2 of the rush, and there they are only 1.6 percent apart. In the two other
 
 **What this does not show.** Which part costs how much. A guess is the line in the log for every
 request, but nobody measured it. And the live service with its tenth of a processor.
+
+## 72. Six changes on the page after the critique, and one picture (31 December 2026)
+
+A critique of the page gave nine points. Vaibhav and I had the same opinion on all of them: six are
+changed, three stay.
+
+- **The sentence with the winner belongs to the picture.** The line below the button only says what
+  happens now. Before, a second click in the pause took the winner's sentence away. A screen reader
+  hears the sentence once, when the rush is over. For that its place is there from the beginning,
+  because a screen reader only says what changes inside something that it already knows.
+- **"Why only one?"** One sentence below the picture gives the reason, and a link beside it goes to
+  the part of the README about one seat and one winner. A test holds the heading there.
+- **The line at the title** says that this is a ticket service that sells each seat only once.
+- **"All 50 times as text" and the links are at least 44 px high** for a finger.
+- **The word "minutes."** does not stand alone on a line any more.
+- **What stays:** the message and the line of the rush both say that the service is waking up, the
+  ticket has its thick edge, and the row of the evenings keeps its 4 px for the ring of the focus.
+
+**The walk uses the last evening of the list now.** Before, it took the third one. After about 20
+walks on one day a whole row was booked there, and the part with the keyboard found no free seat. In
+CI that cannot happen, because every run begins with empty tables.
+
+**After the deploy** `walk/picture.mjs` opens the live page once, starts one rush, takes the picture
+for the README, and clicks again in the pause. It books nothing.

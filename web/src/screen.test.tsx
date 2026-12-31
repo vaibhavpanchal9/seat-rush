@@ -57,7 +57,7 @@ test('what does not work yet is not on the screen', () => {
   expect([...document.querySelectorAll('a')].map((one) => one.textContent)).toEqual([
     'See how it is built',
   ])
-  expect(text()).toContain('Choose a free seat. It is held for you for two minutes.')
+  expect(text()).toContain('Choose a free seat. It is held for you for two\u00a0minutes.')
   expect(text()).not.toContain('You can only look')
   expect(text()).toContain('A demo: no real show, no money')
 })
@@ -142,4 +142,11 @@ test('the page may reach only itself and the service', () => {
     "form-action 'none'",
   ])
   expect(html + css).not.toMatch(/(src|href)="https?:|url\(/)
+})
+
+test('the line at the title says what this is, and no word of the hint stands alone', () => {
+  expect(document.querySelector('header p')!.textContent).toBe(
+    'A ticket service that sells each seat only once. A demo: no real show, no money.',
+  )
+  expect(document.querySelector('.how')!.textContent).toMatch(/for two\u00a0minutes\.$/)
 })
