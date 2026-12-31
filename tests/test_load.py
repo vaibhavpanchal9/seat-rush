@@ -266,6 +266,15 @@ def test_a_run_about_the_limits_must_measure_its_version(version, good, bad, rea
     assert reason in what_is_wrong(run | bad)
 
 
+def test_a_run_of_the_old_or_the_new_service_must_be_with_limits():
+    kinds = {"hold": {"requests": 60}, "confirm": {"requests": 30}, "map": {"requests": 60}}
+    for version in ("old", "new"):
+        run = GOOD | {"version": version, "kinds": kinds, "copies": 5}
+        assert what_is_wrong(run | {"redis_commands": 90}) == []
+        [reason] = what_is_wrong(run | {"redis_commands": 89})
+        assert reason == "Redis did not count every hold and confirmation"
+
+
 # --- The rule -------------------------------------------------------------------------------------
 
 
@@ -346,6 +355,33 @@ def test_the_report_shows_every_run_and_every_problem():
     assert "B, round 2: NOT VALID: 2 wrong answers" in text
     assert "B, round 2: 2 times hold: answer 503" in text
     assert "The rule says nothing, because a run is not valid." in text
+
+
+def test_the_report_of_the_stages_compares_old_and_new():
+    a_whole_run = {
+        "script": "rush",
+        "date": "2026-12-31 08:00 UTC",
+        "commit": "abc1234",
+        "machine": "a test",
+        "low_power_mode": "off",
+        "processors_in_docker": 2,
+        "software": {"k6": "2.4.0"},
+        "requests": 100,
+        "seconds": 1.0,
+        "bookings": 7,
+        "wrong_answers": 0,
+        "errors": {},
+        "new_connections": 3,
+        "processors_used": {"service": 1.0, "postgres": 0.5, "k6": 0.1},
+        "kinds": {},
+        "other_programs_used": 0.2,
+        "waited_for_a_quiet_mac": 0,
+    }
+    old = runs(110, 111, 112, version="old", **a_whole_run)
+    for speeds, says in [((90, 91, 92), "slower"), ((109, 110, 111), "no clear difference")]:
+        text = "\n".join(report("stages", old + runs(*speeds, version="new", **a_whole_run)))
+        assert f"The middle runs: old 111.0, new {speeds[1]}.0 requests per second" in text
+        assert f"The rule says about new: {says}." in text
 
 
 def test_the_report_of_the_connections_still_comes_from_its_21_files():

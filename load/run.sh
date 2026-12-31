@@ -8,6 +8,7 @@
 #   G0, G1, G2  only for greedy: without the greedy client, with it and without limits, with both
 #   O, H        without limits, or with limits so high that nobody is refused
 #   S, P        only for sale: like H, and in the middle Redis is stopped, or paused so that it hangs
+#   old, new    like H, with the service of the end of stage 4, or with the one of version 1.0
 set -Eeuo pipefail
 # If a command fails, the script ends. This says which one it was.
 trap 'echo "run.sh ends: line $LINENO failed: $BASH_COMMAND" >&2' ERR
@@ -15,9 +16,21 @@ cd "$(dirname "$0")/.."
 
 PAUSE=${PAUSE:-60} # seconds without work before a run. This Mac has no fan
 HALF=1250 # of the 2,500 bookings of the sale
-RESULTS=results/limits # the series before are in results/load and results/seat_map
+SERIES=stages # the series before are in results/load, results/seat_map and results/limits
+RESULTS=results/$SERIES
+OLD=7ac2c8a # the end of stage 4
+NEW=c72efca # live since 31 December 2026
 LIMIT=0.5 # a run that counts begins only if the other programs use at most this many processors
-compose() { docker compose --progress quiet --profile load --profile race "$@"; }
+FILES=(-f docker-compose.yml)
+compose() { docker compose "${FILES[@]}" --progress quiet --profile load --profile race "$@"; }
+
+# The image of a commit is built from the files of that commit, and not from this folder.
+build_versions() {
+  local commit
+  for commit in $OLD $NEW; do
+    git archive "$commit" | docker build --quiet --target live --tag "seat-rush-of:$commit" - > /dev/null
+  done
+}
 temporary=$(mktemp -d)
 trap 'compose rm --stop --force service k6 > /dev/null 2>&1; redis_is_back; rm -rf "$temporary"' EXIT
 
@@ -69,15 +82,23 @@ wait_for_a_quiet_mac() {
 one_run() { # script, round, version, file
   local script=$1 round=$2 version=$3 file=$4 exit_code=0
   local breaker="" redis commands
-  export LIMITS=high GREEDY=yes
+  export LIMITS=high GREEDY=yes SERVICE_COMMIT=$COMMIT
+  FILES=(-f docker-compose.yml)
   case $script-$version in
     greedy-G0) LIMITS="" GREEDY=no ;;
     greedy-G1) LIMITS=off ;;
     greedy-G2) LIMITS="" ;;
     rush-O | sale-O | browse-O | login-O) LIMITS=off ;;
+    rush-old | sale-old | browse-old) SERVICE_COMMIT=$OLD ;;
+    rush-new | sale-new | browse-new) SERVICE_COMMIT=$NEW ;;
     rush-H | sale-H | browse-H | login-H | sale-S | sale-P) ;;
     *) echo "There is no version $version of $script." >&2 && exit 1 ;;
   esac
+
+  if [ "$version" = old ] || [ "$version" = new ]; then
+    export SERVICE_IMAGE=seat-rush-of:$SERVICE_COMMIT
+    FILES+=(-f load/stages.yml)
+  fi
 
   # The tables set back, a freshly started service, a warm-up that does not count, and a pause.
   compose rm --stop --force service k6 > /dev/null 2>&1
@@ -135,7 +156,7 @@ one_run() { # script, round, version, file
     sed 's/^/SERVICE-LOG /' > "$temporary/warnings" || true
   cat "$temporary/k6" "$temporary/watch" "$temporary/errors" "$temporary/broken" \
     "$temporary/warnings" |
-    compose run --rm -T race python -m load.collect "$script" "$round" "$version" \
+    compose run --rm -T --env SERVICE_COMMIT race python -m load.collect "$script" "$round" "$version" \
       "$exit_code" "$(head -1 "$temporary/others")" "$waited" "$pauses" > "$file"
   if [ "$exit_code" != 0 ]; then
     grep -v LOAD-ERROR "$temporary/k6-errors" | tail -5 >&2 || true
@@ -160,6 +181,7 @@ low_power_mode() {
 case "${1:-}" in
   try)
     compose build service race
+    build_versions
     one_run "$2" 0 "$3" "$temporary/run"
     cat "$temporary/run"
     ;;
@@ -183,12 +205,11 @@ case "${1:-}" in
     if [ -n "$others" ]; then
       echo "Other containers are running: $others" >&2 && exit 1
     fi
-    compose build service race
+    compose build race
+    build_versions
     mkdir -p $RESULTS
-    # Each version goes first once. The drill is done once each.
-    for run in greedy-1-G0 greedy-1-G1 greedy-1-G2 greedy-2-G1 greedy-2-G2 greedy-2-G0 \
-      greedy-3-G2 greedy-3-G0 greedy-3-G1 rush-1-O rush-1-H rush-2-H rush-2-O rush-3-O rush-3-H \
-      sale-1-S sale-1-P; do
+    # In turns, and the other version goes first in round 2.
+    for run in {rush,sale,browse}-{1-old,1-new,2-new,2-old,3-old,3-new}; do
       IFS=- read -r script round version <<< "$run"
       file=$RESULTS/$run.json
       echo "$(date '+%H:%M:%S')  $script, round $round, version $version"
@@ -197,16 +218,16 @@ case "${1:-}" in
       if ! grep -q '"not_valid_because": \[\]' "$file"; then
         echo "This run is not valid:" >&2 && grep -A5 '"not_valid_because"' "$file" >&2
         compose build race
-        compose run --rm -T race python -m load.report limits > $RESULTS.txt || true
+        compose run --rm -T race python -m load.report $SERIES > $RESULTS.txt || true
         exit 1
       fi
     done
     compose build race # the results are inside this image
-    compose run --rm -T race python -m load.report limits > $RESULTS.txt
+    compose run --rm -T race python -m load.report $SERIES > $RESULTS.txt
     cat $RESULTS.txt
     ;;
   *)
-    sed -n '2,10p' "$0" >&2
+    sed -n '2,11p' "$0" >&2
     exit 1
     ;;
 esac

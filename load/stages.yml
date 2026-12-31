@@ -1,0 +1,7 @@
+# Only for the runs that compare the service of two commits (load/run.sh, entry 70 of the log). The
+# image is built before, from the files of its commit.
+services:
+  service:
+    image: ${SERVICE_IMAGE:?load/run.sh sets this}
+    build: !reset null
+    pull_policy: never

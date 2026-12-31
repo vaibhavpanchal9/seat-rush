@@ -1875,3 +1875,47 @@ Entry 68 says that eight maps were asked for. That is wrong. `results/rush_live.
 open, and the page asks for its own map every 5 seconds. These maps are not counted in the file. So
 during the first rush there may have been four maps and not three, which is one more than was
 planned. The times and the winners are not touched by this.
+
+## 70. The price of what came after stage 4: the rule (31 December 2026)
+
+This is written and committed before any run that counts (7.5).
+
+**The question.** After stage 4 the service got more to do for each request: one shape for errors,
+time limits for Postgres, a line in the log, `/metrics`, letting go, my bookings, the header for the
+page, and the rush. What does all of this cost in speed?
+
+**The two versions.** A is the service of `7ac2c8a`, the end of stage 4. B is the service of
+`c72efca`, which is live now. In the files they are called `old` and `new`, because `A` already
+means "without a copy of the seat map" in the collecting script. Each image is built from the files
+of its commit and not from the folder. The settings are the same, with `LIMITS=high`, so every hold
+and every confirmation is counted in Redis, and nobody is refused.
+
+**The method** is the one of entry 24 with the corrections of the entries 25, 28 and 31: a fresh
+service, the same rows, a warm-up, 60 seconds of pause, a quiet Mac, the charger in, Low Power Mode
+off. The scripts are the rush, the sale with its 12,500 requests, and browsing. Three rounds of
+each, 18 runs: old, new in round 1, new, old in round 2, old, new in round 3. No run is repeated. A
+run that is not valid is kept, and everything stops. The files go to `results/stages/`, and the
+report to `results/stages.txt`.
+
+**One new check.** A run is also not valid if Redis got fewer commands than there were holds and
+confirmations.
+
+**The rule.** There is a clear difference only if one version has more requests per second in all
+three rounds, and its middle run has at least 110 percent of the other middle run. That is the rule
+of entry 24. Less is "no clear difference". A clear difference is the price, and the README says it,
+also if it is bad.
+
+- Nothing in the service changes because of the result.
+- Only if the new service has more than 25 percent fewer requests per second in all three rounds of
+  a script, we look for the reason, and Vaibhav hears of it before the README is written.
+
+**From now on `app/` is frozen.** Version 1.0 gets exactly the `app/` of `c72efca`.
+
+**What we know already.** The trial of the review in entry 43: about 7 percent slower in the rush,
+about 2 percent in browsing, 3 to 18 percent in the sale, on a computer that was not quiet. Here one
+short trial of the script ran before this entry, only to see that both versions start and that a run
+is valid.
+
+**What this will not show.** Which part costs how much. The live service with its tenth of a
+processor. And the health check of Docker runs inside the container in both versions, as in all
+series before. With ten processors it hardly matters, but it is there.

@@ -70,6 +70,10 @@ def wrong_version(run: dict) -> list[str]:
         wrong.append("Redis was asked, although there were no limits")
     if version == "H" and run["redis_commands"] < run["requests"]:
         wrong.append("Redis did not count every request")
+    if version in ("old", "new"):  # reading is counted in the memory of the service
+        kinds = (run["kinds"].get(name, {"requests": 0}) for name in ("hold", "confirm"))
+        if run["redis_commands"] < sum(kind["requests"] for kind in kinds):
+            wrong.append("Redis did not count every hold and confirmation")
     if version in ("S", "P"):
         broken = run["redis_broken"]
         if not broken or not 0 < broken["after_bookings"] < run["planned_bookings"]:
@@ -165,6 +169,7 @@ def main() -> None:
         "connections_extra": EXTRA,
         "date": f"{datetime.now(UTC):%Y-%m-%d %H:%M} UTC",
         "commit": os.environ["COMMIT"],
+        "service_commit": os.environ["SERVICE_COMMIT"],
         "machine": os.environ["MACHINE"],
         "low_power_mode": os.environ["LOW_POWER_MODE"],
         "processors_in_docker": os.cpu_count(),

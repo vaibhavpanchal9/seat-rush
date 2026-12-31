@@ -51,6 +51,17 @@ SERIES = {
         "order": "G0, G1, G2, then G1, G2, G0, then G2, G0, G1. O, H, then H, O, then O, H. S, P.",
         "pairs": [],
     },
+    "stages": {
+        "folder": "results/stages",
+        "title": "the price of what came after stage 4 (docs/decisions.md, 70)",
+        "versions": [
+            "old: the service of commit 7ac2c8a, the end of stage 4.",
+            "new: the service of commit c72efca, live since 31 December 2026.",
+            "Both with limits so high that nobody is refused.",
+        ],
+        "order": "old, new in round 1, new, old in round 2, old, new in round 3.",
+        "pairs": [("old", "new")],
+    },
 }
 APART = 110  # the faster middle run has at least 110 percent of the slower one
 LIMIT = 0.5  # load/run.sh waits before a run if the other programs use more processors
@@ -168,7 +179,8 @@ def problems(runs: list[dict]) -> list[str]:
 def script_part(title: str, runs: list[dict], pairs: list[str]) -> list[str]:
     lines = ["", title, "", HEAD, *map(run_line, runs), *together_line(runs)]
     lines += [*copies_lines(runs), *problems(runs)]
-    by_version = {name: [run for run in runs if run["version"] == name] for name in "ABRMOH"}
+    names = (*"ABRMOH", "old", "new")
+    by_version = {name: [run for run in runs if run["version"] == name] for name in names}
     by_version = {name: found for name, found in by_version.items() if found}
     if any(len(found) != 3 for found in by_version.values()):
         return [*lines, "", "Not all three runs are there, so there is no middle run."]
