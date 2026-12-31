@@ -24,8 +24,8 @@ and the README and the documents became new (entries 73 and 75). Vaibhav booked 
 (entry 76). `app/` in version 1.0 is exactly the one of `c72efca`, which was measured. After a
 change of `app/` the speed in the README belongs to version 1.0 only. What stays open is in entry
 77. Version 1.1 changes only the page: the clicked seat is marked on the map, and the margins, the
-bar and the rush box are repaired (entries 78 to 80). It is live since 31 December 2026. What waits
-is a look of Vaibhav on a phone, and then the tag v1.1.
+bar and the rush box are repaired (entries 78 to 80). It is live since 31 December 2026, Vaibhav
+looked at it on a phone, and it has the tag v1.1 (entry 81).
 
 Built so far: the six tables with their Alembic step, the seeds for both halls, reading (`/shows`,
 one show, its seats), compressed answers, the start as one process, accounts, the checking script,

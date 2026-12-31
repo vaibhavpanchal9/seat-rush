@@ -2214,3 +2214,19 @@ link check only compares the addresses as text and asks nobody.
 
 **What this does not show.** One rush is no measurement of the speed. No real phone has shown the
 new page yet.
+
+## 81. Version 1.1 (31 December 2026)
+
+**On a phone.** Vaibhav looked at the live page on a phone, by hand and once, and wrote "good". The
+question named four points: all texts begin at the same distance from the edge, and the last evening
+card is cut. A tapped free seat turns dark blue with a white point and moves above the bar. After a
+tap on a booked seat the bar has only one sentence. With the phone held sideways no button is cut.
+No file shows this look.
+
+**This is version 1.1.** The commit with this entry gets the tag v1.1. Only the page, its tests and
+the documents are different from version 1.0. `app/` is the same, so the measured speed in the
+README is also the one of version 1.1. The tag v1.0 stays where it is.
+
+**What stays open:** the points of entry 77. For the page also Safari, Firefox and an iPhone, which
+nobody tried, and the bar, which can take a bit more than a quarter of what one sees while the
+address line of the browser is there.
