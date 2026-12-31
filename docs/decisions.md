@@ -1867,3 +1867,11 @@ most 3.07 seconds from the click to the answer.
 
 **What this does not show:** a bad day of the free server, two visitors who click at the same time
 there, and a server that really slept. Each of the three was only tried in tests or in Docker.
+
+## 69. A correction of entry 68: seven maps, and those of the page (31 December 2026)
+
+Entry 68 says that eight maps were asked for. That is wrong. `results/rush_live.txt` shows 3, 2 and
+2, so the script asked for seven. And the entry left something out: the script had the live page
+open, and the page asks for its own map every 5 seconds. These maps are not counted in the file. So
+during the first rush there may have been four maps and not three, which is one more than was
+planned. The times and the winners are not touched by this.
