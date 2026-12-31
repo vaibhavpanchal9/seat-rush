@@ -137,15 +137,23 @@ def buyer_within_limits(action: str) -> Callable:
     """Like logged_in_buyer, but it also counts: this action for this buyer and for the address."""
 
     async def buyer(request: Request, sent: Sent) -> int:
-        token = sent.credentials if sent else ""
-        if limits.times:
-            await limits.refuse_the_remembered([(f"{action} buyer", token)])
-        buyer_id = logged_in_buyer(sent)
-        this_buyer = Who(f"{action} buyer", str(buyer_id), sent=token)
-        await limits.check([this_buyer, *by_address(f"{action} address", request)])
-        return buyer_id
+        return await counted_buyer(action, request, sent)
 
     return buyer
+
+
+async def counted_buyer(action: str, request: Request, sent: Sent, many: int = 1) -> int:
+    """many: for how many this request counts. An order of three seats counts three."""
+    token = sent.credentials if sent else ""
+    if limits.times:
+        await limits.refuse_the_remembered([(f"{action} buyer", token)])
+    buyer_id = logged_in_buyer(sent)
+    everybody = [
+        Who(f"{action} buyer", str(buyer_id), sent=token),
+        *by_address(f"{action} address", request),
+    ]
+    await limits.check([who._replace(many=many) for who in everybody])
+    return buyer_id
 
 
 # --- The three addresses --------------------------------------------------------------------------

@@ -10,9 +10,10 @@ from sqlalchemy.exc import DBAPIError
 from app import check
 from app.check import RULES, count_cases, one_moment
 from app.db import engine
+from app.orders import MOST_SEATS
 from app.seed import SMALL_HALL
 from app.tables import bookings, holds, idempotency_keys, seats
-from tests.database import add_booking, add_buyer, add_hold, add_show, from_now
+from tests.database import add_booking, add_buyer, add_hold, add_order, add_show, from_now
 
 
 @pytest.fixture
@@ -300,6 +301,101 @@ def test_stored_answer_that_does_not_fit(connection, why):
     connection.execute(insert(idempotency_keys).values(row | {"key": "bad"} | wrong))
 
     assert broken(connection) == {"a stored answer that does not fit its booking": 1}
+
+
+# --- Orders ---------------------------------------------------------------------------------------
+
+
+def book(connection, order_id, most=MOST_SEATS):
+    """Book the seats of an order, or only so many of them."""
+    its_holds = connection.execute(select(holds).where(holds.c.order_id == order_id)).all()
+    for hold in its_holds[:most]:
+        add_booking(connection, hold.seat_id, hold.id, hold.buyer_id)
+
+
+def add_key(connection, order_id, buyer_id, status=201, booking_id=None):
+    row = {"buyer_id": buyer_id, "key": str(uuid4()), "status": status, "booking_id": booking_id}
+    connection.execute(insert(idempotency_keys).values(order_id=order_id, **row))
+
+
+def test_good_orders_are_green(connection):
+    buyer = add_buyer(connection, "asha")
+    held, ended, booked = (
+        add_order(connection, add_show(connection, f"{day} days", seat_count=seats)[1], buyer, *at)
+        for day, seats, at in [
+            (1, MOST_SEATS, []),
+            (2, 1, ["-9 minutes", "-7 minutes"]),
+            (3, 2, ["-9 minutes", "-7 minutes"]),
+        ]
+    )
+    add_key(connection, held, buyer, status=402)
+    add_key(connection, booked, buyer, status=402)
+    add_key(connection, booked, buyer)
+    book(connection, booked)
+
+    assert broken(connection) == {}
+
+
+def test_order_that_is_booked_only_in_part(connection):
+    _, seat_ids = add_show(connection, seat_count=3)
+    buyer = add_buyer(connection, "asha")
+    order = add_order(connection, seat_ids, buyer)
+    add_key(connection, order, buyer)
+    book(connection, order, most=2)
+
+    assert broken(connection) == {"an order that is booked only in part": 1}
+
+
+@pytest.mark.parametrize(
+    "why", ["no seat", "too many seats", "two evenings", "two times", "two buyers"]
+)
+def test_order_whose_holds_do_not_belong_together(connection, why):
+    _, seat_ids = add_show(connection, seat_count=MOST_SEATS + 1)
+    _, [later_seat] = add_show(connection, starts="2 days")
+    asha, ravi = add_buyer(connection, "asha"), add_buyer(connection, "ravi")
+    first, second, *_ = seat_ids
+    wanted = {"no seat": [], "too many seats": seat_ids, "two evenings": [first, later_seat]}
+    order = add_order(connection, wanted.get(why, [first]), asha)
+    if why == "two times":
+        add_hold(connection, second, asha, ends="1 minute", order_id=order)
+    if why == "two buyers":
+        add_hold(connection, second, ravi, order_id=order)
+
+    assert broken(connection) == {"an order whose holds do not belong together": 1}
+
+
+@pytest.mark.parametrize("why", ["paid, but not booked", "of another buyer", "with one booking"])
+def test_stored_answer_that_does_not_fit_its_order(connection, why):
+    _, seat_ids = add_show(connection, seat_count=2)
+    asha, ravi = add_buyer(connection, "asha"), add_buyer(connection, "ravi")
+    order = add_order(connection, seat_ids, asha)
+    add_key(connection, order, asha)
+    if why != "paid, but not booked":
+        book(connection, order)
+        assert broken(connection) == {}
+    if why == "of another buyer":
+        add_key(connection, order, ravi, status=402)
+    if why == "with one booking":
+        booking = connection.scalar(select(bookings.c.id))
+        add_key(connection, order, asha, status=402, booking_id=booking)
+
+    assert broken(connection) == {"a stored answer that does not fit its order": 1}
+
+
+@pytest.mark.parametrize("times", [0, 2])
+def test_booked_order_that_was_not_paid_exactly_once(connection, times):
+    _, seat_ids = add_show(connection, seat_count=2)
+    buyer = add_buyer(connection, "asha")
+    order = add_order(connection, seat_ids, buyer)
+    book(connection, order)
+    add_key(connection, order, buyer, status=402)
+    for _ in range(times):
+        add_key(connection, order, buyer)
+
+    assert broken(connection) == {"a booked order that was not paid exactly once": 1}
+
+
+# --- The script itself ----------------------------------------------------------------------------
 
 
 def test_script_cannot_write():

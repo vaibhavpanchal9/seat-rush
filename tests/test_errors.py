@@ -88,6 +88,16 @@ def test_422_says_which_fields_are_wrong():
     }
 
 
+def test_422_names_every_mistake_once():
+    """The limit for logging in reads the body too, so FastAPI checks it twice."""
+    answer = client.post("/auth/login", json={"name": "a!"})
+
+    assert answer.json()["fields"] == [
+        {"in": "body", "field": "name", "problem": "string_pattern_mismatch"},
+        {"in": "body", "field": "password", "problem": "missing"},
+    ]
+
+
 def test_422_does_not_repeat_a_part_of_the_address(world):
     """The message of pydantic would name the first wrong character."""
     answer = client.delete("/holds/~geheim~", headers=world[1])

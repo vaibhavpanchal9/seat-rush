@@ -13,7 +13,7 @@ import redis
 from fastapi.testclient import TestClient
 from sqlalchemy import insert
 
-from app import accounts, booking, limits, shows
+from app import accounts, booking, limits, orders, shows
 from app.accounts import make_token
 from app.db import engine
 from app.main import app
@@ -184,6 +184,54 @@ def test_the_setting_for_the_load_runs(client, monkeypatch, setting, refused):
 def test_a_wrong_setting_is_refused():
     with pytest.raises(ValueError, match="LIMITS must be"):
         limits.choose_limits("of", None)
+
+
+# --- An order -------------------------------------------------------------------------------------
+
+
+def put_order(client, seats, token, home=HOME):
+    """An order of seats that do not exist. So 404 says that the limits have let it through."""
+    headers = {HEADER: home, "Authorization": f"Bearer {token}"}
+    body = {"seat_ids": list(range(900, 900 + seats))}
+    return client.put(f"/orders/{uuid4()}", json=body, headers=headers).status_code
+
+
+@pytest.fixture(params=["Redis is there", "Redis is down"])
+def both_ways(request, monkeypatch):
+    if request.param == "Redis is down":
+        monkeypatch.setattr(limits.limits, "redis", CarefulRedis(nobody_listens()))
+
+
+def test_every_seat_of_an_order_counts(client, both_ways, monkeypatch):
+    """20 holds in a minute are 20 seats, and not 20 orders. Otherwise one buyer could hold 120."""
+    asha, ravi, mina = buyer_tokens(3)
+
+    assert [put_order(client, seats, asha) for seats in (6, 6, 6, 2)] == [404] * 4  # exactly 20
+    assert [put_order(client, seats, ravi) for seats in (6, 6, 6)] == [404] * 3
+    assert put_order(client, 1, mina) == 404
+    monkeypatch.setattr(orders, "engine", None)  # a refused one must not even begin
+    monkeypatch.setattr(booking, "engine", None)
+    assert hold(client, 1, "buyer", [asha]).status_code == 429
+    assert put_order(client, 3, ravi) == 429  # 18 and 3 are too many
+
+
+def test_every_seat_counts_for_the_address_too(client, both_ways):
+    *ten, one_more = buyer_tokens(11)
+
+    assert {put_order(client, 6, token) for token in ten * 2} == {404}  # exactly 120
+    assert put_order(client, 1, one_more) == 429
+    assert put_order(client, 1, one_more, home=address(1)) == 404  # only the address was over
+
+
+@pytest.mark.parametrize("what", ["confirm", "let go"])
+def test_an_order_has_the_other_two_limits_as_well(client, what):
+    """One payment for all its seats counts as one."""
+    path = f"/orders/{uuid4()}"
+    ask = buying(f"{path}/confirm") if what == "confirm" else buying(path, "DELETE")
+    tokens = buyer_tokens(1)
+
+    assert {ask(client, n, "buyer", tokens).status_code for n in range(20)} == {404}
+    assert ask(client, 20, "buyer", tokens).status_code == 429
 
 
 # --- The address ----------------------------------------------------------------------------------

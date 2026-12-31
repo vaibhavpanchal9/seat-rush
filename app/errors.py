@@ -4,7 +4,8 @@
 
 "detail" is a sentence for people and may change. "code" is a fixed word for the page. "request" is
 the number of the request, which is also in the log. An answer 422 to a wrong input also has
-"fields". It says what is wrong and where, and never repeats what was sent.
+"fields". It says what is wrong and where, and never repeats what was sent. "seats_taken" also has
+"seat_ids": the seats of the order that are taken.
 """
 
 from fastapi import FastAPI, Request
@@ -23,12 +24,18 @@ ERRORS = {
     "no_such_seat": (404, "There is no such seat."),
     "no_such_hold": (404, "There is no such hold."),
     "seat_taken": (409, "This seat is taken."),
+    "no_such_order": (404, "There is no such order."),
+    "seats_taken": (409, "Some of these seats are taken, so none is held."),
+    "different_evenings": (422, "All seats of an order must be of one evening."),
+    "order_used": (409, "This number belongs to another order."),
+    "order_ended": (410, "This order has ended."),
+    "already_paid": (409, "This order is booked already."),
     "show_has_begun": (410, "This evening has begun. Its seats are no longer for sale."),
     "hold_ended": (410, "This hold has ended."),
     "already_booked": (409, "You have already booked this seat with this hold."),
-    "booking_is_final": (409, "You have booked this seat, and a booking is final."),
+    "booking_is_final": (409, "You have booked this, and a booking is final."),
     "wrong_key": (400, "Send a header Idempotency-Key with 1 to 100 characters."),
-    "key_used": (422, "This Idempotency-Key was used for another hold."),
+    "key_used": (422, "This Idempotency-Key was used for another hold or order."),
     "payment_refused": (402, "The payment was refused. Try again with a new Idempotency-Key."),
     "too_many_requests": (429, "Too many requests. Try again in {seconds} seconds."),
     "rush_is_running": (429, "A rush is already running. Try again in {seconds} seconds."),
@@ -52,10 +59,11 @@ BY_STATUS = {404: "unknown_address", 405: "wrong_method"}
 class Problem(HTTPException):
     """Raise it with one of the code words."""
 
-    def __init__(self, code: str, headers: dict[str, str] | None = None, **values):
+    def __init__(self, code: str, headers: dict[str, str] | None = None, more=None, **values):
         status, detail = ERRORS[code]
         super().__init__(status, detail.format(**values), headers)
         self.code = code
+        self.more = more or {}  # more fields for the answer
 
 
 def answer(request: Request, problem: Problem, **more) -> JSONResponse:
@@ -64,7 +72,9 @@ def answer(request: Request, problem: Problem, **more) -> JSONResponse:
         "code": problem.code,
         "request": request.scope.get("request_number"),
     }
-    return JSONResponse(body | more, status_code=problem.status_code, headers=problem.headers)
+    return JSONResponse(
+        body | problem.more | more, status_code=problem.status_code, headers=problem.headers
+    )
 
 
 # All of these are "async def", so they need no thread. When Postgres hangs, none may be free.
@@ -79,14 +89,16 @@ async def known(request: Request, error: HTTPException) -> JSONResponse:
 async def wrong_input(request: Request, error: RequestValidationError) -> JSONResponse:
     # Only the place and the kind of the mistake. The messages of pydantic can repeat a character of
     # what was sent, and FastAPI's own answer repeats all of it, also a password.
-    fields = [
-        {
+    fields = []
+    for found in error.errors():
+        field = {
             "in": found["loc"][0],
             "field": ".".join(part for part in found["loc"][1:] if isinstance(part, str)),
             "problem": found["type"],
         }
-        for found in error.errors()
-    ]
+        # If the limits read the body too, FastAPI checks it twice and finds every mistake twice.
+        if field not in fields:
+            fields.append(field)
     return answer(request, Problem("wrong_input"), fields=fields)
 
 

@@ -89,6 +89,34 @@ RULES = {
               (k.status = 201) <> (k.booking_id IS NOT NULL)
            OR b.hold_id <> k.hold_id OR b.buyer_id <> k.buyer_id)
     """,
+    "an order that is booked only in part": """
+        SELECT h.order_id FROM holds h LEFT JOIN bookings b ON b.hold_id = h.id
+        WHERE h.order_id IS NOT NULL
+        GROUP BY h.order_id HAVING count(b.id) NOT IN (0, count(*))
+    """,
+    # From 1 to 6 seats of one evening, all held by its buyer and for the same two minutes.
+    "an order whose holds do not belong together": """
+        SELECT o.id FROM orders o
+        LEFT JOIN holds h ON h.order_id = o.id LEFT JOIN seats s ON s.id = h.seat_id
+        GROUP BY o.id
+        HAVING count(h.id) NOT BETWEEN 1 AND 6 OR count(DISTINCT s.show_id) > 1
+            OR count(DISTINCT (h.started_at, h.ends_at)) > 1 OR bool_or(h.buyer_id <> o.buyer_id)
+    """,
+    "a stored answer that does not fit its order": """
+        SELECT k.key FROM idempotency_keys k JOIN orders o ON o.id = k.order_id
+        WHERE o.buyer_id <> k.buyer_id OR k.booking_id IS NOT NULL
+           OR k.status = 201 AND NOT EXISTS (
+                  SELECT FROM holds h JOIN bookings b ON b.hold_id = h.id WHERE h.order_id = o.id)
+    """,
+    # Every payment that worked has a key with 201.
+    "a booked order that was not paid exactly once": """
+        WITH booked AS (
+            SELECT DISTINCT h.order_id FROM holds h JOIN bookings b ON b.hold_id = h.id
+            WHERE h.order_id IS NOT NULL)
+        SELECT booked.order_id FROM booked
+        LEFT JOIN idempotency_keys k ON k.order_id = booked.order_id AND k.status = 201
+        GROUP BY booked.order_id HAVING count(k.key) <> 1
+    """,
 }
 
 

@@ -1,7 +1,8 @@
-"""Holding a seat, confirming the hold, and letting it go. Here it is decided who gets a seat.
+"""Holding one seat, confirming the hold, and letting it go. Here it is decided who gets a seat.
 
 Only the seat's own row decides, and only the clock of Postgres. The reasons are in the entries 8,
-17, 19 to 21 and 37 of the log.
+17, 19 to 21 and 37 of the log. Several seats at once are in orders.py. Nothing here sees the seats
+of an order: with the hold of one of them, a buyer could confirm this seat alone.
 """
 
 from datetime import datetime, timedelta
@@ -91,6 +92,7 @@ def own_hold(connection: Connection, seat_id: int, buyer_id: int) -> tuple[Hold,
         .where(
             seats.c.id == seat_id,
             holds.c.buyer_id == buyer_id,
+            holds.c.order_id.is_(None),  # not a seat of an order
             seats.c.booked.is_(False),
             seats.c.held_until > func.clock_timestamp(),
         )
@@ -158,7 +160,7 @@ def lock_seat(connection: Connection, hold_id: UUID, buyer_id: int) -> Row:
     seat = connection.execute(
         select(seats.c.id, seats.c.booked, seats.c.hold_id, seats.c.held_until)
         .join(holds, holds.c.seat_id == seats.c.id)
-        .where(holds.c.id == hold_id, holds.c.buyer_id == buyer_id)
+        .where(holds.c.id == hold_id, holds.c.buyer_id == buyer_id, holds.c.order_id.is_(None))
         .with_for_update(of=seats)
     ).first()
     if seat is None:  # the same answer for a hold of somebody else, so nobody learns that it exists

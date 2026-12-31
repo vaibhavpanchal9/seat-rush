@@ -4,11 +4,13 @@ from datetime import datetime
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from app.accounts import make_token
 from app.db import engine
 from app.main import app
-from tests.database import add_booking, add_buyer, add_hold, add_show
+from app.tables import holds
+from tests.database import add_booking, add_buyer, add_hold, add_order, add_show
 
 client = TestClient(app)
 
@@ -38,6 +40,7 @@ def test_each_buyer_sees_only_their_own_bookings():
     assert (first["show_id"], second["show_id"]) == (early, late)
     assert set(second) == {
         "booking_id",
+        "order_id",
         "show_id",
         "title",
         "starts_at",
@@ -50,6 +53,19 @@ def test_each_buyer_sees_only_their_own_bookings():
     assert datetime.fromisoformat(second["starts_at"]) > datetime.fromisoformat(first["starts_at"])
     assert [booking["seat_id"] for booking in get(ravi)["bookings"]] == [a2]
     assert get(mina) == {"bookings": [], "more": False}
+
+
+def test_the_seats_of_one_order_have_its_number():
+    with engine.begin() as connection:
+        asha = add_buyer(connection, "asha")
+        _, [a, b, alone] = add_show(connection, seat_count=3)
+        order = add_order(connection, [a, b], asha)
+        for hold in connection.execute(select(holds)).all():
+            add_booking(connection, hold.seat_id, hold.id, asha)
+        book(connection, alone, asha)
+
+    orders = {booking["seat_id"]: booking["order_id"] for booking in get(asha)["bookings"]}
+    assert orders == {a: str(order), b: str(order), alone: None}
 
 
 @pytest.mark.parametrize(("count", "more"), [(200, False), (201, True)])

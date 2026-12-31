@@ -29,7 +29,7 @@ def readable_by_our_page(app) -> CORSMiddleware:
     return CORSMiddleware(
         app,
         allow_origins=pages_from(os.environ.get("PAGES") or ""),
-        allow_methods=["GET", "POST", "DELETE"],
+        allow_methods=["GET", "POST", "PUT", "DELETE"],
         allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
         expose_headers=["Retry-After", "X-Request-ID"],
         allow_credentials=False,  # no cookies

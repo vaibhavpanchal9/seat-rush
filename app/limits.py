@@ -1,6 +1,7 @@
 """Limits: how often one buyer, one name or one internet address may ask. Entry 30 of the log.
 
-Every limit counts in fixed windows. The counters lie in Redis. If Redis does not answer, the
+Every limit counts in fixed windows. An order counts as often as it has seats. Otherwise one buyer
+could hold a whole evening (entry 82). The counters lie in Redis. If Redis does not answer, the
 service counts in its own memory. Reading is always counted there.
 
 A client that is over a limit waits one second for its 429, and this wait takes no thread. Who is
@@ -56,6 +57,7 @@ class Who(NamedTuple):
     limit: str  # a name in LIMITS
     name: str  # who is counted: the number of a buyer, a name or an address
     sent: str  # how a request is recognized before any work: for a buyer the token as it was sent
+    many: int = 1  # an order of three seats counts three
 
 
 class Limits:
@@ -88,22 +90,22 @@ class Limits:
         number = int(self.now() // seconds)
         return f"limit:{who.limit}:{who.name}:{number}", (number + 1) * seconds
 
-    def count_here(self, counter: str, end: float) -> int:
-        count = self.counted.get(counter, (0, end))[0] + 1
+    def count_here(self, counter: str, end: float, many: int = 1) -> int:
+        count = self.counted.get(counter, (0, end))[0] + many
         self.keep(self.counted, counter, (count, end), end)
         return count
 
-    async def count_in_redis(self, windows: list[tuple[str, float]]) -> list[int] | None:
+    async def count_in_redis(self, windows: list[tuple[str, float, int]]) -> list[int] | None:
         """All counters of one request together. None: Redis does not answer."""
         if self.redis is None:
             return None
-        lasts = [max(1, ceil(end - self.now())) for _, end in windows]
+        lasts = [max(1, ceil(end - self.now())) for _, end, _ in windows]
 
         def question(client: redis.Redis) -> list[int]:
             # In one transaction, so no counter can ever be without an end.
             with client.pipeline(transaction=True) as together:
-                for (counter, _), seconds in zip(windows, lasts, strict=True):
-                    together.incr(counter)
+                for (counter, _, many), seconds in zip(windows, lasts, strict=True):
+                    together.incrby(counter, many)
                     together.expire(counter, seconds)
                 return together.execute()[::2]
 
@@ -133,13 +135,13 @@ class Limits:
         if self.times == 0 or not everybody:
             return
         await self.refuse_the_remembered([(who.limit, who.sent) for who in everybody])
-        windows = [self.window(who) for who in everybody]
+        windows = [(*self.window(who), who.many) for who in everybody]
         counts = None if only_here else await self.count_in_redis(windows)
         if counts is None:
             counts = [self.count_here(*window) for window in windows]
 
         ends = []
-        for who, (_, end), count in zip(everybody, windows, counts, strict=True):
+        for who, (_, end, _), count in zip(everybody, windows, counts, strict=True):
             if count > LIMITS[who.limit].most * self.times:
                 # Exactly who was over the limit. If it was the buyer, then not the address: other
                 # buyers may be behind it.

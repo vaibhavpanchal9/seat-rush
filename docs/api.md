@@ -81,12 +81,18 @@ same request with the same key again: it says if the seat is booked.
 | `no_such_seat` | 404 | There is no such seat. |
 | `no_such_hold` | 404 | There is no such hold. |
 | `seat_taken` | 409 | This seat is taken. |
+| `no_such_order` | 404 | There is no such order. |
+| `seats_taken` | 409 | Some of these seats are taken, so none is held. |
+| `different_evenings` | 422 | All seats of an order must be of one evening. |
+| `order_used` | 409 | This number belongs to another order. |
+| `order_ended` | 410 | This order has ended. |
+| `already_paid` | 409 | This order is booked already. |
 | `show_has_begun` | 410 | This evening has begun. Its seats are no longer for sale. |
 | `hold_ended` | 410 | This hold has ended. |
 | `already_booked` | 409 | You have already booked this seat with this hold. |
-| `booking_is_final` | 409 | You have booked this seat, and a booking is final. |
+| `booking_is_final` | 409 | You have booked this, and a booking is final. |
 | `wrong_key` | 400 | Send a header Idempotency-Key with 1 to 100 characters. |
-| `key_used` | 422 | This Idempotency-Key was used for another hold. |
+| `key_used` | 422 | This Idempotency-Key was used for another hold or order. |
 | `payment_refused` | 402 | The payment was refused. Try again with a new Idempotency-Key. |
 | `too_many_requests` | 429 | Too many requests. Try again in {seconds} seconds. |
 | `rush_is_running` | 429 | A rush is already running. Try again in {seconds} seconds. |

@@ -63,7 +63,7 @@ def ask_first(origin, method, header="authorization"):
     return client.options("/me/bookings", headers={"Origin": origin} | wish)
 
 
-@pytest.mark.parametrize("method", ["GET", "POST", "DELETE"])
+@pytest.mark.parametrize("method", ["GET", "POST", "PUT", "DELETE"])
 def test_our_page_may_send_what_it_needs(method):
     answer = ask_first(OURS, method, "authorization, content-type, idempotency-key")
     assert answer.status_code == 200
@@ -71,7 +71,7 @@ def test_our_page_may_send_what_it_needs(method):
 
 
 def test_nothing_else_is_allowed():
-    assert ask_first(OURS, "PUT").status_code == 400
+    assert ask_first(OURS, "PATCH").status_code == 400
     assert ask_first(OURS, "GET", "x-something").status_code == 400
     other = ask_first("https://example.com", "GET")
     assert other.status_code == 400

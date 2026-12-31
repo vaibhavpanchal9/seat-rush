@@ -6,7 +6,7 @@ from uuid import uuid4
 from sqlalchemy import func, insert, select, text, update
 
 from app.db import engine
-from app.tables import bookings, buyers, holds, metadata, seats, shows
+from app.tables import bookings, buyers, holds, metadata, orders, seats, shows
 
 
 def refuse_other_databases(connection):
@@ -42,16 +42,27 @@ def add_show(connection, starts="1 day", hall="small", seat_count=1):
     return show_id, sorted(seat_ids)
 
 
-def add_hold(connection, seat_id, buyer_id, starts="0 minutes", ends="2 minutes"):
+def add_hold(connection, seat_id, buyer_id, starts="0 minutes", ends="2 minutes", order_id=None):
     """A hold, written the way the service will do it: a row in holds, and the end at the seat."""
     hold_id = uuid4()
     row = {"id": hold_id, "seat_id": seat_id, "buyer_id": buyer_id}
+    if order_id:
+        row["order_id"] = order_id
     connection.execute(
         insert(holds).values(**row, started_at=from_now(starts), ends_at=from_now(ends))
     )
     seat = update(seats).where(seats.c.id == seat_id)
     connection.execute(seat.values(hold_id=hold_id, held_until=from_now(ends)))
     return hold_id
+
+
+def add_order(connection, seat_ids, buyer_id, starts="0 minutes", ends="2 minutes"):
+    """An order: a row in orders, and a hold for each of its seats, in the order of seat_ids."""
+    order_id = uuid4()
+    connection.execute(insert(orders).values(id=order_id, buyer_id=buyer_id))
+    for seat_id in seat_ids:
+        add_hold(connection, seat_id, buyer_id, starts, ends, order_id)
+    return order_id
 
 
 def add_booking(connection, seat_id, hold_id, buyer_id, at=None):
@@ -64,8 +75,8 @@ def add_booking(connection, seat_id, hold_id, buyer_id, at=None):
     connection.execute(update(seats).where(seats.c.id == seat_id).values(booked=True))
 
 
-def wait_for_a_lock():
-    """Until some transaction waits for a lock of another one."""
+def wait_for_a_lock(count=1):
+    """Until some transaction waits for a lock of another one, or so many of them."""
     waiting = text("""
         SELECT count(*) FROM pg_stat_activity
         WHERE wait_event_type = 'Lock' AND datname = current_database()
@@ -73,7 +84,7 @@ def wait_for_a_lock():
     end = monotonic() + 5
     while monotonic() < end:
         with engine.connect() as connection:
-            if connection.scalar(waiting):
+            if connection.scalar(waiting) >= count:
                 return
         sleep(0.01)
-    raise AssertionError("nobody waits for a lock")
+    raise AssertionError(f"not {count} at the same time wait for a lock")

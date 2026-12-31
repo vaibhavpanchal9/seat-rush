@@ -1,6 +1,7 @@
 """GET /me/bookings: what this buyer has booked. It only reads."""
 
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
@@ -10,7 +11,7 @@ from app.accounts import logged_in_buyer
 from app.db import engine, for_request
 from app.limits import reading
 from app.shows import IndiaTime
-from app.tables import bookings, seats, shows
+from app.tables import bookings, holds, seats, shows
 
 router = APIRouter()
 MOST = 200  # bookings in one answer
@@ -18,6 +19,7 @@ MOST = 200  # bookings in one answer
 
 class BookedSeat(BaseModel):
     booking_id: int
+    order_id: UUID | None  # the seats of one order were paid together
     show_id: int
     title: str
     starts_at: IndiaTime
@@ -37,6 +39,7 @@ def my_bookings(buyer_id: Annotated[int, Depends(logged_in_buyer)]) -> MyBooking
     query = (
         select(
             bookings.c.id.label("booking_id"),
+            holds.c.order_id,
             shows.c.id.label("show_id"),
             shows.c.title,
             shows.c.starts_at,
@@ -44,6 +47,7 @@ def my_bookings(buyer_id: Annotated[int, Depends(logged_in_buyer)]) -> MyBooking
             seats.c.row_name.label("row"),
             seats.c.number,
         )
+        .join(holds, holds.c.id == bookings.c.hold_id)
         .join(seats, seats.c.id == bookings.c.seat_id)
         .join(shows, shows.c.id == seats.c.show_id)
         .where(bookings.c.buyer_id == buyer_id)
