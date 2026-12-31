@@ -85,8 +85,9 @@ RULES = {
     # 201 means booked, everything else means not booked.
     "a stored answer that does not fit its booking": """
         SELECT k.key FROM idempotency_keys k LEFT JOIN bookings b ON b.id = k.booking_id
-        WHERE (k.status = 201) <> (k.booking_id IS NOT NULL)
-           OR b.hold_id <> k.hold_id OR b.buyer_id <> k.buyer_id
+        WHERE k.hold_id IS NOT NULL AND (
+              (k.status = 201) <> (k.booking_id IS NOT NULL)
+           OR b.hold_id <> k.hold_id OR b.buyer_id <> k.buyer_id)
     """,
 }
 

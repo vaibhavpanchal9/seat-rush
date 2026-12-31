@@ -1,4 +1,4 @@
-"""The six tables, so that the queries can use them. The reasons are in entry 8 of the log.
+"""The seven tables, so that the queries can use them. The log has the reasons (entries 8 and 82).
 
 The tables themselves are made by the Alembic steps in app/migrations. A test checks that both
 agree.
@@ -7,10 +7,12 @@ agree.
 from sqlalchemy import (
     BigInteger,
     Boolean,
+    CheckConstraint,
     Column,
     DateTime,
     ForeignKey,
     Identity,
+    Index,
     Integer,
     MetaData,
     Table,
@@ -62,6 +64,15 @@ seats = Table(
     UniqueConstraint("show_id", "row_name", "number"),
 )
 
+# Several seats of one evening that one buyer holds together and pays once.
+orders = Table(
+    "orders",
+    metadata,
+    Column("id", Uuid, primary_key=True),  # the page makes it: the same request twice is one order
+    Column("buyer_id", BigInteger, ForeignKey("buyers.id"), nullable=False),
+    Column("created_at", Time, nullable=False, server_default=func.now()),
+)
+
 # Every hold that there ever was. None is changed for the next buyer, and none is deleted. If a
 # buyer lets one go, its end moves to that moment.
 holds = Table(
@@ -72,7 +83,9 @@ holds = Table(
     Column("buyer_id", BigInteger, ForeignKey("buyers.id"), nullable=False),
     Column("started_at", Time, nullable=False),
     Column("ends_at", Time, nullable=False),
+    Column("order_id", Uuid, ForeignKey("orders.id")),  # empty: a hold of one seat
 )
+Index("holds_order_id", holds.c.order_id, postgresql_where=holds.c.order_id.is_not(None))
 
 # The two UNIQUE rules are the last guard: a second booking of a seat cannot be stored.
 bookings = Table(
@@ -91,8 +104,10 @@ idempotency_keys = Table(
     metadata,
     Column("buyer_id", BigInteger, ForeignKey("buyers.id"), primary_key=True),
     Column("key", Text, primary_key=True),
-    Column("hold_id", Uuid, ForeignKey("holds.id"), nullable=False),
+    Column("hold_id", Uuid, ForeignKey("holds.id")),  # either the hold of one seat
     Column("booking_id", BigInteger, ForeignKey("bookings.id")),  # empty, if nothing was booked
     Column("status", Integer, nullable=False),
     Column("created_at", Time, nullable=False, server_default=func.now()),
+    Column("order_id", Uuid, ForeignKey("orders.id")),  # or an order
+    CheckConstraint("(hold_id IS NULL) <> (order_id IS NULL)"),
 )
