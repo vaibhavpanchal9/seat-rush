@@ -6,22 +6,24 @@ and the order of cutting (part 9). Every decision is in `docs/decisions.md`.
 
 ## Where the work stands
 
-Stages 0 to 6 of 7 are done and live. Since 27 December 2026 the service is live at
-https://seat-rush.onrender.com. Buyers can make an account there, hold a seat and confirm the hold.
-The checking script was green on the live tables on 27 and 30 December. Stage 4 measured the load on
-the laptop: 15 kept database connections (entry 26), a copy of the seat map for one second (entry
-29), and limits that go on counting without Redis (entries 30 to 33). The limit for an address was
-tested live (entry 34), and ten buyers used the live service for a minute (entry 35). Stage 5
-brought letting a hold go, my bookings, one shape for errors, time limits for Postgres, the JSON log
-and `/metrics` (entries 37 to 45). A commit with a failing test did not go live, and one rollback
-was tried (entry 46). Stage 6 is the page. The page is at
-https://vaibhavpanchal9.github.io/seat-rush/. Its first screen shows the evenings and the seats
-(entries 48 to 54). One can book a seat there, as a guest or with an account (entries 56 to 59). The
-rush with 50 pretend buyers stands at the top of the page, every state has a plain sentence, and CI
-walks through the page in a real Chrome (entries 60 to 67). Stage 7 is under way: the price of what
-came after stage 4 is measured (entries 70 and 71), the page has its last changes (entry 72), and
-the README and the documents are new (entry 73). `app/` is frozen: version 1.0 gets exactly the one
-of `c72efca`. What waits is the review of Vaibhav, a booking from a phone, and the tag v1.0.
+All stages, 0 to 7, are done and live. This is version 1.0, with the tag v1.0 (entry 77). Since 27
+December 2026 the service is live at https://seat-rush.onrender.com. Buyers can make an account
+there, hold a seat and confirm the hold. The checking script was green on the live tables on 27, 30
+and 31 December. Stage 4 measured the load on the laptop: 15 kept database connections (entry 26), a
+copy of the seat map for one second (entry 29), and limits that go on counting without Redis
+(entries 30 to 33). The limit for an address was tested live (entry 34), and ten buyers used the
+live service for a minute (entry 35). Stage 5 brought letting a hold go, my bookings, one shape for
+errors, time limits for Postgres, the JSON log and `/metrics` (entries 37 to 45). A commit with a
+failing test did not go live, and one rollback was tried (entry 46). Stage 6 is the page. The page
+is at https://vaibhavpanchal9.github.io/seat-rush/. Its first screen shows the evenings and the
+seats (entries 48 to 54). One can book a seat there, as a guest or with an account (entries 56 to
+59). The rush with 50 pretend buyers stands at the top of the page, every state has a plain
+sentence, and CI walks through the page in a real Chrome (entries 60 to 67). In stage 7 the price of
+what came after stage 4 was measured (entries 70 and 71), the page got its last changes (entry 72),
+and the README and the documents became new (entries 73 and 75). Vaibhav booked a seat from a phone
+(entry 76). `app/` in version 1.0 is exactly the one of `c72efca`, which was measured. After a
+change of `app/` the speed in the README belongs to version 1.0 only. What stays open is in entry
+77.
 
 Built so far: the six tables with their Alembic step, the seeds for both halls, reading (`/shows`,
 one show, its seats), compressed answers, the start as one process, accounts, the checking script,

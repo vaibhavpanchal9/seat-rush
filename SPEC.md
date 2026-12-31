@@ -369,7 +369,7 @@ A box is ticked only with its proof. Looked at on 31 December 2026 (entries 74 t
 - [x] The README says what is not built and where the project loses. *Proof: its part "What does not work, and where it loses".*
 - [x] `docs/decisions.md` holds every decision with its date and reason. *Proof: the entries of the log, from 1 on.*
 - [x] A fresh copy of the repository runs with `docker compose up` and passes its tests. *Proof: a copy of `58207f9` from GitHub in an empty folder: 433 and 127 tests and the walk were green (entry 74).*
-- [ ] The tag v1.0 is set. *Open: after the review.*
+- [x] The tag v1.0 is set. *Proof: it sits on the commit that ticks this box (entry 77).*
 
 ---
 

@@ -2047,3 +2047,24 @@ Vaibhav did both by hand, once, and told the results. No file shows them.
 **What this does not show.** It was one booking on one phone, by the person who knows the page best.
 Stage 6 of the plan speaks of a stranger, and no stranger was watched. No iPhone and no real screen
 reader was tried.
+
+## 77. Version 1.0 (31 December 2026)
+
+The commit with this entry gets the tag v1.0. Its `app/` is the same as in `c72efca`, the version
+whose speed was measured.
+
+**What it proves:** the six claims in the table at the top of the README, each with its file or
+test. The first two matter most: no seat was sold twice, and when many want one seat at the same
+moment, exactly one gets it.
+
+**What stays open:**
+
+- How many requests the live server can answer. No load goes there.
+- A real screen reader, an iPhone, two copies of the service, and an attack from outside. Nobody
+  tried them.
+- A change of `render.yaml` since Auto Sync is off, and the click on "Manual sync".
+- Five accounts can keep all seats of an evening held without paying. The README has this and the
+  other weak points in "What does not work, and where it loses".
+
+**After this** a change starts on a new branch, as before. The tag never moves. A later version gets
+a tag of its own.
