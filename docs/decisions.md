@@ -2230,3 +2230,87 @@ README is also the one of version 1.1. The tag v1.0 stays where it is.
 **What stays open:** the points of entry 77. For the page also Safari, Firefox and an iPhone, which
 nobody tried, and the bar, which can take a bit more than a quarter of what one sees while the
 address line of the browser is there.
+
+## 82. Version 2.0: several seats in one order, and the rules for its race (31 December 2026)
+
+Written and committed before any of its code is in this repository.
+
+**This changes the plan.** Entry 1 and part 3 of SPEC.md say that holding several seats in one go is
+out. Now it is in. People go to a show together, and ticket sites like BookMyShow let them take
+several seats at once. An interviewer will ask why this project cannot. Entry 1 also said that what
+is out adds nothing to what the project wants to show. For this point that was wrong. With several
+seats a new mistake is possible: two buyers wait for each other, and neither can go on.
+
+**How it works**
+
+- An order is up to 6 seats of one evening. All of them are held, or none. One payment books them
+  all.
+- `PUT /orders/{number}` with `{"seat_ids": [...]}` holds them for two minutes. The page makes the
+  number, a UUID. So the same request twice is one order, and its end never moves.
+- `POST /orders/{number}/confirm` with an `Idempotency-Key` pays once and books all seats.
+- `DELETE /orders/{number}` lets all of them go.
+- If seats are taken, the answer is 409 `seats_taken`, and it names them in `seat_ids`.
+- Every seat keeps a hold and a booking of its own. So the rules of version 1.0 stay true for each
+  seat.
+- The rows of the seats are always locked with the smallest number first. So two orders can never
+  wait for each other at the same time.
+- The addresses for one seat stay. The page uses them until it knows orders, and the load runs, the
+  big runs and `load/live_check.py` need them. The rush uses the functions behind them. They do not
+  see the seats of an order. Otherwise a buyer could confirm one seat of an order alone.
+- Every seat counts for the limit of 20 holds a minute. Otherwise one account could hold a whole
+  evening.
+- The table step gets a commit of its own, so that a rollback stays possible (runbook).
+
+**Not chosen**
+
+| Not chosen | Why |
+|---|---|
+| The service makes the number of the order. | If the answer gets lost, the seats are held, and the buyer does not know the number. |
+| One lock for the whole evening. | It is simple and right, but all buyers of an evening would wait for each other, also those who want different seats. |
+| Not to wait for a lock, and to say "taken" at once (`NOWAIT`). | Two buyers can refuse each other. Then nobody gets the seats, although all are free. |
+| To let two buyers wait for each other, and to send the request again. | Postgres notices this only after a second. Until then the rows stay locked, and both buyers keep one of the 15 connections. |
+
+**Why one single `UPDATE` for all seats is not enough.** For one seat the service uses one `UPDATE`
+(entry 19). But an `UPDATE` has no `ORDER BY`. Postgres alone chooses in which order it locks the
+rows, so two requests can lock them in different orders. Tried by hand today in a Postgres 16.16
+that was thrown away, and no script in this repository repeats it. An `UPDATE` of the seats 1, 2 and
+3 had to wait for seat 1. In a table of 200 seats it had locked the other two already, because it
+read the rows as they lie on the disk, and seat 1 had been held once and lay at the end. In a table
+of 36,600 seats it had not, because it used the index. With 900 seats an `UPDATE` of 2 seats used
+the index and one of 6 seats did not. A third transaction kept the seats 1 and 2 locked until both
+were waiting. Then the two blocked each other in 5 of 5 tries, and Postgres ended one of them with
+an error.
+
+**The rules of the race.** One thing has to be said: a reviewer has already built a trial of the
+service with way 3, and I have read it. It has no race, and I know no result of one.
+
+Two buyers want the same three free seats at the same moment. One asks for them as 1, 2, 3 and the
+other as 3, 2, 1. Three ways take turns, with 100 races each:
+
+| Way | What it does |
+|---|---|
+| 1 | Each seat in a transaction of its own: `hold_seat`, the function for one seat, three times. Who finds a seat taken goes on with the next one, and keeps what they have. |
+| 2 | All in one transaction, and the rows are locked in the order of the request. The rest is the same as in way 3. |
+| 3 | All in one transaction, the smallest number first. This is the function of the service. |
+
+Every race begins with empty tables and new free seats. As in entry 12, each buyer has an open
+connection and an open transaction before the start signal, and Postgres itself is asked for that.
+
+**A race is right** if both buyers were inside before the signal, both get an answer without an
+error, one holds all three seats, the other holds none, and the tables say the same. "The tables say
+the same" means: the living holds and the rows of the seats name for every seat exactly the buyer
+who was told so, and the checking script finds nothing.
+
+**Only a way that is right in 100 of 100 races may go into the service.** If way 3 is not, the work
+stops.
+
+**Then the crowd,** 100 races only for way 3: 50 buyers, 10 free seats, and each buyer wants 3 of
+them, chosen by chance and in any order. Right means: all 50 were inside, no error, every buyer
+holds 3 seats or none, no seat is held twice, at least one buyer got 3, and the tables say the same.
+The start number of the chance stands in the file. So the wishes of all buyers can be made again,
+but not the moment at which each of them arrives.
+
+The time of the slowest answer is written down too, but it decides nothing. No race is repeated or
+left out. The first full run of the finished script is the one that is kept, whatever it says.
+
+Ways 1 and 2 stand only in `race/`, and never in the live image.
