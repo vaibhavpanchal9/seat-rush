@@ -1,0 +1,94 @@
+{
+ "script": "sale",
+ "round": 2,
+ "version": "new",
+ "connections_kept": 15,
+ "connections_extra": 0,
+ "date": "2026-12-31 08:01 UTC",
+ "commit": "871838d",
+ "service_commit": "c72efca",
+ "machine": "Apple M4, macOS 27.3.1",
+ "low_power_mode": "off",
+ "processors_in_docker": 10,
+ "software": {
+  "k6": "2.4.0",
+  "Postgres": "16.16",
+  "Python": "3.12.16",
+  "FastAPI": "0.168.5",
+  "uvicorn": "0.58.0",
+  "SQLAlchemy": "2.1.10",
+  "psycopg": "3.3.11",
+  "redis-py": "8.2.1"
+ },
+ "k6_exit_code": 0,
+ "other_programs_used": 1.48,
+ "waited_for_a_quiet_mac": 1,
+ "redis_pauses": 0,
+ "requests": 12500,
+ "seconds": 13.563,
+ "requests_per_second": 921.6250092162501,
+ "kinds": {
+  "map": {
+   "requests": 5000,
+   "middle_ms": 28.5603955,
+   "slowest_5_percent_ms": 42.36639164999998,
+   "slowest_1_percent_ms": 56.72079207999999,
+   "slowest_ms": 86.796542,
+   "answers": {
+    "200": 5000
+   }
+  },
+  "hold": {
+   "requests": 5000,
+   "middle_ms": 64.0712915,
+   "slowest_5_percent_ms": 86.40503545,
+   "slowest_1_percent_ms": 97.75162483,
+   "slowest_ms": 119.661667,
+   "answers": {
+    "201": 2500,
+    "409": 2500
+   }
+  },
+  "confirm": {
+   "requests": 2500,
+   "middle_ms": 81.31593799999999,
+   "slowest_5_percent_ms": 101.98240654999998,
+   "slowest_1_percent_ms": 110.14173516,
+   "slowest_ms": 131.916833,
+   "answers": {
+    "201": 2500
+   }
+  }
+ },
+ "wrong_answers": 0,
+ "copies": 4987,
+ "together_percent": null,
+ "errors": {},
+ "service_log": {},
+ "redis_commands": 45341,
+ "redis_broken": null,
+ "new_connections": 14,
+ "processors_used": {
+  "service": 1.3442313239226358,
+  "postgres": 0.24943650305316384,
+  "redis": 0.015434233862718538,
+  "k6": 0.14535610166048948
+ },
+ "planned_requests": 12500,
+ "planned_bookings": 2500,
+ "bookings": 2500,
+ "check": {
+  "a seat sold twice": 0,
+  "a booking without a hold": 0,
+  "an evening with more seats sold than exist": 0,
+  "two holds of one seat at the same moment": 0,
+  "a hold that began after the hold that was booked": 0,
+  "a booking whose seat or buyer is not the one of its hold": 0,
+  "a seat whose row does not agree with holds and bookings": 0,
+  "a booking made before or after the time of its hold": 0,
+  "a hold that began after its evening had begun": 0,
+  "a hold that is longer than two minutes, or ends before it begins": 0,
+  "a stored answer that does not fit its booking": 0
+ },
+ "not_valid_because": []
+}

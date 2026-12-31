@@ -1,0 +1,89 @@
+The load runs: the price of what came after stage 4 (docs/decisions.md, 70)
+
+Date:      2026-12-31 07:41 UTC to 2026-12-31 08:18 UTC
+Commit:    871838d
+Machine:   Apple M4, macOS 27.3.1. Docker has 10 processors.
+           The buyers, the service and Postgres run on this one machine.
+           Low Power Mode: off.
+Software:  k6 2.4.0, Postgres 16.16, Python 3.12.16, FastAPI 0.168.5, uvicorn 0.58.0, SQLAlchemy 2.1.10, psycopg 3.3.11, redis-py 8.2.1
+Versions:  old: the service of commit 7ac2c8a, the end of stage 4.
+           new: the service of commit c72efca, live since 31 December 2026.
+           Both with limits so high that nobody is refused.
+Busy:      how many processors a container used on average. 1.00 is one whole processor.
+Others:    how many processors the other programs of the Mac used during the run, without
+           Docker. Waited: how often the script found them too busy before the run.
+Order:     old, new in round 1, new, old in round 2, old, new in round 3.
+Times:     many buyers ask at the same time and wait in line. So the waiting time grows
+           with the number of buyers. It is not the time that one request needs alone.
+Runs:      one file for each in results/stages/, also with the checking script's counts.
+
+The rush: all buyers want one seat after the other
+
+version  round  requests  seconds  requests/s  bookings  errors  new connections  busy: service  Postgres    k6  others  waited  valid
+new          1     14070     21.1       667.0        70       0               14           1.35      0.21  0.09    0.17       0    yes
+old          1     14070     18.9       744.0        70       0               14           1.34      0.21  0.10    0.17       0    yes
+new          2     14070     23.2       606.3        70       0               14           1.39      0.24  0.10    1.12       0    yes
+old          2     14070     22.8       616.1        70       0               14           1.39      0.24  0.11    0.50       3    yes
+new          3     14070     21.0       668.8        70       0               14           1.35      0.20  0.09    0.22       0    yes
+old          3     14070     18.6       758.3        70       0               14           1.34      0.21  0.10    0.21       0    yes
+
+The slowest hold in percent of its wave, middle wave: new1 100, old1 100, new2 100, old2 100, new3 100, old3 100
+  new, round 2: the other programs used 1.12 processors during this run. That is a lot.
+
+The middle run (old round 1, new round 1):
+  old  hold     middle   177.2 ms   slowest 5 percent from   263.3 ms   slowest 1 percent from   274.9 ms   70 times 201, 13930 times 409
+  old  confirm  middle     2.7 ms   slowest 5 percent from     3.1 ms   slowest 1 percent from     3.9 ms   70 times 201
+  new  hold     middle   191.7 ms   slowest 5 percent from   290.7 ms   slowest 1 percent from   305.5 ms   70 times 201, 13930 times 409
+  new  confirm  middle     2.8 ms   slowest 5 percent from     3.3 ms   slowest 1 percent from     4.4 ms   70 times 201
+The middle runs: old 744.0, new 667.0 requests per second (-10.4 percent). The rule says about new: slower.
+
+The sale: map, hold and confirm in the big hall
+
+version  round  requests  seconds  requests/s  bookings  errors  new connections  busy: service  Postgres    k6  others  waited  valid
+new          1     12500     13.2       947.4      2500       0               14           1.33      0.25  0.15    0.10       4    yes
+old          1     12500     12.3      1018.7      2500       0               14           1.31      0.26  0.16    0.90       5    yes
+new          2     12500     13.6       921.6      2500       0               14           1.34      0.25  0.15    1.48       1    yes
+old          2     12500     12.3      1016.3      2500       0               14           1.32      0.26  0.16    0.80       1    yes
+new          3     12500     13.4       929.5      2500       0               14           1.32      0.23  0.14    0.05       0    yes
+old          3     12500     12.2      1022.5      2500       0               14           1.31      0.26  0.16    0.15       0    yes
+
+  new, round 1: 13 of 5000 maps were made anew, Redis used 0.02 processors
+  old, round 1: 12 of 5000 maps were made anew, Redis used 0.02 processors
+  new, round 2: 13 of 5000 maps were made anew, Redis used 0.02 processors
+  old, round 2: 12 of 5000 maps were made anew, Redis used 0.02 processors
+  new, round 3: 13 of 5000 maps were made anew, Redis used 0.02 processors
+  old, round 3: 12 of 5000 maps were made anew, Redis used 0.02 processors
+  old, round 1: the other programs used 0.90 processors during this run. That is a lot.
+  new, round 2: the other programs used 1.48 processors during this run. That is a lot.
+  old, round 2: the other programs used 0.80 processors during this run. That is a lot.
+
+The middle run (old round 1, new round 3):
+  old  map      middle    25.6 ms   slowest 5 percent from    36.9 ms   slowest 1 percent from    52.1 ms   5000 times 200
+  old  hold     middle    57.9 ms   slowest 5 percent from    79.7 ms   slowest 1 percent from    92.5 ms   2500 times 201, 2500 times 409
+  old  confirm  middle    73.9 ms   slowest 5 percent from    95.3 ms   slowest 1 percent from   105.6 ms   2500 times 201
+  new  map      middle    27.8 ms   slowest 5 percent from    41.5 ms   slowest 1 percent from    56.2 ms   5000 times 200
+  new  hold     middle    63.4 ms   slowest 5 percent from    87.0 ms   slowest 1 percent from    98.8 ms   2500 times 201, 2500 times 409
+  new  confirm  middle    81.1 ms   slowest 5 percent from   102.4 ms   slowest 1 percent from   113.7 ms   2500 times 201
+The middle runs: old 1018.7, new 929.5 requests per second (-8.8 percent). The rule says about new: no clear difference.
+
+Browsing: the map of the big hall
+
+version  round  requests  seconds  requests/s  bookings  errors  new connections  busy: service  Postgres    k6  others  waited  valid
+new          1    141279     30.0      4708.2         0       0                0           1.06      0.01  0.41    0.05       0    yes
+old          1    145516     30.0      4848.9         0       0                0           1.05      0.01  0.42    0.05       0    yes
+new          2    141851     30.0      4727.3         0       0                0           1.06      0.01  0.41    0.05       0    yes
+old          2    144569     30.0      4817.8         0       0                0           1.06      0.01  0.43    0.05       0    yes
+new          3    141279     30.0      4708.4         0       0                0           1.06      0.01  0.41    0.07       0    yes
+old          3    146389     30.0      4878.3         0       0                0           1.06      0.01  0.44    0.06       0    yes
+
+  new, round 1: 30 of 141279 maps were made anew, Redis used 0.01 processors
+  old, round 1: 30 of 145516 maps were made anew, Redis used 0.01 processors
+  new, round 2: 30 of 141851 maps were made anew, Redis used 0.01 processors
+  old, round 2: 30 of 144569 maps were made anew, Redis used 0.01 processors
+  new, round 3: 30 of 141279 maps were made anew, Redis used 0.01 processors
+  old, round 3: 30 of 146389 maps were made anew, Redis used 0.01 processors
+
+The middle run (old round 1, new round 3):
+  old  map      middle     9.5 ms   slowest 5 percent from    20.2 ms   slowest 1 percent from    24.8 ms   145516 times 200
+  new  map      middle     9.7 ms   slowest 5 percent from    22.4 ms   slowest 1 percent from    25.8 ms   141279 times 200
+The middle runs: old 4848.9, new 4708.4 requests per second (-2.9 percent). The rule says about new: no clear difference.

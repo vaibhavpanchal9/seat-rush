@@ -90,16 +90,20 @@ are the middle runs of three each, and the two versions ran in turns. "Per secon
 | A copy of the seat map for one second | Browsing | 67.6 per second | 5,263.9 per second | 77.8 times as many |
 | Limits | The rush | 855.3 per second | 765.2 per second | the price: 10.5 percent fewer |
 | Limits | One normal hold beside a greedy client, middle time | 55.4 ms | 8.2 ms | without limits 6.7 times as long. Without the greedy client it is 8.3 ms |
+| Everything that came after stage 4 | The rush | 744.0 per second | 667.0 per second | slower: 10.4 percent fewer |
+| Everything that came after stage 4 | The sale | 1,018.7 per second | 929.5 per second | no clear difference (8.8 percent fewer) |
+| Everything that came after stage 4 | Browsing | 4,848.9 per second | 4,708.4 per second | no clear difference (2.9 percent fewer) |
 
-All 56 load runs together had 1,262,036 requests and 34,100 bookings, with no wrong answer and no
+All 74 load runs together had 2,282,339 requests and 49,520 bookings, with no wrong answer and no
 seat sold twice.
 
 <!-- The end of what load/table.py makes. -->
 
 How to read this:
 
-- All of this was measured before stage 5. What the log lines and the time limits for Postgres cost
-  is not in it.
+- The last three rows are the price of what came after stage 4: the log, the time limits for
+  Postgres, `/metrics`, letting go, the rush. The rush lost 10.4 percent. The new service was slower
+  in all nine pairs, so it is probably also slower where the rule sees no clear difference.
 - Only the two numbers of one row can be compared. The work changed between the series.
 - Everything ran on one laptop, with the buyers and Postgres on the same machine.
 - The gain of the copy is the best case. The big hall has 5,000 seats, and everybody asked for the
@@ -108,8 +112,9 @@ How to read this:
 - "No clear difference" means less than 10 percent, or not in all three rounds.
 
 The reports with every run: [connections](results/load_connections.txt), [seat
-map](results/seat_map.txt), [limits](results/limits.txt). The method and its rules are in the
-entries 24 to 32 of [docs/decisions.md](docs/decisions.md).
+map](results/seat_map.txt), [limits](results/limits.txt), [after
+stage 4](results/stages.txt). The method and its rules are in the entries 24 to 32, 70 and 71 of
+[docs/decisions.md](docs/decisions.md).
 
 ### A small check of the live service
 

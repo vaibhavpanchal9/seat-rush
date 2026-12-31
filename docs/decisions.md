@@ -1919,3 +1919,32 @@ is valid.
 **What this will not show.** Which part costs how much. The live service with its tenth of a
 processor. And the health check of Docker runs inside the container in both versions, as in all
 series before. With ten processors it hardly matters, but it is there.
+
+## 71. The price of what came after stage 4 (31 December 2026)
+
+All 18 runs of entry 70 were valid, with no wrong answer, and none was repeated. They ran on commit
+`871838d`. The report is `results/stages.txt`. Requests per second:
+
+| Script | Version | Round 1 | Round 2 | Round 3 | Middle run | Difference | The rule says about the new one |
+|---|---|---|---|---|---|---|---|
+| Rush | old | 744.0 | 616.1 | 758.3 | 744.0 | | |
+| Rush | new | 667.0 | 606.3 | 668.8 | 667.0 | -10.4 percent | slower |
+| Sale | old | 1,018.7 | 1,016.3 | 1,022.5 | 1,018.7 | | |
+| Sale | new | 947.4 | 921.6 | 929.5 | 929.5 | -8.8 percent | no clear difference |
+| Browsing | old | 4,848.9 | 4,817.8 | 4,878.3 | 4,848.9 | | |
+| Browsing | new | 4,708.2 | 4,727.3 | 4,708.4 | 4,708.4 | -2.9 percent | no clear difference |
+
+**So the price is 10.4 percent in the rush.** In the sale and in browsing the difference is smaller
+than the rule asks for. But the new service was slower in all nine pairs, so it is probably slower
+there too. No script is near 25 percent, so nothing is looked into, and nothing in the service
+changes.
+
+**How quiet the Mac was.** Not always. In round 2 of the rush a program called Python and in the
+sale some services of macOS were busy. During four runs the other programs used more than 0.5
+processors: the new rush of round 2 with 1.12, and in the sale old round 1 with 0.90, new round 2
+with 1.48, and old round 2 with 0.80. By entry 25 such runs count. Both versions were slower in
+round 2 of the rush, and there they are only 1.6 percent apart. In the two other rounds they are
+10.3 and 11.8 percent apart.
+
+**What this does not show.** Which part costs how much. A guess is the line in the log for every
+request, but nobody measured it. And the live service with its tenth of a processor.
