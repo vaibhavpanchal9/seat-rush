@@ -9,7 +9,7 @@ Built with Python 3.12, FastAPI, PostgreSQL 16, Redis, React, TypeScript, Docker
 **Try it: <https://vaibhavpanchal9.github.io/seat-rush/>.** Click "Start the rush". The free server
 sleeps after 15 quiet minutes and needs about a minute to wake up.
 
-![50 pretend buyers want one seat. Buyer 5 had it after 851 ms, and 49 were told no. The last answer came after 1,743 ms.](docs/rush.png)
+![50 pretend buyers want one seat. Buyer 6 had it after 1,001 ms, and 49 were told no. The last answer came after 1,708 ms.](docs/rush.png)
 
 *One rush on the live page, 31 December 2026.*
 

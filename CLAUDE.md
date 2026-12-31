@@ -23,9 +23,9 @@ what came after stage 4 was measured (entries 70 and 71), the page got its last 
 and the README and the documents became new (entries 73 and 75). Vaibhav booked a seat from a phone
 (entry 76). `app/` in version 1.0 is exactly the one of `c72efca`, which was measured. After a
 change of `app/` the speed in the README belongs to version 1.0 only. What stays open is in entry
-77. Version 1.1 changes only the page. It is on the branch `ui-1` and not live yet: the clicked seat
-is marked on the map, and the margins, the bar and the rush box are repaired (entries 78 and 79).
-What waits is the review of Vaibhav.
+77. Version 1.1 changes only the page: the clicked seat is marked on the map, and the margins, the
+bar and the rush box are repaired (entries 78 to 80). It is live since 31 December 2026. What waits
+is a look of Vaibhav on a phone, and then the tag v1.1.
 
 Built so far: the six tables with their Alembic step, the seeds for both halls, reading (`/shows`,
 one show, its seats), compressed answers, the start as one process, accounts, the checking script,
@@ -131,6 +131,7 @@ another name, and ends with `docker compose down --volumes`.
 - An error is a new `Problem("code_word")` each time, never one object for all.
 - A step in `app/migrations/versions/` that has been pushed is never changed. A change is a new
   step.
+- A link check compares addresses as text and asks nobody (entry 80).
 - Tests and the big load tests never touch a cloud service. The only exceptions were one small check
   with ten buyers, `load/live_check.py`, three rushes, `walk/live.mjs`, and one for a picture,
   `walk/picture.mjs`. They run again only when Vaibhav says so.

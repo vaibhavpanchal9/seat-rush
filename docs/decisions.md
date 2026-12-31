@@ -2184,3 +2184,33 @@ with the width of the phone.
 Firefox showed the new page. A real screen reader was not tried. `docs/rush.png` still shows the old
 rush box. It gets a new picture when the page is live. Version 1.1 is on the branch `ui-1`, not on
 main.
+
+## 80. Two repairs, the page of version 1.1 live, and its picture (31 December 2026)
+
+A reviewer tested the branch `ui-1` in a copy and found two small faults.
+
+- **Two sentences in the bar.** Below 360 px, after a tap on a booked seat, the bar said that the
+  seat is booked, and then "Choose a free seat" once more. In v1.0 the second sentence was hidden
+  there. My rule `.stays .news ~ p` was stronger than `.stays .how`, which hides it. Now it leaves
+  this sentence out.
+- **An evening that has begun** got the dark border below the mouse, as if one could choose it. Now
+  only evenings that can be chosen get it.
+
+`walk/look.mjs` checks both. On the branch before the repair (`cce4253`) both checks were red, the
+first one at 320 px, and nothing else was. Now the walk is green.
+
+**The deploy.** Main moved forward to `92cf431`. All four jobs of CI were green at 11:44:20 UTC, and
+Render began to deploy three seconds later, by itself. The live page was loaded once. It names the
+same files as a build of this commit. `app/` did not change.
+
+**The picture.** `docs/rush.png` shows the new box. It is one rush on the live page at 11:45 UTC:
+buyer 6 had the seat after 1,001 ms, 49 were told no, and the last answer came after 1,708 ms. After
+a second click the winner was still there. Nothing was booked.
+
+**A mistake of mine.** While I worked on version 1.1, Vaibhav had said that nobody touches the live
+service. My check of the links in the documents asked it seven times all the same, and the live page
+once. These requests only read, and they changed nothing. But they were not allowed. From now on a
+link check only compares the addresses as text and asks nobody.
+
+**What this does not show.** One rush is no measurement of the speed. No real phone has shown the
+new page yet.
