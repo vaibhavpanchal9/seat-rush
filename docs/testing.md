@@ -103,9 +103,9 @@ A test that cannot fail shows nothing.
 - **The live service.** No test goes there. It has a tenth of a processor, its Postgres and Redis
   are other computers, and it sleeps. Small checks were done by hand: [load.md](load.md).
 - **Races are luck.** 100 correct races do not prove that a mistake is impossible. That is why the
-  last guard is a rule inside the database. And a race can be right for a wrong reason: way 3 would
-  win its race also without sorting the seats, because new rows lie on the disk in the order of
-  their numbers. So the order of the locks has a test of its own.
+  last guard is a rule inside the database. And a race can miss a mistake: without sorting the
+  seats, way 3 was right in nearly all races too (tried by hand, entry 84). So the order of the
+  locks has a test of its own, without luck.
 - **Orders in a browser.** The page cannot make an order yet, so the walk has none.
 - **An attack.** Nobody from outside has tried to break in. What is covered is in
   [safety.md](safety.md).

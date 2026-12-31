@@ -2407,3 +2407,35 @@ No script in the repository repeats this.
   that also a single seat is refused until the minute is over.
 - A `DELETE` that comes while the `PUT` still waits gets 404, and then the `PUT` holds the seats all
   the same.
+
+## 84. A correction: what the race for several seats can see (31 December 2026)
+
+The result file of the race says that without the `ORDER BY` Postgres would lock the seats in the
+right order by itself, because new rows lie on the disk in the order of their numbers.
+`docs/testing.md` said the same. I had tried it only with a few small races. After entry 83 I ran
+the full number, by hand and without a file: a copy of the service without the `ORDER BY`, and the
+service as it is.
+
+| Races | Without the `ORDER BY` | The service |
+|---|---|---|
+| Two buyers, 100 races | 100 right | 100 right |
+| The crowd, start number 82, 100 races | 100 right | 100 right |
+| The crowd, start number 1, 100 races | 99 right, and 3 deadlocks in the other one | 100 right |
+| The crowd, start number 2, 100 races | 100 right | 100 right |
+
+**So the sentence is wrong for the crowd.** The rows do lie in order at first. But when a seat is
+held, Postgres writes a new version of its row, and that one lies somewhere else. From then on two
+buyers can find the rows in different orders, and so they can wait for each other.
+
+**What follows from it**
+
+- The `ORDER BY` is needed. This is no longer only a thought: without it buyers got an error.
+- 100 right races prove little. With the start number 82, the one of the result file, the broken
+  copy was right in 100 of 100 races as well. So this race would not have found the mistake.
+  `test_the_smallest_number_is_locked_first` finds it every time.
+- The result of entry 83 stays, and so does the decision. Way 3 was right in the 200 races of the
+  file and in these 400.
+
+The result file keeps its wrong sentence. Nobody changes such a file by hand, and the rules of entry
+82 say that the race is not repeated. The script and `docs/testing.md` are repaired. No script in
+the repository repeats the trial of today.

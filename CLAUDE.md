@@ -9,7 +9,7 @@ and the order of cutting (part 9). Every decision is in `docs/decisions.md`.
 
 **Version 2.0, several seats in one order, has three parts** (end of part 6 of the plan). Part 1,
 the service, is done on the branch `orders`, with its tests, its race and its documents (entries 82
-and 83). Nothing of it is live. Main and the live service are still version 1.1. Open are part 2,
+to 84). Nothing of it is live. Main and the live service are still version 1.1. Open are part 2,
 the page and then the README, and part 3, going live. Until then:
 
 - `./check-live.sh` runs only from main. The checking script of `orders` needs the new tables, and
