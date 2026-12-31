@@ -1,15 +1,24 @@
-"""The numbers in the README are those of the result files, which scripts have written."""
+"""The numbers in the README and in docs/ are those of the result files, written by scripts."""
 
 import re
 from pathlib import Path
 
 import pytest
 
+from app.errors import ERRORS
+from app.limits import LIMITS
 from app.seed import RUSH_BUYERS
 from load.recorded import recorded
+from load.report import read_runs
 from load.table import BEGIN, END, put_into, speed_row, table, times_as_many
 
-README = " ".join(Path("README.md").read_text().split())
+
+def words(file):
+    return " ".join(Path(file).read_text().split())
+
+
+README = words("README.md")
+API, LOAD, TESTING = (words(f"docs/{name}.md") for name in ("api", "load", "testing"))
 
 
 def result(file, *patterns):
@@ -37,6 +46,7 @@ def test_simple_hold():
     )[0]
 
     assert f"In {wrong} of {races} races, more than one buyer was told" in README
+    assert f"in {wrong} of {races} races, more than one buyer was told" in TESTING
 
 
 @pytest.mark.parametrize(
@@ -47,7 +57,7 @@ def test_fixes(fix, end, name):
     _, value = part("race_fixes.txt", fix, end)
     milliseconds = re.match(r"middle ([\d.]+) ms", value("Time of a race"))[1]
 
-    assert f"| {name} | {value('Correct races')} | {milliseconds} ms |" in README
+    assert f"| {name} | {value('Correct races')} | {milliseconds} ms |" in TESTING
 
 
 @pytest.mark.parametrize(("kind", "end"), [("One seat:", "Full hall"), ("Full hall:", "$")])
@@ -59,7 +69,7 @@ def test_big_runs(kind, end):
     assert (
         f"| {buyers} | {seats} | {runs} | {value('Correct runs')} | {value('Requests')} "
         f"| {bookings} | {different} | {value('Errors')} |"
-    ) in README
+    ) in TESTING
 
 
 def test_the_table_of_the_load_runs_is_made_from_their_files():
@@ -100,7 +110,7 @@ def test_the_live_check():
     number = r"(\d+) requests   middle +([\d.]+) ms   slowest +([\d.]+) ms"
     for name, kind in (("Seat map", "map"), ("Hold", "hold"), ("Confirm", "confirm")):
         [(requests, middle, slowest)] = result("live_check.txt", rf"^  {kind} +{number}")
-        assert f"| {name} | {requests} | {middle} ms | {slowest} ms |" in README
+        assert f"| {name} | {requests} | {middle} ms | {slowest} ms |" in LOAD
 
     (booked, planned), errors, before, after, first_try, slowest = result(
         "live_check.txt",
@@ -111,9 +121,9 @@ def test_the_live_check():
         r"^  Got in at the first try: +(\d+)",
         r"^  Slowest first answer: +([\d.]+) s",
     )
-    assert f"They booked {booked} of {planned} seats, with {errors} errors." in README
-    assert f"took {before[1]} ms before and {after[1]} ms after" in README
-    assert f"{first_try} got in at the first try, and the slowest one waited {slowest} s" in README
+    assert f"They booked {booked} of {planned} seats, with {errors} errors." in LOAD
+    assert f"took {before[1]} ms before and {after[1]} ms after" in LOAD
+    assert f"{first_try} got in at the first try, and the slowest one waited {slowest} s" in LOAD
 
 
 def test_only_the_live_check_knows_the_live_service():
@@ -125,9 +135,9 @@ def test_the_commit_that_did_not_go_live():
     [red] = result("deploys.txt", r"CI     \w+  red: (.+)$")
     [(times, minutes)] = result("deploys.txt", r"was asked (\d+) times, over ([\d.]+) minutes")
     [named] = result("deploys.txt", r"In the whole file (\d+) answers name this commit")
-    assert f"CI was red with {red}." in README
-    assert f"In the next {minutes} minutes the live service was asked {times} times" in README
-    assert f"and {named} answers named this one." in README
+    assert f"CI was red with {red}." in TESTING
+    assert f"In the next {minutes} minutes the live service was asked {times} times" in TESTING
+    assert f"and {named} answers named this one." in TESTING
 
 
 OLD, NEW = "a program inside", "a request from outside"
@@ -148,7 +158,7 @@ def test_the_trials_of_the_rush(file, health, buyers):
         file, rf"^slowest rush +{slowest}", rf"^slowest map +{slowest}", r"^(GOOD|NOT GOOD):"
     )
     word = "kept" if verdict == "GOOD" else "broken"
-    assert f"| {health} | {buyers} | {rush} s | {seat_map} s | {word} |" in README
+    assert f"| {health} | {buyers} | {rush} s | {seat_map} s | {word} |" in LOAD
     # In every round exactly one winner, and nobody without an answer.
     rounds = Path("results", file).read_text()
     good = rf"^ +\d+ +(?:[\d:]+ +)?{buyers} +1 +0 "
@@ -171,10 +181,115 @@ def test_the_three_rushes_on_the_live_service():
     assert "GOOD: every rush is right." in text
     for number, winner, last, whole, slowest_map in rows:
         name = f"{number}, the first after a start" if number == "1" else number
-        assert f"| {name} | {winner} ms | {last} ms | {whole} s | {slowest_map} s |" in README
+        assert f"| {name} | {winner} ms | {last} ms | {whole} s | {slowest_map} s |" in LOAD
 
 
 def test_the_part_that_the_page_links_to_is_there():
     # web/src/links.ts has the address of this heading.
     lines = Path("README.md").read_text().splitlines()
     assert lines.count("## One seat, one winner") == 1
+
+
+# --- The README alone -----------------------------------------------------------------------------
+
+
+def test_the_readme_can_be_read_in_five_minutes():
+    lines = Path("README.md").read_text().splitlines()
+    without_tables = [line for line in lines if not line.startswith("|")]
+    assert len(" ".join(without_tables).split()) <= 1300
+
+
+def claim(number):
+    [row] = re.findall(rf"^\| {number} \| .*$", Path("README.md").read_text(), re.MULTILINE)
+    return row
+
+
+def test_the_numbers_of_the_claims():
+    runs = [
+        run for name in ("connections", "seat_map", "limits", "stages") for run in read_runs(name)
+    ]
+    bookings = sum(run["bookings"] for run in runs)
+    twice = sum(run["check"]["a seat sold twice"] for run in runs)
+    says = f"| {bookings:,} bookings in {len(runs)} load runs, {twice} seats sold twice |"
+    assert says in claim(1)
+
+    _, fix = part("race_fixes.txt", "Fix B$", "$")
+    _, big = part("big_runs.txt", "One seat:", "Full hall")
+    races, over_http = fix("Correct races"), big("Correct runs")
+    assert f"| 200 buyers: {races} races, and {over_http} runs through the real" in claim(2)
+
+    rows = [line for line in table().splitlines() if line.startswith("|") and "per second" in line]
+    more = [float(n) for row in rows for n in re.findall(r"([\d.]+) times as many", row)]
+    fewer = [
+        float(n)
+        for row in rows
+        for n in re.findall(r"(?:price|slower): ([\d.]+) percent fewer", row)
+    ]
+    says = f"| from {max(more)} times as many requests to {max(fewer)} percent fewer |"
+    assert says in claim(4)
+
+    [stopped] = [run for run in runs if run["version"] == "S"]
+    booked, planned = stopped["bookings"], stopped["planned_bookings"]
+    wrong = stopped["wrong_answers"]
+    assert f"sale: {booked:,} of {planned:,} bookings, {wrong} errors |" in claim(5)
+
+    [(times, minutes)] = result("deploys.txt", r"was asked (\d+) times, over ([\d.]+) minutes")
+    [named] = result("deploys.txt", r"In the whole file (\d+) answers name this commit")
+    assert f"asked {times} times in {minutes} minutes, {named} answers named it |" in claim(6)
+
+
+def test_the_rush_in_the_readme():
+    slowest = r"([\d.]+)  \(rule"
+    trial = result("rush_50_outside.txt", rf"^slowest rush +{slowest}", rf"^slowest map +{slowest}")
+    assert f"a tenth of a processor | 20 | {trial[0]} s | {trial[1]} s |" in README
+
+    live = Path("results/rush_live.txt").read_text()
+    row = r"^\d +50 +1 +0 +[\d.]+ +[\d.]+ +([\d.]+) +\d +([\d.]+)$"
+    rows = re.findall(row, live, re.MULTILINE)
+    whole, seat_map = (max(column, key=float) for column in zip(*rows, strict=True))
+    assert f"to the answer | {len(rows)} | {whole} s | {seat_map} s |" in README
+    assert rows[0][0] == whole  # "the slowest live one was the first after a start"
+
+
+# --- docs/api.md and docs/load.md -----------------------------------------------------------------
+
+
+def test_every_error_is_in_the_list():
+    text = Path("docs/api.md").read_text()
+    rows = re.findall(r"^\| `(\w+)` \| (\d+) \| (.*) \|$", text, re.MULTILINE)
+    assert rows == [(code, str(status), words) for code, (status, words) in ERRORS.items()]
+
+
+def test_the_limits_are_those_of_the_service():
+    names = {
+        "Signing up": ("", "signup address"),
+        "Logging in": ("login name", "login address"),
+        "Holding": ("hold buyer", "hold address"),
+        "Confirming": ("confirm buyer", "confirm address"),
+        "Letting go": ("let go buyer", "let go address"),
+        "Starting a rush": ("", "rush address"),
+        "Reading": ("", "read address"),
+    }
+    assert {name for pair in names.values() for name in pair if name} == set(LIMITS)
+    for what, (one, address) in names.items():
+        minutes = LIMITS[address].seconds // 60
+        assert not one or LIMITS[one].seconds == LIMITS[address].seconds
+        cell = f" {LIMITS[one].most} " if one else " "
+        time = f"{minutes} minute{'s' if minutes > 1 else ''}"
+        assert f"| {what} |{cell}| {LIMITS[address].most} | {time} |" in API
+
+
+def test_the_number_of_runs_of_each_series():
+    for name, folder in [
+        ("connections", "load"),
+        ("seat_map", "seat_map"),
+        ("limits", "limits"),
+        ("stages", "stages"),
+    ]:
+        assert re.search(rf"\| {len(read_runs(name))} \|[^|]*\| \[results/{folder}\]", LOAD)
+    busy = [run for run in read_runs("stages") if run["other_programs_used"] > 0.5]
+    assert len(busy) == 4
+    assert "In four of the 18 runs the other programs used" in LOAD
+    drill = [run for run in read_runs("limits") if run["version"] in ("S", "P")]
+    assert [(run["bookings"], run["wrong_answers"]) for run in drill] == [(2500, 0)] * 2
+    assert "Both times all 2,500 bookings were there, with 0 errors" in LOAD

@@ -7,6 +7,9 @@
 !results
 !tests
 !README.md
+!docs/api.md
+!docs/load.md
+!docs/testing.md
 !pyproject.toml
 !requirements.txt
 !requirements-dev.txt

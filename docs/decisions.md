@@ -1972,3 +1972,30 @@ CI that cannot happen, because every run begins with empty tables.
 
 **After the deploy** `walk/picture.mjs` opens the live page once, starts one rush, takes the picture
 for the README, and clicks again in the pause. It books nothing.
+
+## 73. A new README, and where the rest went (31 December 2026)
+
+An interviewer gives the README five minutes. It had about 3,000 words. Now it has at most 1,300
+without its tables, and a test counts them. It begins with the picture of a rush on the live page
+and with the six claims of the plan, each with its number and its proof.
+
+**The live deploy before it.** The commit `96f2a9d` went live by itself, two seconds after its CI
+was green. Then `walk/picture.mjs` opened the live page once, started one rush, took the picture,
+and clicked again in the pause. The winner's sentence stayed. In this rush the winner had the seat
+after 851 ms, and the last answer came after 1,743 ms.
+
+**What moved,** so that nothing is lost:
+
+- `docs/api.md`: all addresses, holding and booking, every error, the limits.
+- `docs/load.md`: the method, the machine, the scripts, the series with their files, the trials of
+  the rush, and the small check of the live service.
+- `docs/testing.md`: what is tested how, the races, what is broken on purpose, and what the tests
+  cannot see.
+
+The tests hold the numbers in these files too. Three are new: the list of the errors and the table
+of the limits are compared with the code, and the numbers of the claims with the result files.
+
+**What went away:** the part "What this will be", because it is built.
+
+**What the README says openly:** a change of `render.yaml` goes live without waiting for CI. The
+runbook has the steps for a Render without Auto Sync.

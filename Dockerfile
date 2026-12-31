@@ -19,8 +19,9 @@ COPY app ./app
 COPY race ./race
 COPY load ./load
 COPY tests ./tests
-# A test compares the numbers in the README with the result files.
+# Tests compare the numbers in these documents with the result files and with the code.
 COPY README.md .
+COPY docs/api.md docs/load.md docs/testing.md ./docs/
 COPY .env.example .
 COPY results ./results
 # Another one compares the recorded rush of the page with the trial that it comes from.

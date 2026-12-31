@@ -14,12 +14,14 @@ the laptop: 15 kept database connections (entry 26), a copy of the seat map for 
 tested live (entry 34), and ten buyers used the live service for a minute (entry 35). Stage 5
 brought letting a hold go, my bookings, one shape for errors, time limits for Postgres, the JSON log
 and `/metrics` (entries 37 to 45). A commit with a failing test did not go live, and one rollback
-was tried (entry 46). Stage 6 is the page. What stage 5 costs in speed is measured in 7.5. The page
-is at https://vaibhavpanchal9.github.io/seat-rush/. Its first screen shows the evenings and the
-seats (entries 48 to 54). One can book a seat there, as a guest or with an account (entries 56 to
-59). The rush with 50 pretend buyers stands at the top of the page, every state has a plain
-sentence, and CI walks through the page in a real Chrome (entries 60 to 67). Next is stage 7,
-version 1.0, after the review of Vaibhav.
+was tried (entry 46). Stage 6 is the page. The page is at
+https://vaibhavpanchal9.github.io/seat-rush/. Its first screen shows the evenings and the seats
+(entries 48 to 54). One can book a seat there, as a guest or with an account (entries 56 to 59). The
+rush with 50 pretend buyers stands at the top of the page, every state has a plain sentence, and CI
+walks through the page in a real Chrome (entries 60 to 67). Stage 7 is under way: the price of what
+came after stage 4 is measured (entries 70 and 71), the page has its last changes (entry 72), and
+the README and the documents are new (entry 73). `app/` is frozen: version 1.0 gets exactly the one
+of `c72efca`. What waits is the review of Vaibhav, a booking from a phone, and the tag v1.0.
 
 Built so far: the six tables with their Alembic step, the seeds for both halls, reading (`/shows`,
 one show, its seats), compressed answers, the start as one process, accounts, the checking script,
@@ -57,7 +59,7 @@ waits for all four.
 | The pretend payment | `app/payment.py` |
 | The checking script | `app/check.py` |
 | The simple hold with its mistake, fix A, the races and the big runs. Not in the live image | `race/` |
-| What they wrote. A test holds the README to these files | `results/` |
+| What they wrote. Tests hold the README and `docs/` to these files | `results/` |
 | The load runs: k6 scripts, their fixed work, the reset, the report. Not in the live image | `load/` |
 | Which pages may read the answers | `app/pages.py` |
 | The page: when it asks the service, and what it says | `web/src/board.ts` |
@@ -70,6 +72,9 @@ waits for all four.
 | The page: a pretended service and clock for its tests | `web/src/pretend.tsx` |
 | The page: its size limit | `web/size.js` |
 | What to do when something is wrong, and what is protected by which test | `docs/runbook.md`, `docs/safety.md` |
+| All addresses, errors and limits. The method and all load runs. What is tested how | `docs/api.md`, `docs/load.md`, `docs/testing.md` |
+| The picture of the README. `walk/picture.mjs` takes it on the live page | `docs/rush.png` |
+| The addresses that the page links to. One is a heading of the README | `web/src/links.ts` |
 | Emptying the test database and filling it with a few rows | `tests/database.py` |
 
 ## Commands
@@ -120,8 +125,9 @@ another name, and ends with `docker compose down --volumes`.
 - A step in `app/migrations/versions/` that has been pushed is never changed. A change is a new
   step.
 - Tests and the big load tests never touch a cloud service. The only exceptions were one small check
-  with ten buyers, `load/live_check.py`, and three rushes, `walk/live.mjs`. They run again only when
-  Vaibhav says so.
+  with ten buyers, `load/live_check.py`, three rushes, `walk/live.mjs`, and one for a picture,
+  `walk/picture.mjs`. They run again only when Vaibhav says so.
 - If the Mac slept, compare its clock with the clock of the database container before a test run.
+- The README has at most 1,300 words without its tables. What is longer goes into `docs/`.
 - Every report says what it does not show.
 - A wrong statement is corrected openly in a new log entry. Old entries are not rewritten.
