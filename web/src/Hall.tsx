@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import type { Seat } from './service'
 
 const AISLE = 10 // after this seat
@@ -9,19 +9,33 @@ const HALVES = [
 
 // The seats of this buyer. The map of the service does not say whose a seat is.
 export type Own = Map<number, 'held' | 'booked'>
-type Props = { seats: Seat[]; own: Own; choose: (seat: Seat) => void }
+// wanted: the seat that was clicked and is not held yet, because the page still asks who is buying.
+type Props = { seats: Seat[]; own: Own; wanted: number | undefined; choose: (seat: Seat) => void }
 
 // One Tab reaches the map. Inside it the arrow keys move, and Home and End go to the ends of a row.
-export function Hall({ seats, own, choose }: Props) {
+export function Hall({ seats, own, wanted, choose }: Props) {
   const rows = [...new Set(seats.map((seat) => seat.row))]
   const last = seats.length / rows.length
   const [here, setHere] = useState({ row: 0, number: 1 })
   const map = useRef<HTMLDivElement>(null)
 
+  // If somebody else was faster, the map shows that, and no longer the choice.
+  const isChosen = (seat: Seat) => seat.id === wanted && seat.state === 'free'
+  const look = (seat: Seat) => (own.has(seat.id) ? 'yours' : isChosen(seat) ? 'chosen' : seat.state)
+
+  // On a phone the bar at the bottom comes up after a click. The chosen seat moves above it.
+  useEffect(() => {
+    if (wanted === undefined) return
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const seat = map.current?.querySelector(`[data-id="${wanted}"]`)
+    seat?.scrollIntoView({ block: 'nearest', behavior: calm ? 'instant' : 'smooth' })
+  }, [wanted])
+
   // What a screen reader says.
   const label = (seat: Seat) => {
     const mine = own.get(seat.id)
-    return `Row ${seat.row}, seat ${seat.number}, ${mine ? `yours, ${mine}` : seat.state}`
+    const state = mine ? `yours, ${mine}` : isChosen(seat) ? 'chosen, not held yet' : seat.state
+    return `Row ${seat.row}, seat ${seat.number}, ${state}`
   }
 
   function press(event: KeyboardEvent) {
@@ -70,14 +84,15 @@ export function Hall({ seats, own, choose }: Props) {
             {name}
           </p>
           <div className="row numbers" aria-hidden="true">
-            <span />
+            <span className="left" />
             {Array.from({ length: AISLE }, (_, n) => (
               <span key={n}>{first + n}</span>
             ))}
+            <span className="right" />
           </div>
           {rows.map((letter, row) => (
             <div key={letter} role="row" aria-rowindex={row + 1} className="row">
-              <span className="letter" aria-hidden="true">
+              <span className="letter left" aria-hidden="true">
                 {letter}
               </span>
               {seats
@@ -87,7 +102,7 @@ export function Hall({ seats, own, choose }: Props) {
                   <span
                     key={seat.id}
                     role="gridcell"
-                    className={`seat ${own.has(seat.id) ? 'yours' : seat.state}`}
+                    className={`seat ${look(seat)}`}
                     data-id={seat.id}
                     data-seat={`${row}-${seat.number}`}
                     aria-colindex={seat.number}
@@ -96,6 +111,9 @@ export function Hall({ seats, own, choose }: Props) {
                     onFocus={() => setHere({ row, number: seat.number })}
                   />
                 ))}
+              <span className="letter right" aria-hidden="true">
+                {letter}
+              </span>
             </div>
           ))}
         </div>
@@ -107,7 +125,7 @@ export function Hall({ seats, own, choose }: Props) {
 export function Legend() {
   return (
     <ul className="legend">
-      {['Free', 'Held', 'Booked', 'Yours'].map((word) => (
+      {['Free', 'Held', 'Booked', 'Chosen', 'Yours'].map((word) => (
         <li key={word}>
           <span className={`seat ${word.toLowerCase()}`} aria-hidden="true" />
           {word}

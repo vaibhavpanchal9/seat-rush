@@ -78,23 +78,25 @@ function Picture({ result }: { result: Result }) {
           </li>
         )}
       </ul>
-      <div className="bars" aria-hidden="true">
-        {buyers.map((one) => (
-          <div key={one.buyer} title={oneInWords(one)}>
-            <span
-              className={`bar ${one.result === 'no answer' ? 'silent' : one.result}`}
-              style={{
-                width: `${((one.ms ?? last) / last) * 100}%`,
-                animationDuration: `${one.ms ?? last}ms`,
-              }}
-            />
-          </div>
-        ))}
+      <div className="drawing">
+        <div className="bars" aria-hidden="true">
+          {buyers.map((one) => (
+            <div key={one.buyer} title={oneInWords(one)}>
+              <span
+                className={`bar ${one.result === 'no answer' ? 'silent' : one.result}`}
+                style={{
+                  width: `${((one.ms ?? last) / last) * 100}%`,
+                  animationDuration: `${one.ms ?? last}ms`,
+                }}
+              />
+            </div>
+          ))}
+        </div>
+        <p className="scale" aria-hidden="true">
+          <span>0 ms, the common start</span>
+          <span>{inMs(last)}</span>
+        </p>
       </div>
-      <p className="scale" aria-hidden="true">
-        <span>0 ms, the common start</span>
-        <span>{inMs(last)}</span>
-      </p>
       <p className="note">
         {noCameFirst(buyers) &&
           'Some were told no before the winner heard yes: the database had already decided, and the' +

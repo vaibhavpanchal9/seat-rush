@@ -226,7 +226,8 @@ button[aria-disabled='true'] {
 
 .row {
   display: grid;
-  grid-template-columns: var(--letter) repeat(10, var(--seat));
+  /* The letters stand at both ends of a row. So the seats are in the middle, below the stage. */
+  grid-template-columns: var(--letter) repeat(10, var(--seat)) var(--letter);
   gap: var(--gap);
   align-items: center;
 }
@@ -244,6 +245,7 @@ button[aria-disabled='true'] {
 
 .letter {
   font-weight: 500;
+  text-align: center;
 }
 
 .wait {
@@ -262,6 +264,7 @@ button[aria-disabled='true'] {
 
 .hall .seat {
   cursor: pointer;
+  scroll-margin-block: 24px;
 }
 
 .free {
@@ -282,17 +285,27 @@ button[aria-disabled='true'] {
   background: var(--yours);
 }
 
-/* The check mark: two sides of a turned box. */
+/* The check mark. Every point is a percent of the seat, so it is in the middle at every size. */
 .yours::after {
   position: absolute;
-  top: 12%;
-  left: 34%;
-  width: 32%;
-  height: 58%;
-  border: solid var(--field);
-  border-width: 0 3px 3px 0;
+  inset: 0;
+  background: var(--field);
+  clip-path: polygon(20% 51%, 31% 40%, 43% 52%, 69% 26%, 80% 37%, 43% 74%);
   content: '';
-  transform: rotate(45deg);
+}
+
+/* Clicked, and not held yet. Dark like the chosen evening, with a point in the middle. */
+.chosen {
+  border-color: var(--text);
+  background: var(--text);
+}
+
+.chosen::after {
+  position: absolute;
+  inset: 0;
+  background: var(--field);
+  clip-path: circle(20%);
+  content: '';
 }
 
 .legend {
@@ -614,6 +627,52 @@ footer {
   margin-top: 28px;
 }
 
+/* --- Wide screens: things stand side by side --- */
+
+@media (min-width: 860px) {
+  /* Both halves make one row, so there are no letters at the aisle. */
+  .half:first-child .row {
+    grid-template-columns: var(--letter) repeat(10, var(--seat));
+  }
+
+  .half:last-child .row {
+    grid-template-columns: repeat(10, var(--seat)) var(--letter);
+  }
+
+  .half:first-child .right,
+  .half:last-child .left {
+    display: none;
+  }
+
+  /* The words of a rush stand beside its picture, and the list of all times below both. So the
+     evenings stay in sight. */
+  .picture {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    grid-template-rows: repeat(4, auto) 1fr auto;
+    column-gap: 40px;
+    padding: 20px 24px 10px;
+  }
+
+  .picture > * {
+    grid-column: 1;
+  }
+
+  .drawing {
+    grid-row: 1 / 6;
+    grid-column: 2;
+  }
+
+  .bar.lost {
+    height: 4px;
+  }
+
+  .picture details {
+    grid-row: 6;
+    grid-column: 1 / -1;
+  }
+}
+
 /* --- Smaller screens: first the column goes below, then the halves of the hall --- */
 
 @media (max-width: 1179px) {
@@ -648,6 +707,10 @@ footer {
     background: var(--page);
     box-shadow: 0 -4px 12px rgb(18 49 77 / 15%);
     overflow-y: auto;
+  }
+
+  .hall .seat {
+    scroll-margin-bottom: calc(25vh + 16px); /* so that the chosen seat stays above the bar */
   }
 
   .stays h2 {
@@ -687,9 +750,32 @@ footer {
   }
 }
 
+/* A phone that is held sideways is low. So the buttons stand beside the words, and none is cut. */
+@media (max-width: 1179px) and (max-height: 500px) {
+  .stays {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: start;
+    column-gap: 20px;
+  }
+
+  .stays > * {
+    grid-column: 1;
+  }
+
+  .stays > .buttons {
+    grid-row: 1 / span 9;
+    grid-column: 2;
+    align-self: center;
+    margin: 0;
+  }
+}
+
 @media (max-width: 859px) {
+  /* One margin for every text. The dark box and the white fields go from edge to edge, so there is
+     no box in a box, and the seats get the space. */
   :root {
-    --side: 12px;
+    --side: 16px;
     --gap: 3px;
     --letter: 14px;
     --seat: minmax(28px, 40px); /* never smaller, so that a finger can hit it */
@@ -699,18 +785,39 @@ footer {
     padding-block: 16px;
   }
 
-  .field {
-    padding: 14px 8px 18px;
+  header {
+    margin-bottom: 16px;
+  }
+
+  .rush,
+  .field,
+  .picture {
+    margin-inline: calc(-1 * var(--side));
+    border-inline: 0;
+    border-radius: 0;
   }
 
   .rush {
-    margin-bottom: 20px;
-    padding: 18px 14px;
+    margin-bottom: 16px;
+    padding: 20px var(--side);
+  }
+
+  .field {
+    padding: 18px var(--side) 22px;
+  }
+
+  .picture {
+    margin-bottom: -20px; /* the white field ends with the dark box */
+    padding: 16px var(--side) 8px;
   }
 
   .call {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .call button {
+    width: min(100%, 420px);
   }
 
   .rush h2 {
@@ -721,17 +828,34 @@ footer {
     font-size: 19px;
   }
 
-  .picture {
-    padding: 12px;
+  /* The row goes on beyond the edge of the screen, and one can see that. */
+  .evenings {
+    margin-inline: calc(-1 * var(--side));
+    margin-bottom: 16px;
+    padding-inline: var(--side);
+    scroll-padding-inline: var(--side);
+    scrollbar-width: none;
   }
 
+  /* Four and a half fit on a phone. The half one says that the row goes on. */
+  .evening {
+    flex: 0 0 clamp(60px, calc((100vw - 40px) / 4.5), 88px);
+  }
+
+  /* The halves stand below each other, and the letters hang in the margin. */
   .hall {
     flex-direction: column;
-    gap: 20px;
+    gap: 22px;
+    margin-inline: -8px;
   }
 
   .row {
     justify-content: center;
+  }
+
+  .numbers,
+  .letter {
+    font-size: 13px;
   }
 
   .half-name {
@@ -740,16 +864,45 @@ footer {
     font-weight: 500;
     text-align: center;
   }
-}
 
-@media (max-width: 379px) {
-  :root {
-    --side: 4px;
-    --gap: 1px;
-    --letter: 12px;
+  .field .legend {
+    gap: 8px 14px;
+    font-size: 15px;
   }
 
-  .field {
-    padding-inline: 4px;
+  .field .legend li {
+    gap: 6px;
+  }
+
+  .field .legend .seat {
+    width: 20px;
+  }
+}
+
+/* Five words do not fit into one line here. So there are three above and two below. */
+@media (max-width: 409px) {
+  .field .legend {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    justify-content: center;
+    column-gap: 28px;
+  }
+}
+
+@media (max-width: 359px) {
+  :root {
+    --gap: 1px;
+    --letter: 10px;
+  }
+
+  .hall {
+    margin-inline: -12px;
+  }
+}
+
+/* Narrower than any phone, but a phone with large text shows the page like this. */
+@media (max-width: 319px) {
+  :root {
+    --seat: minmax(0, 1fr);
   }
 }

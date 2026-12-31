@@ -158,6 +158,9 @@ Element.prototype.scrollIntoView = function (this: Element) {
   return Promise.resolve() as unknown as void
 }
 
+// jsdom has no matchMedia either. Here nobody has asked for less motion.
+window.matchMedia = () => ({ matches: false }) as MediaQueryList
+
 let close = () => {}
 
 export async function open(again = () => {}) {

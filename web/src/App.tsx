@@ -77,7 +77,15 @@ function App({ board, buyer, rush }: Props) {
               <p className="full">{fullInWords(seats, own)}</p>
             )}
             <p className="stage">Stage</p>
-            {seats && <Hall key={chosen} seats={seats} own={own} choose={choose} />}
+            {seats && (
+              <Hall
+                key={chosen}
+                seats={seats}
+                own={own}
+                wanted={buying.wanted?.seat_id}
+                choose={choose}
+              />
+            )}
             {!seats && state.service !== 'lost' && <p className="wait">The seats are coming.</p>}
             <Legend />
           </section>
