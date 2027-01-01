@@ -67,7 +67,7 @@ Numbers are never estimated and never rounded in our favour. Before a test decid
 
 ### What is stored about a buyer
 
-The name they choose, a hash of the password, the moment when the account was made, their holds and their bookings, and since version 2.0 their orders. For the limits, their internet address is kept for a short time, in Redis or in the memory of the service, and then forgotten. Nothing else. The README says this too, and it names the orders when the page can make them.
+The name they choose, a hash of the password, the moment when the account was made, their holds and their bookings, and since version 2.0 their orders. For the limits, their internet address is kept for a short time, in Redis or in the memory of the service, and then forgotten. Nothing else. The README says this too, and it names the orders when version 2.0 goes live.
 
 ### What is out
 
@@ -318,10 +318,10 @@ A task that moves to another day keeps its number. So 3.3 is done on Monday, 3.9
 | Part | What |
 |---|---|
 | 1 | The service, on the branch `orders`. First the rules of the race, committed before any code. Then the table step in a commit of its own, the three addresses with their tests, the race, and the documents (entry 83). Nothing goes live. |
-| 2 | The page: choose several seats, and pay once. After that the README, which says nothing about orders until the page can do it. |
-| 3 | Going live. The commit with only the table step has to be live before the rest, so that a rollback stays possible (runbook). |
+| 2 | The page, on the same branch: choose several seats, and pay once. First its rules (entry 85), then the page with its tests, the walk, and the bar measured in every state (entry 86). Nothing goes live. |
+| 3 | The README, which says nothing about orders until then, and going live. The commit with only the table step has to be live before the rest, so that a rollback stays possible (runbook). |
 
-**Part 1 is done when** the way of the service is right in 100 of 100 races, the crowd is right in 100 of 100 races, and CI is green on the branch. The tasks of the parts 2 and 3 are written down when they begin.
+**Part 1 is done when** the way of the service is right in 100 of 100 races, the crowd is right in 100 of 100 races, and CI is green on the branch. **Part 2 is done when** the rules a to i of entry 85 are tested, the walk and the bar are green in CI on the branch, and Vaibhav has looked at the page. The tasks of part 3 are written down when it begins.
 
 ---
 

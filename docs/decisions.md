@@ -2505,3 +2505,88 @@ finds no order and gets 404. After that the `PUT` holds the seats, and they stay
 minutes although nobody has them. For that one request has to overtake another one. Nobody pays for
 it, no seat is sold twice, and it ends by itself. To prevent it, the service would have to remember
 numbers of orders that never came.
+
+## 86. Version 2.0, part 2: the page can hold several seats (1 January 2027)
+
+The page follows the rules of entry 85. It is on the branch `orders`, and nothing of it is live. It
+began with the trial of the reviewer, a patch of eight files without tests. I read every line before
+I applied it.
+
+**What I changed in the patch, and why**
+
+- **Other seats are asked for only after a clear answer to the `DELETE`.** Before, the page did not
+  look at that answer.
+- **The number of the order and its seats are kept over a reload,** and the order knows its buyer.
+  "Log out" and a login that ended do not forget an order that may hold seats.
+- **Only a seat that was just chosen moves above the bar.** Before, the page also scrolled when the
+  evening changed.
+- **Sentences.** A seat of an order that is not clear yet is no longer said to be held by somebody
+  else. An order that ended has a sentence of its own. "Choose up to 6 seats." goes away while seats
+  are held.
+- **The code is simpler.** One place handles every "no" of the service, and one function lets go.
+
+**What the measuring found, and what was repaired**
+
+- The sentence after "Let go" without an answer was too long above six seats. It is shorter now.
+- At 320 px the six widest names needed two lines, and one name was cut. They are smaller there.
+- At 320 px "7:30 pm" and "No answer yet." had no space between them.
+- At 740 x 360 the bar with one seat needed 90.3 px, and 90 are allowed. Version 1.1 has this fault
+  too. My script first missed it, because it measured the bar after the page had cut it. Now it
+  measures without the cut. It was red 18 times, and after the repair it is green.
+- In "My bookings" the last seat and the day ran together. This I saw in a picture.
+
+**The old tests.** With the patch alone 50 of 134 were red. 131 were carried over, and three went:
+
+- "an old service does not send the seconds": `PUT /orders` has sent them from its first commit.
+- "another seat: first the new one is held" and "if the new seat is taken, the old one stays": by
+  rule e no other seat can be chosen while one is held.
+
+Others changed because the page does something else now: a second click adds a seat and does not
+replace the first one, with a login "Hold this seat" has to be pressed, the page sends its own
+number and a list of seats, and some sentences are new.
+
+**The new tests.** There are 50, so the page has 181. 54 copies were broken on purpose, one fault in
+each, and in the end every one turned at least one test red. Two were green at first. For them I
+added a test and a check. All faults that the plan of this part names are among them.
+
+**The walk** has four new parts with the real service: four seats of which one is removed, somebody
+who is faster with one of four, an answer that gets lost once, and three seats with the keyboard
+alone. With a page that takes a new number for each try, the part with the lost answer is red. With
+a page that believes the old map, the part with the faster buyer is red. After the walk the checking
+script found nothing wrong.
+
+**The bar, rule h.** `walk/bar.mjs` uses a made-up service and a clock that it moves itself. It
+measured 194 states, at six sizes, and those with seats once more while the map shows another
+evening: 2,094 measurements, and no rule is broken. I added the six widest names, because every six
+seats must fit, and one seat. The highest bar in percent of the height:
+
+| Size | The six seats of rule h | The six widest names | One seat |
+|---|---|---|---|
+| 320 x 568 | 24.5 | 24.5 | 24.9 |
+| 360 x 740 | 23.2 | 23.2 | 20.6 |
+| 390 x 844 | 19.9 | 20.4 | 18.0 |
+| 412 x 850 | 19.8 | 19.8 | 17.9 |
+| 740 x 360 | 23.3 | 23.3 | 24.5 |
+| 844 x 390 | 21.5 | 21.5 | 22.6 |
+
+**All states stay in CI.** The walk took 1 minute 34 there before, and 2 minutes 35 in the first run
+with the bar. The jobs run side by side, so the whole run went from 2:09 to 2:35. Each of these is
+one run.
+
+**The size.** JavaScript has 80.4 KB of at most 100, and the first visit 151.1 KB of at most 250.
+
+**What is still open**
+
+- Part 3: the README, and going live. GitHub Pages can bring the new page before Render has the new
+  service. For these minutes the page would ask for orders that the old service does not know. This
+  needs a plan before main moves.
+- A hold that a tab got from version 1.1 is not known to the new page. The seat is free again after
+  two minutes.
+- "My bookings" shows the newest 200 bookings. At that border a line can miss some seats of its
+  order.
+- After a login ended, the number of an order is only in the memory of the page. A reload then
+  forgets it.
+- If somebody logs out with chosen seats and no answer comes, the bar says nothing for up to 10
+  seconds.
+- The speed of `app/` was not measured again. Safari, Firefox, an iPhone and a real screen reader
+  were not tried.

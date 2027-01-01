@@ -14,8 +14,9 @@ and what is tried by hand. "Entry" means an entry in the [log](decisions.md).
 | The step from version 1.1 to the new tables | It runs on tables that already have holds, bookings and keys, and every row must still be there | [tests/test_tables.py](../tests/test_tables.py) |
 | The tables | A checking script looks for what must never happen, for example a seat sold twice. It runs after the races, after the big runs, after every load run, and after the walk in CI | [app/check.py](../app/check.py) |
 | The page | A pretended browser, a pretended service and a pretended clock | [web/src](../web/src) |
-| The page and the service together | A walk in a real Chrome: book as a guest, be too late, sign up, log in, the keyboard alone, the rush, a sleeping service, and two phone sizes | [walk/walk.mjs](../walk/walk.mjs) |
+| The page and the service together | A walk in a real Chrome: several seats with one ticket, somebody who is faster with one of four, an answer that gets lost, sign up, log in, the keyboard alone, the rush, a sleeping service, and two phone sizes | [walk/walk.mjs](../walk/walk.mjs) |
 | How the page looks | The rules of entry 78, measured in the same walk at four sizes of a phone, two of a phone held sideways, and 1470 x 830: the chosen seat, the marks, the margins, the evenings, the bar, the rush box | [walk/look.mjs](../walk/look.mjs) |
+| The bar on a small screen | Rule h of entry 85: 194 states at six sizes, with a made-up service and a clock that the script moves. Alone: `./walk/run.sh bar` | [walk/bar.mjs](../walk/bar.mjs) |
 | The live image | CI starts it and asks `/health` and `/shows` | [ci.yml](../.github/workflows/ci.yml) |
 | The numbers in the documents | Tests compare the README, [load.md](load.md), [api.md](api.md) and this file with the result files and the code | [tests/test_readme.py](../tests/test_readme.py) |
 
@@ -106,6 +107,7 @@ A test that cannot fail shows nothing.
   last guard is a rule inside the database. And a race can miss a mistake: without sorting the
   seats, way 3 was right in nearly all races too (tried by hand, entry 84). So the order of the
   locks has a test of its own, without luck.
-- **Orders in a browser.** The page cannot make an order yet, so the walk has none.
+- **The made-up service of the bar.** It says what the script tells it. That the real service says
+  the same is seen only in the other parts of the walk.
 - **An attack.** Nobody from outside has tried to break in. What is covered is in
   [safety.md](safety.md).

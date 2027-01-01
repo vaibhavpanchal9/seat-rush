@@ -9,13 +9,16 @@ and the order of cutting (part 9). Every decision is in `docs/decisions.md`.
 
 **Version 2.0, several seats in one order, has three parts** (end of part 6 of the plan). Part 1,
 the service, is done on the branch `orders`, with its tests, its race and its documents (entries 82
-to 84). Nothing of it is live. Main and the live service are still version 1.1. Open are part 2,
-the page and then the README, and part 3, going live. Until then:
+to 84). Part 2, the page, is built there too (entries 85 and 86), and Vaibhav still has to look at
+it. Nothing of it is live. Main and the live service are still version 1.1. Open is part 3, the
+README and going live. Until then:
 
 - `./check-live.sh` runs only from main. The checking script of `orders` needs the new tables, and
   the live database does not have them yet.
 - In part 3 the commit `8dc5f43`, which has only the table step, goes live alone, and the rest after
   it. Otherwise no rollback is possible (runbook).
+- GitHub Pages can bring the new page before Render has the new service. Part 3 needs a plan for
+  these minutes (entry 86).
 - Whoever goes back from `orders` to main in this folder needs `docker compose down --volumes`
   first. The old code does not start with the newer tables.
 - `app/` has changed, and its speed was not measured again. The speed in the README was measured
@@ -84,9 +87,10 @@ waits for all four.
 | The load runs: k6 scripts, their fixed work, the reset, the report. Not in the live image | `load/` |
 | Which pages may read the answers | `app/pages.py` |
 | The page: when it asks the service, and what it says | `web/src/board.ts` |
-| The page: who is buying, the hold, the countdown, the bookings | `web/src/buyer.ts` |
+| The page: the chosen seats, who is buying, the order and its number, the countdown, the bookings | `web/src/buyer.ts` |
 | The page: the rush, its sentence and its picture | `web/src/rush.ts`, `Crowd.tsx` |
 | The rules for the look of the page, measured at every size (entry 78). The walk runs it | `walk/look.mjs` |
+| The bar of a small screen in every state, with a made-up service (entry 85, rule h). The walk runs it | `walk/bar.mjs` |
 | The walk through the page in a real Chrome, and three rushes on the live service | `walk/walk.mjs`, `walk/live.mjs` |
 | The recorded rush for a sleeping service. `load/recorded.py` makes it from a trial | `web/src/recorded.json` |
 | The page: what stands there if drawing fails | `web/src/Safe.tsx` |
@@ -110,6 +114,7 @@ Everything runs in Docker. Nothing uses the Python of the computer.
 | The same for the page, with its build and size | `docker compose run --rm web-test` |
 | The walk through the page in a real Chrome, while `docker compose up` runs | `./walk/run.sh` |
 | Only the measured rules for the look, with every number | `./walk/run.sh look` |
+| Only the bar in every state, with every number. About a minute | `./walk/run.sh bar` |
 | The trial of the rush with a tenth of a processor. Commit first | `./load/rush_trial.sh` |
 | Only some tests | `docker compose run --rm test pytest -k health` |
 | The races and the big runs. Each writes one file into `results/`. Commit first | `./race/run.sh simple`, `fixes`, `orders` or `big` |
