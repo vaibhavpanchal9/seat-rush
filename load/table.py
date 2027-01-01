@@ -40,6 +40,8 @@ def speed_row(change: str, test: str, before: list[dict], after: list[dict], pri
         words = f"the price: {percent(a, b)}"
     elif says == "no clear difference":
         words = f"{says} ({percent(a, b)})"
+    elif says == "faster" and b < 2 * a:  # "1.1 times" would hide too much
+        words = f"faster: {percent(a, b)}"
     elif says == "faster":
         words = f"{times_as_many(b, a)} as many"
     else:

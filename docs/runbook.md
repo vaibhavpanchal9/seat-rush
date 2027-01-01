@@ -117,11 +117,12 @@ A commit with red CI does not go live. This is for a commit that is green and st
   The list of deployments on GitHub names the wrong commit after a rollback. In Docker, tables that
   were one step newer than the code stopped the start with the sentence above.
 
-## Version 2.0 goes live
+## Version 2.0 went live, and how to go back
 
-The plan of entry 89. Nobody has done it yet. Main moves three times. Each commit was green on the
-branch `orders` before, and the next move comes only when `/health` names the last one. Wait up to
-15 minutes for it.
+Done on 1 January 2027, by the plan of entry 89 and without a red step (entry 93). Main moved three
+times. Each commit was green on the branch `orders` before, and the next move came only when CI on
+main was green and `/health` named the last one. From the push to `/health` each
+took between 2:44 and 4:04 minutes. These were the steps:
 
 1. From main: `./check-live.sh` must be green.
 2. `git push origin 8dc5f43:main`. Only the table step. Wait until `/health` names `8dc5f43`.
@@ -132,10 +133,10 @@ branch `orders` before, and the next move comes only when `/health` names the la
    6 free seats".
 5. From main: `./check-live.sh` must be green. It has 15 rules now, and 11 before.
 
-- **If step 2 does not go live:** look at the log in Render. If the table step has run, version 1.1
+- **If step 2 had not gone live:** look at the log in Render. If the table step has run, version 1.1
   works only until it sleeps, because it cannot start with the newer tables. Repair it at once with
   a new commit.
-- **If step 3 or 4 does not go live:** everything before it goes on working. There is no hurry.
+- **If step 3 or 4 had not gone live:** everything before it goes on working. There is no hurry.
 
 **Going back to the service without orders.** Only if the orders themselves are wrong. For a mistake
 of the page, or if `9bd1641` is good enough, this is not needed.
@@ -153,8 +154,9 @@ of the page, or if `9bd1641` is good enough, this is not needed.
 
 **Never go back to version 1.1 or 1.0** after step 2. They do not start with the newer tables.
 
-- **A drill showed:** not tried on the live service. In Docker version 1.1 went on working while the
-  new tables came, and did not start with them afterwards (entry 83).
+- **A drill showed:** going live worked as written. Going back was not tried on the live service. In
+  Docker version 1.1 went on working while the new tables came, and did not start with them
+  afterwards (entry 83).
 
 ## A free limit is used up
 

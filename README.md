@@ -13,7 +13,7 @@ about a minute to wake up.
 
 ![50 pretend buyers want one seat. Buyer 6 had it after 1,001 ms, and 49 were told no. The last answer came after 1,708 ms.](docs/rush.png)
 
-*One rush on the live page, 31 December 2026.*
+*On the live page, 31 December 2026.*
 
 ## What it claims, and the proof
 
@@ -68,6 +68,10 @@ ORDER BY id FOR UPDATE;  -- the rows stay locked until the transaction ends
 Only then it looks, and if one seat is taken, none is held. 100 of 100 races were right
 ([race_orders.txt](results/race_orders.txt)). It is `lock_seats` in [app/orders.py](app/orders.py).
 
+![Seats D 5 to 7 are held for 1:59.](docs/seats.png)
+
+*One order on the live page, 1 January 2027.*
+
 **A race alone is not enough here.** A copy without the `ORDER BY` was right in 100 of 100 races too
 ([entry 84](docs/decisions.md)). So a test checks it without luck: while an order waits for its
 smallest seat, its other seats must still be unlocked.
@@ -114,7 +118,7 @@ confirm. **Browsing** only loads the map.
 | The log, the time limits and all later parts | Browsing | 4,848.9 per second | 4,708.4 per second | no clear difference (2.9 percent fewer) |
 | Version 2.0, for a single hold by the older address | The rush | 654.3 per second | 655.8 per second | no clear difference (0.2 percent more) |
 | Version 2.0, for a single hold by the older address | The sale | 927.0 per second | 924.4 per second | no clear difference (0.3 percent fewer) |
-| An order with one seat, and not a single hold | The rush | 655.8 per second | 763.4 per second | 1.1 times as many |
+| An order with one seat, and not a single hold | The rush | 655.8 per second | 763.4 per second | faster: 16.4 percent more |
 | An order with one seat, and not a single hold | The sale | 924.4 per second | 805.6 per second | slower: 12.9 percent fewer |
 | 15 kept database connections, not 5 and up to 10 extra | The rush | 824.7 per second | 836.6 per second | no clear difference (1.4 percent more) |
 | 15 kept database connections, not 5 and up to 10 extra | The sale | 168.7 per second | 161.3 per second | no clear difference (4.3 percent fewer) |
@@ -131,7 +135,7 @@ and slower in the sale. Why, and the speed with more seats, was not measured. Co
 numbers of one row. "No clear difference" means less than 10 percent, or not in all three rounds.
 The later parts are also `/metrics` and the rush: slower in all nine pairs. Everything ran on one
 laptop, with a hall of 5,000 seats. The live server is much slower, and with 200 seats the copy
-helps less. The method and all runs: [docs/load.md](docs/load.md).
+helps less. All runs: [docs/load.md](docs/load.md).
 
 ## The rush on a tenth of a processor
 

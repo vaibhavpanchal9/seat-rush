@@ -113,6 +113,9 @@ def test_the_table_is_put_between_its_marks():
     ("before", "after", "price", "words"),
     [
         (100, 825.9, False, "8.2 times as many"),  # rounded down
+        (100, 200, False, "2.0 times as many"),
+        (100, 199.9, False, "faster: 99.9 percent more"),
+        (655.8, 763.4, False, "faster: 16.4 percent more"),
         (100, 109, False, "no clear difference (9.0 percent more)"),
         (100, 92.2, False, "no clear difference (7.8 percent fewer)"),
         (100, 80, False, "slower: 20.0 percent fewer"),
@@ -222,7 +225,7 @@ def test_the_readme_can_be_read_in_five_minutes():
     lines = Path("README.md").read_text().splitlines()
     without_tables = [line for line in lines if not line.startswith("|")]
     assert len(" ".join(without_tables).split()) <= 1600
-    assert len(lines) <= 211  # version 1.1 had 186, and version 2.0 may add 25 (entry 90)
+    assert len(lines) <= 215  # 211, and 4 for the second picture (entries 90 and 93)
 
 
 def claim(number):

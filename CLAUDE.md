@@ -1,30 +1,28 @@
 # seat-rush
 
 A small ticket service for one show. Many buyers want the same seat at the same moment, and exactly
-one of them may get it. Version 2.0 is being built: a buyer can hold up to 6 seats of one evening
-together and pays once. The plan is `SPEC.md`: what is in, what is out, the stages with their dates,
-and the order of cutting (part 9). Every decision is in `docs/decisions.md`.
+one of them may get it. Since version 2.0 a buyer can hold up to 6 seats of one evening together and
+pays once. The plan is `SPEC.md`: what is in, what is out, the stages with their dates, and the
+order of cutting (part 9). Every decision is in `docs/decisions.md`.
 
 ## Where the work stands
 
-**Version 2.0, several seats in one order, has three parts** (end of part 6 of the plan). Part 1,
-the service, is done on the branch `orders`, with its tests, its race and its documents (entries 82
-to 84). Part 2, the page, is done there too (entries 85 and 86). Part 3 has two halves (SPEC.md, 3.1
-to 3.8). The first one is the last work on the branch: the bar script on a busy computer (entry 87),
-a rare error and the speed (entries 88 and 91), the plan for going live (entry 89), the README and
-the documents (entry 90). The second one is going live. Nothing of version 2.0 is live. Main and the
-live service are still version 1.1. Until then:
+**Version 2.0, several seats in one order, is live** since 1 January 2027, and it has the tag v2.0.
+The service and its race are in the entries 82 to 84, the page in 85 and 86. The bar script on a
+busy computer is in entry 87, the speed and a rare error in 88, 91 and 92, the README in 90, going
+live in 89 and 93. What stays open is in entry 93. Work on a new branch now: the branch `orders` is
+deleted.
 
-- `./check-live.sh` runs only from main. The checking script of `orders` needs the new tables, and
-  the live database does not have them yet.
-- Going live takes three moves of main: `8dc5f43`, then `9bd1641`, then the newest commit of
-  `orders`. Each one only when `/health` names the one before. Going back: first the page of version
-  1.1, and only then the service. All steps are in the runbook.
-- Whoever goes back from `orders` to main in this folder needs `docker compose down --volumes`
-  first. The old code does not start with the newer tables.
-- `app/` is frozen: version 2.0 gets exactly the one of `42dc292` (entry 91). Its speed is measured,
-  for one seat (entry 92): no clear difference by the older address. As an order faster in the rush
-  and slower in the sale. The older rows in the README belong to version 1.0.
+- `./check-live.sh` has 15 rules. It was green on the live tables after the last move.
+- Going back to the service without orders: first the page of version 1.1, and only then the
+  service. Never back to version 1.1 or 1.0: they do not start with the newer tables. All steps are
+  in the runbook, and nobody has tried them live.
+- Whoever starts version 1.1 or older in this folder needs `docker compose down --volumes` first,
+  for the same reason.
+- The speed of version 2.0 was measured with the `app/` of `42dc292`, for one seat (entry 92): no
+  clear difference by the older address. As an order faster in the rush and slower in the sale.
+  After a change of `app/` these numbers belong to version 2.0 only. The older rows in the README
+  belong to version 1.0 or older.
 
 **Version 1.0 and 1.1.** All stages, 0 to 7, are done and live. Version 1.0 has the tag v1.0 (entry
 77). Since 27 December 2026 the service is live at https://seat-rush.onrender.com. Buyers can make
@@ -101,7 +99,7 @@ waits for all four.
 | The page: its size limit | `web/size.js` |
 | What to do when something is wrong, and what is protected by which test | `docs/runbook.md`, `docs/safety.md` |
 | All addresses, errors and limits. The method and all load runs. What is tested how | `docs/api.md`, `docs/load.md`, `docs/testing.md` |
-| The picture of the README. `walk/picture.mjs` takes it on the live page | `docs/rush.png` |
+| The two pictures of the README. `walk/picture.mjs` and `walk/seats.mjs` take them on the live page | `docs/rush.png`, `docs/seats.png` |
 | The addresses that the page links to. One is a heading of the README | `web/src/links.ts` |
 | Emptying the test database and filling it with a few rows | `tests/database.py` |
 
@@ -158,10 +156,11 @@ another name, and ends with `docker compose down --volumes`.
   step.
 - A link check compares addresses as text and asks nobody (entry 80).
 - Tests and the big load tests never touch a cloud service. The only exceptions were one small check
-  with ten buyers, `load/live_check.py`, three rushes, `walk/live.mjs`, and one for a picture,
-  `walk/picture.mjs`. They run again only when Vaibhav says so.
+  with ten buyers, `load/live_check.py`, three rushes, `walk/live.mjs`, two for the pictures,
+  `walk/picture.mjs` and `walk/seats.mjs`, and a few bookings by script while version 2.0 went live
+  (entry 93). They run again only when Vaibhav says so.
 - If the Mac slept, compare its clock with the clock of the database container before a test run.
-- The README has at most 1,600 words without its tables, and 211 lines. What is longer goes into
+- The README has at most 1,600 words without its tables, and 215 lines. What is longer goes into
   `docs/`.
 - Every report says what it does not show.
 - A wrong statement is corrected openly in a new log entry. Old entries are not rewritten.

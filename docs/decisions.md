@@ -2879,3 +2879,55 @@ series.
 
 **What this does not show.** An order with two to six seats, which part costs how much, and the live
 service.
+
+## 93. Version 2.0 is live (1 January 2027)
+
+It went as entry 89 planned, and nothing was red. Before the first move Vaibhav ran `./check-live.sh`
+from main, with 11 rules, and it was green.
+
+**The three moves.** Times in India. "Pushed" can be a few seconds late. "Live" is when a script first
+saw the commit in `/health`, and it looked about every 15 seconds.
+
+| Move | Commit | Pushed | CI green | Live |
+|---|---|---|---|---|
+| 1. The table step | `8dc5f43` | 21:05:24 | 21:07:22 | 21:08:09 |
+| 2. The service with orders | `9bd1641` | 21:08:39 | 21:10:45 | 21:11:23 |
+| 3. The new page, and the repair of entry 91 | `032529f` | 21:11:57 | 21:15:09 | 21:16:01 |
+
+Each time all four jobs on main were green, and the next move came only after the small tests.
+
+**What was tried on the live page,** in Chrome without a window and with an empty profile. It is no
+load. The seats that were booked stay booked.
+
+- After move 1 and after move 2, on the old page: a guest booked one seat, A 1 and then A 2. Then the
+  same guest held another seat and let it go. So the old page works with both new services.
+- After move 2, over the addresses: a new account held two seats in one order (201). The same request
+  again was the same order (200). Then the order was let go, and both seats were free.
+- After move 3, on the new page: a guest chose A 3, 4 and 5, held them and booked them. "My bookings"
+  showed one line with three numbers. Then two other seats were held and let go. One rush had one
+  winner, and 49 were told no.
+
+After that Vaibhav ran `./check-live.sh` from the new main, now with 15 rules, looked at the page on
+a phone, and wrote "good".
+
+**The last commit** changes nothing in `app/` and nothing on the page.
+
+- The README has a second picture, `docs/seats.png`: three held seats on the live page. The script
+  `walk/seats.mjs` took it and let the seats go. So the README may have 215 lines, and not 211.
+- In its table a clear difference below 2 times is now written in percent. "1.1 times as many" stood
+  there for 16.4 percent more. That was rounded down too much to say anything.
+- The documents say that version 2.0 is live.
+
+It goes the same way: green on the branch, then main, then `/health`. It gets the tag v2.0, and the
+branch `orders` is deleted. Its own times cannot stand in it.
+
+**What is still open**
+
+- Going back is written in the runbook, and nobody has tried it live.
+- The speed of an order with two to six seats, and the speed of the live server, were not measured.
+- A hold that was made in a tab with version 1.1 is unknown to the new page. It ends by itself after
+  two minutes.
+- After "Log out" without an answer of the service, the bar can say nothing for up to 10 seconds.
+- If the login ends before the answer to an order is clear, a reload forgets the order.
+- "My bookings" shows at most 200 bookings.
+- Safari, Firefox, an iPhone and a real screen reader were not tried.

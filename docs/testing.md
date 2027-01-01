@@ -100,9 +100,10 @@ A test that cannot fail shows nothing.
 - **The pretended browser is not a browser.** It lacked a function that Chrome has, and so the tests
   were green while the page went white (entry 59). Therefore the walk uses a real Chrome.
 - **Only Chrome.** Safari and Firefox are never started by a script.
-- **One real phone, once, and no real screen reader.** On 31 December 2026 Vaibhav booked a seat on
-  the live page with an Android phone, by hand. On the same day Vaibhav looked at the page of
-  version 1.1 on a phone, once. No iPhone was tried. The walk only makes Chrome as small as a phone.
+- **A real phone, by hand, and no real screen reader.** On 31 December 2026 Vaibhav booked a seat on
+  the live page with an Android phone. On the same day Vaibhav looked at the page of version 1.1 on
+  a phone, and on 1 January 2027 at the one of version 2.0. No iPhone was tried. The walk only makes
+  Chrome as small as a phone.
 - **The live service.** No test goes there. It has a tenth of a processor, its Postgres and Redis
   are other computers, and it sleeps. Small checks were done by hand: [load.md](load.md).
 - **Races are luck.** 100 correct races do not prove that a mistake is impossible. That is why the
