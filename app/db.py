@@ -6,7 +6,7 @@ from contextlib import contextmanager
 
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import Connection, Engine, create_engine, text
+from sqlalchemy import Connection, Engine, ExceptionContext, create_engine, event, text
 
 # DATABASE_URL is the address, just as Neon gives it. The engine keeps some connections open and
 # lends them out. With pool_pre_ping it tests a connection before it lends it: Neon closes idle ones
@@ -45,6 +45,18 @@ engine = create_engine(
     hide_parameters=True,
     connect_args={"connect_timeout": 5} | WAY_IS_CUT,
 )
+
+
+@event.listens_for(engine, "handle_error")
+def a_failed_test_means_a_new_connection(error: ExceptionContext) -> None:
+    """Postgres can close a connection in the very moment in which it is tested before lending. Then
+    the error does not say so, SQLAlchemy does not understand it, and the request would get a 500.
+    So every error of this test means: throw the connection away and open a new one. If Postgres is
+    gone, that fails too, and the buyer gets 503 as always. Errors of our own queries stay as they
+    are (entry 91 of the log).
+    """
+    if error.is_pre_ping:
+        error.is_disconnect = True
 
 
 @contextmanager

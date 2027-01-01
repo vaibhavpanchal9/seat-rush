@@ -104,3 +104,21 @@ def test_connection_that_postgres_has_closed_does_not_hurt():
         assert other.scalars(close, {"name": engine.url.database}).all()
 
     get("/shows")
+
+
+def test_connection_that_is_closed_while_it_is_tested_does_not_hurt(monkeypatch):
+    # The same without luck. SQLAlchemy tests a connection before it lends it. If Postgres closes it
+    # in this very moment, the test ends with an error that does not say "gone" (entry 91).
+    engine.dispose()  # a new connection is not tested: the first request makes one for the second
+    get("/shows")
+    tested = []
+
+    def fails_once(connection):
+        tested.append(connection)
+        if len(tested) == 1:
+            raise engine.dialect.loaded_dbapi.ProgrammingError("can't change 'autocommit' now")
+        return True
+
+    monkeypatch.setattr(engine.dialect, "do_ping", fails_once)
+    get("/shows")
+    assert len(tested) == 1
