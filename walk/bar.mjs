@@ -260,6 +260,10 @@ function measure(day) {
   document.querySelector('.hall').scrollIntoView({ block: 'center', behavior: 'instant' })
   const box = bar.getBoundingClientRect()
   const wrong = []
+  // The page cuts a bar that is too high. So this is the height that it would have without the cut.
+  bar.style.maxHeight = 'none'
+  const share = (bar.getBoundingClientRect().height / innerHeight) * 100
+  bar.style.maxHeight = ''
   if (box.bottom > innerHeight + 0.5) wrong.push('the bar is not on the screen')
   const out = ({ top, bottom, left, right }) =>
     Math.max(box.top - top, bottom - box.bottom, box.left - left, right - box.right)
@@ -313,7 +317,7 @@ function measure(day) {
     }
   }
   if (day && !new RegExp(day).test(seen)) wrong.push('it does not name the day of the seats')
-  return { share: (box.height / innerHeight) * 100, wrong, seen: seen.trim() }
+  return { share, wrong, seen: seen.trim() }
 }
 
 // --- All states, some pages at the same time ----------------------------------------------------

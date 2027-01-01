@@ -512,6 +512,11 @@ dd {
   border-top: 1px solid var(--line);
 }
 
+/* So the number of the last seat and the day do not run together: "E 1 Sunday 10". */
+.rest li b {
+  margin-right: 4px;
+}
+
 /* --- The rush. The only dark part of the page, and the first thing on it --- */
 
 .rush {
@@ -827,7 +832,7 @@ footer {
     grid-template-columns: minmax(0, 1fr) auto;
     align-content: start;
     column-gap: 20px;
-    padding-block: 5px;
+    padding-block: 4px;
   }
 
   .stays > * {
@@ -845,7 +850,7 @@ footer {
   .stays > .buttons {
     grid-row: 1 / span 9;
     grid-column: 2;
-    inset-block: 5px; /* in sight, also if the words are too long for the bar */
+    inset-block: 4px; /* in sight, also if the words are too long for the bar */
     align-self: center;
     margin: 0;
     padding: 0;
