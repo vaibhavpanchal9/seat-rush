@@ -1,8 +1,9 @@
 # seat-rush
 
 A small ticket service: many buyers want the same seat at the same moment, and exactly one gets it.
-Tests and measurements show that no seat is sold twice, and what each change did to the speed. The
-show and the payment are pretended. The service and its database are real.
+A buyer can take up to 6 seats in one order, all of them or none. Tests and measurements show that
+no seat is sold twice, and what each change did to the speed. The show and the payment are
+pretended. The service and its database are real.
 
 Built with Python 3.12, FastAPI, PostgreSQL 16, Redis, React, TypeScript, Docker, GitHub Actions.
 
@@ -23,6 +24,7 @@ sleeps after 15 quiet minutes and needs about a minute to wake up.
 | 4 | The effect of each change on the speed is shown, also when it is bad | from 77.8 times as many requests to 10.5 percent fewer | [The table below](#what-each-change-did-to-the-speed), made by a script |
 | 5 | The service stays correct when Redis is down | Redis stopped in the middle of a sale: 2,500 of 2,500 bookings, 0 errors | [limits.txt](results/limits.txt) |
 | 6 | A commit with a failing test does not go live | tried once, on one day: asked 43 times in 21.0 minutes, 0 answers named it | [deploys.txt](results/deploys.txt), and [how a commit goes live](#how-a-commit-goes-live) |
+| 7 | Of several seats a buyer gets all or none | 2 buyers want the same 3 seats from two ends: 100 of 100 races right. Two simpler ways: 0 of 100 each | [race_orders.txt](results/race_orders.txt), and `test_the_smallest_number_is_locked_first` in [tests/test_orders.py](tests/test_orders.py) |
 
 ## One seat, one winner
 
@@ -42,13 +44,32 @@ RETURNING held_until;
 
 Only one buyer at a time can change a row. The second one waits, and then Postgres checks the
 `WHERE` again with the new row. The seat is no longer free, so nothing changes, and the buyer hears
-"taken". It is `hold_seat` in [app/booking.py](app/booking.py).
-
-Locking the row first was just as correct. The two were less than 10 percent apart, so the one with
-fewer steps won, by a rule written before.
+"taken". It is `hold_seat` in [app/booking.py](app/booking.py). Today the rush and the older
+addresses for one seat use it. The page always buys through an order, also a single seat.
 
 **The last guard.** If this code were wrong, a `UNIQUE` rule in the database refuses a second
 booking of the same seat.
+
+## Several seats, all or none
+
+**Two ways that go wrong.** Two buyers want the same three free seats, one asks for 1, 2, 3 and the
+other for 3, 2, 1. With a transaction for each seat, both got only a part in 100 of 100 races. With
+one transaction in the order of the request, each waited for the other in 100 of 100 races. That is
+a deadlock, and Postgres ended one of them with an error.
+
+**The way of the service.** Everybody locks the smallest number first. Shortened:
+
+```sql
+SELECT id, booked, held_until FROM seats WHERE id IN (:seats)
+ORDER BY id FOR UPDATE;  -- the rows stay locked until the transaction ends
+```
+
+Only then it looks, and if one seat is taken, none is held. 100 of 100 races were right
+([race_orders.txt](results/race_orders.txt)). It is `lock_seats` in [app/orders.py](app/orders.py).
+
+**A race alone is not enough here.** A copy without the `ORDER BY` was right in 100 of 100 races too
+([entry 84](docs/decisions.md)). So a test checks it without luck: while an order waits for its
+smallest seat, its other seats must still be unlocked.
 
 ## How it is built
 
@@ -65,11 +86,13 @@ flowchart TD
 How one booking goes:
 
 1. The page loads the seat map. It can be a second old, but Postgres decides, and not the map.
-2. The buyer clicks a free seat, and the `UPDATE` above holds it, or says "taken".
-3. The hold lasts two minutes, by the clock of Postgres. Then the seat counts as free again.
-4. The buyer confirms. In one transaction the service locks the seat, checks the hold, takes the
-   pretend payment and writes the booking.
-5. Every "confirm" carries a key. If the answer gets lost, the same key gets the same answer again,
+2. The buyer chooses up to 6 free seats of one evening. Nothing is held yet.
+3. One request asks for all of them, with a number that the page made. All are held, or none.
+   If the answer gets lost, the same number is still the same order.
+4. The hold lasts two minutes, by the clock of Postgres. Then the seats count as free again.
+5. The buyer confirms. In one transaction the service locks the seats, checks the holds, takes one
+   pretend payment and writes a booking for every seat.
+6. Every "confirm" carries a key. If the answer gets lost, the same key gets the same answer again,
    and nothing is paid or booked twice.
 
 ## What each change did to the speed
@@ -97,9 +120,10 @@ seat sold twice.
 
 <!-- The end of what load/table.py makes. -->
 
-How to read it: compare only the two numbers of one row. "No clear difference" means less than 10
-percent, or not in all three rounds. The later parts are also `/metrics` and the rush. With them the
-service was slower in all nine pairs.
+All of it was measured with version 1.0 or an earlier one, and by the older addresses for one seat.
+The page now buys through orders, and their speed was not measured. Compare only the two numbers of
+one row. "No clear difference" means less than 10 percent, or not in all three rounds. The later
+parts are also `/metrics` and the rush. With them the service was slower in all nine pairs.
 
 Everything ran on one laptop, with a hall of 5,000 seats. The live server is much slower, and with
 200 seats the copy helps less. The method and all runs: [docs/load.md](docs/load.md).
@@ -119,12 +143,12 @@ Each of them had exactly one winner. The slowest live one was the first after a 
 ## Three mistakes on the way
 
 - **The trial measured its own health check.** Docker started a program every 10 seconds to ask if
-  the service is healthy, on the same tenth of a processor. So 50 buyers broke the rule. The live
-  server is asked from outside. A review found the cause, it was proven, and the trial was repeated
-  with the same rule ([entry 65](docs/decisions.md)).
-- **A white page behind 79 green tests.** After "Sign up" the whole page went white in a real
-  Chrome. The pretended browser of the tests lacked one function. It never was live. Now CI also
-  walks through it in a real Chrome ([entry 59](docs/decisions.md)).
+  the service is healthy, on the same tenth of a processor, so 50 buyers broke the rule. The live
+  server is asked from outside. A review found the cause, and the trial was repeated with the same
+  rule ([entry 65](docs/decisions.md)).
+- **A white page behind 79 green tests.** After "Sign up" the page went white in a real Chrome. The
+  pretended browser of the tests lacked one function. It never was live. Now CI also uses a real
+  Chrome ([entry 59](docs/decisions.md)).
 - **A deploy that did not wait for CI.** Render began to deploy a new setting while the tests were
   still running. They were green in the end ([entry 55](docs/decisions.md)).
 
@@ -146,26 +170,26 @@ You need Docker, and the ports 8020, 8010, 5434 and 6380 free.
     docker compose up
 
 The page is then at <http://127.0.0.1:8020>, and all addresses of the service are at
-<http://127.0.0.1:8010/docs>. The tests of the service, those of the page, and the walk in Chrome
-(on a Mac, while `docker compose up` runs):
+<http://127.0.0.1:8010/docs>. `docker compose down` stops everything. The tests of the
+service, those of the page, and the walk in Chrome (on a Mac, while `docker compose up` runs):
 
     docker compose run --rm test
     docker compose run --rm web-test
     ./walk/run.sh
 
-`docker compose down` stops everything.
-
 ## What does not work, and where it loses
 
 - **Speed.** One Python process does the work, and it is the limit, not Postgres. How many requests
   the live server can answer was not measured.
+- **An order** has at most 6 seats, all of one evening. While seats are held, no other one can be
+  chosen. If the login ends before the answer is clear, a reload forgets the order.
 - **Blocking.** Five accounts can keep all 200 seats of an evening held without paying. One buyer
   can book as many seats as they like, 20 a minute.
 - **The limits** do not stop somebody with many internet addresses, and around the edge of two
   minutes twice as many requests get through. With ten wrong passwords a minute, somebody can keep
   the owner of a name from logging in.
 - **The payment** is pretended. A real one could not run where it runs now: inside the transaction,
-  while the seat is locked.
+  while the seats are locked.
 - **When Postgres hangs** but its computer still answers, up to 15 requests wait until it is back.
   The others get an error.
 - **During a rush** a visitor can wait two or three seconds for the seat map. When many people log
@@ -179,8 +203,7 @@ The page is then at <http://127.0.0.1:8020>, and all addresses of the service ar
 
 - [docs/decisions.md](docs/decisions.md): every decision, with its date and reason
 - [docs/load.md](docs/load.md): the measurements, and every run
-- [docs/testing.md](docs/testing.md): the tests, and what they cannot see
-- [docs/api.md](docs/api.md): all addresses, errors and limits
+- [docs/testing.md](docs/testing.md): the tests. [docs/api.md](docs/api.md): all addresses
 - [docs/safety.md](docs/safety.md), [docs/runbook.md](docs/runbook.md): what is protected, and what
   to do when something breaks
 - [SPEC.md](SPEC.md): the plan, with its changes

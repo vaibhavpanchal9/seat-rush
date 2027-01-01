@@ -7,6 +7,7 @@ import pytest
 
 from app.errors import ERRORS
 from app.limits import LIMITS
+from app.orders import MOST_SEATS
 from app.seed import RUSH_BUYERS
 from load.recorded import recorded
 from load.report import read_runs
@@ -220,7 +221,8 @@ def test_the_part_that_the_page_links_to_is_there():
 def test_the_readme_can_be_read_in_five_minutes():
     lines = Path("README.md").read_text().splitlines()
     without_tables = [line for line in lines if not line.startswith("|")]
-    assert len(" ".join(without_tables).split()) <= 1300
+    assert len(" ".join(without_tables).split()) <= 1600
+    assert len(lines) <= 211  # version 1.1 had 186, and version 2.0 may add 25 (entry 90)
 
 
 def claim(number):
@@ -260,6 +262,34 @@ def test_the_numbers_of_the_claims():
     [(times, minutes)] = result("deploys.txt", r"was asked (\d+) times, over ([\d.]+) minutes")
     [named] = result("deploys.txt", r"In the whole file (\d+) answers name this commit")
     assert f"asked {times} times in {minutes} minutes, {named} answers named it |" in claim(6)
+
+
+def test_several_seats_in_the_readme():
+    names = (
+        "1: each seat in a transaction of its own",
+        "2: one transaction, in the order of the request",
+        r"3: one transaction, the smallest number first \(the service\)",
+    )
+    ways = [part("race_orders.txt", f"Way {name}$", "$")[1] for name in names]
+    alone, as_asked, smallest_first = [way("Right races") for way in ways]
+    assert alone == as_asked == "0 of 100"
+    says = f"two ends: {smallest_first} races right. Two simpler ways: {alone} each |"
+    assert says in claim(7)
+    assert f"{smallest_first} races were right ([race_orders.txt]" in README
+
+    only_a_part = ways[0]("Races in which a buyer had only a part")
+    assert f"for each seat, both got only a part in {only_a_part} of 100 races." in README
+    errors = ways[1]("Races with an error")
+    assert f"each waited for the other in {errors} of 100 races." in README
+
+
+def test_the_readme_names_the_right_limit_and_the_right_test():
+    assert f"up to {MOST_SEATS} seats in one order, all of them or none." in README
+    assert f"has at most {MOST_SEATS} seats, all of one evening" in README
+    assert "`test_the_smallest_number_is_locked_first` in [tests/test_orders.py]" in claim(7)
+    assert (
+        "def test_the_smallest_number_is_locked_first(" in Path("tests/test_orders.py").read_text()
+    )
 
 
 def test_the_rush_in_the_readme():
