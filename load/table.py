@@ -81,7 +81,6 @@ def table() -> str:
             speed_row(change, test, *pair(one_seat, script, *versions))
             for change, versions in ((version_2, ("before", "now")), (order, ("now", "order")))
             for test, script in (("The rush", "rush"), ("The sale", "sale"))
-            if one_seat  # the runs of entry 88
         ),
         speed_row(pool, "The rush", *pair(connections, "rush", "A", "B")),
         speed_row(pool, "The sale", *pair(connections, "sale", "A", "B")),

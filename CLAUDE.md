@@ -22,9 +22,9 @@ live service are still version 1.1. Until then:
   1.1, and only then the service. All steps are in the runbook.
 - Whoever goes back from `orders` to main in this folder needs `docker compose down --volumes`
   first. The old code does not start with the newer tables.
-- `app/` is frozen: version 2.0 gets exactly the one of `42dc292` (entry 91). The speed in the README was
-  measured with the `app/` of version 1.0. Three versions of buying one seat are measured when
-  Vaibhav writes "quiet" (`./load/run.sh all`, entry 88).
+- `app/` is frozen: version 2.0 gets exactly the one of `42dc292` (entry 91). Its speed is measured,
+  for one seat (entry 92): no clear difference by the older address. As an order faster in the rush
+  and slower in the sale. The older rows in the README belong to version 1.0.
 
 **Version 1.0 and 1.1.** All stages, 0 to 7, are done and live. Version 1.0 has the tag v1.0 (entry
 77). Since 27 December 2026 the service is live at https://seat-rush.onrender.com. Buyers can make

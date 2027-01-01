@@ -19,10 +19,10 @@ about a minute to wake up.
 
 | # | Claim | The number | The proof |
 |---|---|---|---|
-| 1 | A seat is never sold twice | 49,520 bookings in 74 load runs, 0 seats sold twice | A rule in the database: `test_second_booking_of_a_seat_is_refused` in [tests/test_tables.py](tests/test_tables.py). The runs: [docs/load.md](docs/load.md) |
+| 1 | A seat is never sold twice | 72,650 bookings in 92 load runs, 0 seats sold twice | A rule in the database: `test_second_booking_of_a_seat_is_refused` in [tests/test_tables.py](tests/test_tables.py). The runs: [docs/load.md](docs/load.md) |
 | 2 | When many want one seat at the same moment, exactly one gets it | 200 buyers: 100 of 100 races, and 50 of 50 runs through the real service | [race_fixes.txt](results/race_fixes.txt), [big_runs.txt](results/big_runs.txt) |
 | 3 | A request that is sent twice books once | 5 equal requests at the same moment: 1 payment, 1 booking | `test_same_key_at_the_same_moment` in [tests/test_booking.py](tests/test_booking.py) |
-| 4 | The effect of each change on the speed is shown, also when it is bad | from 77.8 times as many requests to 10.5 percent fewer | [The table below](#what-each-change-did-to-the-speed), made by a script |
+| 4 | The effect of each change on the speed is shown, also when it is bad | from 77.8 times as many requests to 12.9 percent fewer | [The table below](#what-each-change-did-to-the-speed), made by a script |
 | 5 | The service stays correct when Redis is down | Redis stopped in the middle of a sale: 2,500 of 2,500 bookings, 0 errors | [limits.txt](results/limits.txt) |
 | 6 | A commit with a failing test does not go live | tried once, on one day: asked 43 times in 21.0 minutes, 0 answers named it | [deploys.txt](results/deploys.txt), and [how a commit goes live](#how-a-commit-goes-live) |
 | 7 | Of several seats a buyer gets all or none | 2 buyers want the same 3 seats from two ends: 100 of 100 races right. Two simpler ways: 0 of 100 each | [race_orders.txt](results/race_orders.txt), and `test_the_smallest_number_is_locked_first` in [tests/test_orders.py](tests/test_orders.py) |
@@ -112,22 +112,26 @@ confirm. **Browsing** only loads the map.
 | The log, the time limits and all later parts | The rush | 744.0 per second | 667.0 per second | slower: 10.4 percent fewer |
 | The log, the time limits and all later parts | The sale | 1,018.7 per second | 929.5 per second | no clear difference (8.8 percent fewer) |
 | The log, the time limits and all later parts | Browsing | 4,848.9 per second | 4,708.4 per second | no clear difference (2.9 percent fewer) |
+| Version 2.0, for a single hold by the older address | The rush | 654.3 per second | 655.8 per second | no clear difference (0.2 percent more) |
+| Version 2.0, for a single hold by the older address | The sale | 927.0 per second | 924.4 per second | no clear difference (0.3 percent fewer) |
+| An order with one seat, and not a single hold | The rush | 655.8 per second | 763.4 per second | 1.1 times as many |
+| An order with one seat, and not a single hold | The sale | 924.4 per second | 805.6 per second | slower: 12.9 percent fewer |
 | 15 kept database connections, not 5 and up to 10 extra | The rush | 824.7 per second | 836.6 per second | no clear difference (1.4 percent more) |
 | 15 kept database connections, not 5 and up to 10 extra | The sale | 168.7 per second | 161.3 per second | no clear difference (4.3 percent fewer) |
 | 15 kept database connections, not 5 and up to 10 extra | Browsing | 69.4 per second | 64.0 per second | no clear difference (7.8 percent fewer) |
 
-All 74 load runs together had 2,282,339 requests and 49,520 bookings, with no wrong answer and no
+All 92 load runs together had 2,521,469 requests and 72,650 bookings, with no wrong answer and no
 seat sold twice.
 
 <!-- The end of what load/table.py makes. -->
 
-All of it was measured with version 1.0 or an earlier one, and by the older addresses for one seat.
-The page now buys through orders, and their speed was not measured. Compare only the two numbers of
-one row. "No clear difference" means less than 10 percent, or not in all three rounds. The later
-parts are also `/metrics` and the rush. With them the service was slower in all nine pairs.
-
-Everything ran on one laptop, with a hall of 5,000 seats. The live server is much slower, and with
-200 seats the copy helps less. The method and all runs: [docs/load.md](docs/load.md).
+The rows with version 2.0 and with an order are new, all others are version 1.0 or older. The page
+buys with orders. With one seat an order is faster in the rush, where nearly everybody is refused,
+and slower in the sale. Why, and the speed with more seats, was not measured. Compare only the two
+numbers of one row. "No clear difference" means less than 10 percent, or not in all three rounds.
+The later parts are also `/metrics` and the rush: slower in all nine pairs. Everything ran on one
+laptop, with a hall of 5,000 seats. The live server is much slower, and with 200 seats the copy
+helps less. The method and all runs: [docs/load.md](docs/load.md).
 
 ## The rush on a tenth of a processor
 
@@ -159,10 +163,9 @@ Work happens on a branch. Main only moves to a commit that was green there. Then
 and all tests, the page, and the walk in a real Chrome. When all are green, the page and the service
 go live by themselves.
 
-**One file is different:** [render.yaml](render.yaml), with the settings of the server. Until 31
-December 2026 a change of it was deployed at once and did not wait for CI. Since then Auto Sync is
-off in Render, and such a change needs green CI and then a click by hand. Nobody has tried such a
-change since.
+**One file is different:** [render.yaml](render.yaml), the settings of the server. Until 31 December
+2026 a change of it was deployed at once and did not wait for CI. Since then Auto Sync is off, and
+such a change needs green CI and then a click by hand. Nobody has tried it since.
 
 ## Run it and its tests
 
@@ -170,9 +173,9 @@ You need Docker, and the ports 8020, 8010, 5434 and 6380 free.
 
     docker compose up
 
-The page is then at <http://127.0.0.1:8020>, and all addresses of the service are at
-<http://127.0.0.1:8010/docs>. `docker compose down` stops everything. The tests of the
-service, those of the page, and the walk in Chrome (on a Mac, while `docker compose up` runs):
+The page is then at <http://127.0.0.1:8020>, and the addresses of the service are at
+<http://127.0.0.1:8010/docs>. `docker compose down` stops everything. The tests of the service, of
+the page, and the walk in Chrome (on a Mac, while the service runs):
 
     docker compose run --rm test
     docker compose run --rm web-test
@@ -203,8 +206,6 @@ service, those of the page, and the walk in Chrome (on a Mac, while `docker comp
 ## Read more
 
 - [docs/decisions.md](docs/decisions.md): every decision, with its date and reason
-- [docs/load.md](docs/load.md): the measurements, and every run
+- [docs/load.md](docs/load.md): all measurements. [SPEC.md](SPEC.md): the plan, with its changes
 - [docs/testing.md](docs/testing.md): the tests. [docs/api.md](docs/api.md): all addresses
-- [docs/safety.md](docs/safety.md), [docs/runbook.md](docs/runbook.md): what is protected, and what
-  to do when something breaks
-- [SPEC.md](SPEC.md): the plan, with its changes
+- [docs/safety.md](docs/safety.md): what is protected. [docs/runbook.md](docs/runbook.md): repairs

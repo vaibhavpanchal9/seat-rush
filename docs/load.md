@@ -35,9 +35,9 @@ Their work is fixed in [load/work.json](../load/work.json).
 | [login.js](../load/login.js) | 50 buyers log in for 30 seconds, again and again |
 | [greedy.js](../load/greedy.js) | One buyer with 50 connections never waits, beside 20 normal buyers |
 
-The big hall has 5,000 seats and exists only for these runs. In all series of this list a buyer
-holds one seat by the older address, `POST /seats/{id}/hold`. With `ORDERS=yes` every hold is an
-order with one seat.
+The big hall has 5,000 seats and exists only for these runs. A buyer holds one seat by the older
+address, `POST /seats/{id}/hold`. Only the version `order` of the last series is different: with
+`ORDERS=yes` every hold is an order with one seat, `PUT /orders/{number}`.
 
 ## The series
 
@@ -47,15 +47,19 @@ order with one seat.
 | A copy of the seat map: none, in Redis, in memory | 18 | [seat_map.txt](../results/seat_map.txt) | [results/seat_map](../results/seat_map) | 28, 29 |
 | The limits: a greedy client, their price, and Redis that goes away | 17 | [limits.txt](../results/limits.txt) | [results/limits](../results/limits) | 30 to 32 |
 | The service before and after its log, its time limits and all later parts | 18 | [stages.txt](../results/stages.txt) | [results/stages](../results/stages) | 70, 71 |
+| One seat with version 1.0, with version 2.0, and as an order | 18 | [one_seat.txt](../results/one_seat.txt) | [results/one_seat](../results/one_seat) | 88, 91, 92 |
 
 **Stage 4** was the part of the plan in which the service got its speed and its limits: the kept
-connections, the copy of the seat map, and the counting in Redis. The last series compares the end
+connections, the copy of the seat map, and the counting in Redis. The fourth series compares the end
 of it with the finished service. In between came the log, the time limits for Postgres, one shape
 for errors, `/metrics`, letting go, my bookings and the rush.
 
-**All of this is version 1.0 or older.** Version 1.1 changed only the page. Version 2.0 changed
-`app/`, and its page buys with orders. Its speed was not measured yet. The rule for these runs is
-entry 88.
+**The last series is version 2.0,** and the four before it are version 1.0 or older. Version 1.1
+changed only the page. For a single hold by the older address version 2.0 made no clear difference.
+An order with one seat had more requests per second than a single hold in the rush, and fewer in the
+sale. In the rush 13,930 of 14,000 holds are refused, in the sale half of them. Why an order is
+faster there and slower here was not measured. An order with two to six seats was not measured
+either.
 
 The table in the [README](../README.md#what-each-change-did-to-the-speed) is made from these files
 by [load/table.py](../load/table.py). How to read it:
@@ -64,8 +68,11 @@ by [load/table.py](../load/table.py). How to read it:
 - The gain of the copy is the best case. The big hall has 5,000 seats, and everybody asked for the
   same map.
 - What held the speed back was the one Python process of the service, and not Postgres.
-- In the last series the laptop was not always quiet. In four of the 18 runs the other programs used
+- In the fourth series the laptop was not always quiet. In four of the 18 runs the other programs used
   more than half a processor. Those runs count, and entry 71 names them.
+- In the last series the laptop was loud in one run: with `order` in the rush of round 1 the other
+  programs used 0.90 processors. And `now` in the rush of round 1 waited about 80 minutes for a
+  quiet laptop after its warm-up. Both count (entry 92).
 
 **Redis goes away.** In the middle of a sale Redis was stopped once and paused once, so that it
 hangs. Both times all 2,500 bookings were there, with 0 errors and a green checking script.

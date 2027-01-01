@@ -232,7 +232,9 @@ def claim(number):
 
 def test_the_numbers_of_the_claims():
     runs = [
-        run for name in ("connections", "seat_map", "limits", "stages") for run in read_runs(name)
+        run
+        for name in ("connections", "seat_map", "limits", "stages", "one_seat")
+        for run in read_runs(name)
     ]
     bookings = sum(run["bookings"] for run in runs)
     twice = sum(run["check"]["a seat sold twice"] for run in runs)
@@ -322,6 +324,8 @@ def test_the_table_begins_with_the_biggest_effect():
         "A copy of the seat map for one second",
         "Limits",
         "The log, the time limits and all later parts",
+        "Version 2.0, for a single hold by the older address",
+        "An order with one seat, and not a single hold",
         "15 kept database connections, not 5 and up to 10 extra",
     ]
     assert "77.8 times" in rows[0][-1]
@@ -366,11 +370,15 @@ def test_the_number_of_runs_of_each_series():
         ("seat_map", "seat_map"),
         ("limits", "limits"),
         ("stages", "stages"),
+        ("one_seat", "one_seat"),
     ]:
         assert re.search(rf"\| {len(read_runs(name))} \|[^|]*\| \[results/{folder}\]", LOAD)
     busy = [run for run in read_runs("stages") if run["other_programs_used"] > 0.5]
     assert len(busy) == 4
     assert "In four of the 18 runs the other programs used" in LOAD
+    [loud] = [run for run in read_runs("one_seat") if run["other_programs_used"] > 0.5]
+    assert (loud["script"], loud["round"], loud["version"]) == ("rush", 1, "order")
+    assert f"round 1 the other programs used {loud['other_programs_used']:.2f} processors" in LOAD
     drill = [run for run in read_runs("limits") if run["version"] in ("S", "P")]
     assert [(run["bookings"], run["wrong_answers"]) for run in drill] == [(2500, 0)] * 2
     assert "Both times all 2,500 bookings were there, with 0 errors" in LOAD

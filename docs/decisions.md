@@ -2829,3 +2829,53 @@ first rests for 15 minutes. Then `before` runs once in the rush, with the usual 
 This trial does not count. If it has less than 550 requests per second, the Mac rests 10 more
 minutes and the trial is repeated, at most three trials in all. If the third one is still slower,
 the 18 runs begin anyway, and the report says so. The results say how fast each trial was.
+
+## 92. The speed with version 2.0: the result (1 January 2027)
+
+The rule is in the entries 88 and 91. All 18 runs are valid, and none was repeated. The report is
+[one_seat.txt](../results/one_seat.txt).
+
+**The check before.** One trial of `before` in the rush was enough: 653 requests per second, and the
+limit was 550. The charger was out during this trial. The script refused to begin the 18 runs on
+battery, and they began when the charger was back.
+
+**Requests per second in the three rounds**
+
+| Script | Version | Round 1 | Round 2 | Round 3 | Middle run |
+|---|---|---|---|---|---|
+| Rush | `before` | 653.4 | 662.1 | 654.3 | 654.3 |
+| Rush | `now` | 659.4 | 654.5 | 655.8 | 655.8 |
+| Rush | `order` | 707.9 | 765.4 | 763.4 | 763.4 |
+| Sale | `before` | 923.4 | 927.0 | 931.5 | 927.0 |
+| Sale | `now` | 927.9 | 924.4 | 923.1 | 924.4 |
+| Sale | `order` | 807.1 | 805.6 | 805.3 | 805.6 |
+
+**What the rule says**
+
+1. Buying one seat by the older address did not get slower with version 2.0. There is no clear
+   difference: 0.2 percent more in the rush, and 0.3 percent fewer in the sale.
+2. An order with one seat, compared with a single hold, is faster in the rush (16.4 percent more) and
+   slower in the sale (12.9 percent fewer). Both are clear differences.
+3. An order is in no round 25 percent slower. So nothing in `app/` changes.
+
+**Why it goes both ways was not measured.** What we know is the difference between the scripts. In
+the rush 13,930 of 14,000 holds are refused, in the sale half of them. So the rush shows mostly the
+price of a "no", and the sale more of the price of a "yes".
+
+**Two runs were not like the others.** Both count, as the rule says.
+
+- `order` in the rush of round 1: the other programs used 0.90 processors during the run. It is the
+  slowest of its three, so it does not help the order.
+- `now` in the rush of round 1: the Mac was too busy 157 times, because a browser was open. So almost
+  80 minutes lay between the warm-up and the run, and not one. Its number is close to the two others.
+
+During the long wait the program that keeps the Mac awake was changed, so that the screen could go
+dark. Nothing of the method was changed.
+
+**What changed in the documents.** The README has four new rows, made by `load/table.py`, and the
+sentence below the table is new. The biggest loss in claim 4 is now 12.9 percent and no longer 10.5.
+To stay within 211 lines, some sentences of the README became shorter. `docs/load.md` has the new
+series.
+
+**What this does not show.** An order with two to six seats, which part costs how much, and the live
+service.
