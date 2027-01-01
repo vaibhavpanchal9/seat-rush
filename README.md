@@ -7,8 +7,9 @@ pretended. The service and its database are real.
 
 Built with Python 3.12, FastAPI, PostgreSQL 16, Redis, React, TypeScript, Docker, GitHub Actions.
 
-**Try it: <https://vaibhavpanchal9.github.io/seat-rush/>.** Click "Start the rush". The free server
-sleeps after 15 quiet minutes and needs about a minute to wake up.
+**Try it: <https://vaibhavpanchal9.github.io/seat-rush/>.** Click "Start the rush", or
+choose some seats and book them as a guest. The free server sleeps after 15 quiet minutes and needs
+about a minute to wake up.
 
 ![50 pretend buyers want one seat. Buyer 6 had it after 1,001 ms, and 49 were told no. The last answer came after 1,708 ms.](docs/rush.png)
 
