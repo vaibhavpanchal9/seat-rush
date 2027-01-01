@@ -2777,5 +2777,15 @@ that they start and that a run is valid. All six were valid. Their speed says no
 busy, and it was hot after an hour of other trials. Version 1.0 had less than half of the requests
 per second in the rush that it had in entry 71.
 
+**An old test can be red by chance.** `test_connection_that_postgres_has_closed_does_not_hurt` was
+red once in a fresh copy and green in the run before. The service tests a connection before it uses
+it. If Postgres closes the connection in the very same moment, this test of SQLAlchemy ends with an
+error that it does not understand, and the request gets a 500. Tried by hand with the code of
+`app/db.py`: 5 errors in 6,400 tries directly after the closing, and none in 6,400 tries one
+millisecond later, in 6,400 after five, and in 2,000 after a hundred. No seat is touched by then.
+Neon closes connections that were quiet for five minutes, so a visitor will hardly ever meet this.
+It is as old as the first reading of the tables. `app/` is frozen, and the test is unchanged until
+Vaibhav has decided.
+
 **What is open:** the speed (entry 88), a look of somebody else at the README, and going live (entry
 89). The picture is the one of version 1.1. A new one comes after going live.
