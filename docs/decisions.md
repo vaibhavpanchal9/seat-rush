@@ -2590,3 +2590,60 @@ one run.
   seconds.
 - The speed of `app/` was not measured again. Safari, Firefox, an iPhone and a real screen reader
   were not tried.
+
+## 88. The speed with version 2.0: the rule (1 January 2027)
+
+This is written and committed before any run of these three versions, also before a trial.
+
+**The questions.** The page now buys only through orders, also a single seat. The numbers in the
+README come from the addresses for one seat and from the `app/` of version 1.0. So:
+
+1. Did buying one seat through the old address get slower with version 2.0?
+2. What does an order with one seat cost, compared with a single hold?
+
+**The three versions**
+
+| Name | The service | A buyer holds a seat with |
+|---|---|---|
+| `before` | `c72efca`, version 1.0. Version 1.1 has the same `app/` | `POST /seats/{id}/hold` |
+| `now` | `8a09c3d`, version 2.0 | `POST /seats/{id}/hold` |
+| `order` | `8a09c3d`, version 2.0 | `PUT /orders/{number}` with one seat, and the buyer makes the number |
+
+Each image is built from the files of its commit. All three run with `LIMITS=high`, so every hold
+and every confirmation is counted in Redis, and nobody is refused.
+
+**The method** is the one of entry 70: a fresh service, the same rows, a warm-up, 60 seconds of
+pause, a quiet Mac, the charger in, Low Power Mode off. The scripts are the rush and the sale.
+Browsing is left out, because the code that reads the map is the same. Three rounds of each, 18
+runs: before, now, order in round 1, now, order, before in round 2, order, before, now in round 3.
+So every version goes first once. No run is repeated. A run that is not valid is kept, and
+everything stops. The files go to `results/one_seat/`, and the report to `results/one_seat.txt`.
+
+**Each version gets its own tables.** The service of version 1.0 does not start with the tables of
+version 2.0. So before every run, for all three versions, the tables of the test database are thrown
+away, and the code of that version makes them anew. The checking script of that version looks at them
+after the run: 11 rules for version 1.0, and 15 for version 2.0.
+
+**One new check.** A run is also not valid if it did not buy in its own way. With `order` every
+booking must belong to an order, and with the two others none.
+
+**The rule** is the one of entry 24. There is a clear difference only if one version has more
+requests per second in all three rounds, and its middle run has at least 110 percent of the other
+middle run. Less is "no clear difference". It is asked twice: `now` against `before`, and `order`
+against `now`. The README shows both answers, also if they are bad.
+
+- If `order` has more than 25 percent fewer requests per second than `now` in all three rounds of a
+  script, we look for the reason, and Vaibhav hears of it before the README is written.
+- Otherwise nothing in `app/` changes.
+
+**From now on `app/` is frozen.** Version 2.0 gets exactly the `app/` of `8a09c3d`.
+
+**If nothing is measured.** Vaibhav can also say "skip". Then the README says plainly that the speed
+was measured with version 1.0 and with the old addresses.
+
+**What we know already.** The reviewer tried it roughly in a sandbox, and an order was not slower
+there. This is no result, and no other document names it.
+
+**What this will not show.** An order with two to six seats. Which part costs how much. The live
+service with its tenth of a processor. And an order sends a few more bytes than a hold: its number,
+and the list with the seat. That belongs to its price.
