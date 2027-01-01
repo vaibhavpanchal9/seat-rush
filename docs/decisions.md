@@ -2591,6 +2591,64 @@ one run.
 - The speed of `app/` was not measured again. Safari, Firefox, an iPhone and a real screen reader
   were not tried.
 
+## 87. The bar script was red although the page was right (1 January 2027)
+
+Render waits for the walk. So the walk must never be red without a reason. The reviewer ran
+`walk/bar.mjs` 8 times on a slow computer with two processors, and 6 runs were red. Four times it
+was cause a, once cause b, and once Chrome was gone.
+
+**The causes, and what was done**
+
+- **a. Measured too early.** The state after "Log out" waited for the words " free again.". A held
+  order has them already, in its hidden sentence "After that they are free again.". So the bar could
+  be measured before the answer to the `DELETE` was there. Now it waits for "You are logged out.".
+  And the script checks it for every state: the words of a state may not be there before its last
+  step. If they are, it is red every time and not only sometimes.
+- **b. The clock ran past a sentence.** "No answer. After this time" stands there only for the last
+  seconds of a hold. The script moved the clock although an answer was still on its way. Now the
+  page itself keeps a list of its requests without an answer, and the clock moves only when this
+  list is empty. It moves by one second at a time, also when a state needs two minutes.
+- **c. The clock could not be stopped in time.** The reviewer did not see this one. The script
+  started the clock of the page and stopped it one second later. On a busy computer more than a
+  second had passed already, and a clock cannot be stopped in the past. Now it starts an hour
+  earlier.
+- **Chrome was gone.** I saw this once too, and I do not know why. `walk/run.sh` now says it if
+  Chrome has ended by itself, and shows its last words. CI starts Chrome in another way, so there
+  nothing changed.
+
+**Other places of these two kinds**
+
+- The new check found one more state of kind a: with a guest the words "Go on as a guest" are there
+  from the first seat on, and not only from the sixth one. It was harmless, because a click shows at
+  once. Now the script waits for the name of the last seat.
+- In the walk the sentence "No answer yet" stood there for only two seconds. Now the second answer
+  waits until the sentence was seen.
+- In the walk "the rush that comes too early" had to come within ten seconds after the first one.
+  Now it comes at once, and the counting comes after it.
+- `walk/look.mjs` gave a seat 700 ms to move above the bar. Now a busy computer gets up to five
+  seconds more.
+
+**The trial,** by hand and without a file. Ten runs of `./walk/run.sh bar`, five at the same time,
+while ten other programs computed without a pause. This Mac has ten processors, and the average
+number of programs that wanted one was between 27 and 117.
+
+| Script | Red | Why |
+|---|---|---|
+| The old one | 7 of 10 | all 7 by cause c |
+| The new one | 0 of 10 | |
+
+Before that the old script had run five times alone beside 16 such programs. One run was red,
+because Chrome was gone. The new script met more other work than the old one, because tests ran at
+the same time.
+
+**The causes a and b did not come by themselves here,** so I made them come. In copies with every
+answer 300 ms later the old script was red by cause b at "look at your bookings.", so this state had
+the fault too. The new one was green. And with the old words of cause a in the new script, its check
+was red at all five states that had them.
+
+**What this does not show.** That the walk can never be red by chance. Ten runs on one Mac are few,
+only the bar was tried on a busy computer, and every step still has a time limit of 15 seconds.
+
 ## 88. The speed with version 2.0: the rule (1 January 2027)
 
 This is written and committed before any run of these three versions, also before a trial.

@@ -4,8 +4,15 @@
 // same with the six widest names, because every six seats must fit, and with one seat.
 //
 // The service is made up here, and the clock of the page stands still until a state needs time. So
-// nobody waits, no limit is met, and every run measures the same. The walk runs this. Alone, on
-// this Mac, with every number:   ./walk/run.sh bar
+// nobody waits, no limit is met, and every run measures the same, also on a slow computer. For that
+// it keeps two rules (entry 87):
+//
+// - The clock moves only when every answer has arrived. Otherwise it could run past a sentence that
+//   stands there only for some seconds.
+// - The words that belong to a state may not be there before its last step. Otherwise the bar could
+//   be measured before that step has done anything.
+//
+// The walk runs this. Alone, on this Mac, with every number:   ./walk/run.sh bar
 
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
@@ -92,6 +99,31 @@ function replyTo(service, method, path) {
 
 // --- One visitor --------------------------------------------------------------------------------
 
+// Runs inside the page, before its own code. It keeps a list of the requests without an answer, and
+// of the answers that are still being read. What the page does with an answer happens at once after
+// that, so if the list is empty, the screen is finished.
+function keepList() {
+  const waiting = new Set()
+  const during = async (request, work) => {
+    waiting.add(request)
+    try {
+      return await work()
+    } finally {
+      waiting.delete(request)
+    }
+  }
+  const real = window.fetch
+  window.fetch = async (url, options = {}) => {
+    const path = new URL(url, location.href).pathname
+    const request = () => ({ method: options.method ?? 'GET', path }) // a new one each time
+    const answer = await during(request(), () => real(url, options))
+    const read = answer.json.bind(answer)
+    answer.json = () => during(request(), read)
+    return answer
+  }
+  window.withoutAnswer = () => [...waiting]
+}
+
 async function visitor(chrome, login) {
   const viewport = { width: 360, height: 740 }
   const context = await chrome.newContext({ isMobile: true, hasTouch: true, viewport })
@@ -106,23 +138,53 @@ async function visitor(chrome, login) {
     const headers = { 'access-control-allow-origin': '*' }
     await route.fulfill({ status: 200, headers, ...reply }).catch(() => {}) // the page gave it up
   })
-  await page.clock.install({ time: NOW })
-  await page.clock.pauseAt(NOW + 1000)
+  await page.addInitScript(keepList)
+  // The clock runs between these two lines. On a busy computer that can take more than a second, and
+  // it cannot be stopped in the past. So it starts an hour earlier.
+  await page.clock.install({ time: NOW - 3_600_000 })
+  await page.clock.pauseAt(NOW)
   if (login) {
     const kept = JSON.stringify({ token: 'made up', name: 'asha', guest: false })
     await page.addInitScript((kept) => sessionStorage.setItem('seat-rush', kept), kept)
   }
   await page.goto(PAGE)
   const words = async () => (await page.locator('.now').textContent()).replaceAll('\u00a0', ' ')
-  const push = (one) => one.evaluate((button) => button.click())
+  // Until every answer is there, except for those that never come.
+  async function quiet() {
+    for (let n = 0; n < 3000; n += 1) {
+      const waiting = await page.evaluate(() => window.withoutAnswer())
+      if (waiting.every((one) => replyTo(service, one.method, one.path) === NEVER)) return
+      await page.waitForTimeout(5)
+    }
+    throw new Error(`an answer never arrived. There is: "${await words()}"`)
+  }
+  async function seconds(count) {
+    for (let n = 0; n < count; n += 1) {
+      await quiet()
+      await page.clock.runFor(1000)
+    }
+  }
+  async function step(work) {
+    await quiet()
+    visit.before = await words()
+    await work()
+  }
+  const push = (one) => step(() => one.evaluate((button) => button.click()))
   const visit = {
     page,
-    service,
     words,
+    before: '', // the words before the last step
     shown: WEDNESDAY, // the evening on the map
     own: WEDNESDAY, // the evening of the seats
-    offline: () => context.setOffline(true),
-    later: (seconds) => page.clock.runFor(seconds * 1000),
+    async answers(change) {
+      await quiet() // an answer that is on its way is still the old one
+      Object.assign(service, change)
+    },
+    async offline() {
+      await context.setOffline(true)
+      while (await page.evaluate(() => navigator.onLine)) await page.waitForTimeout(5)
+    },
+    later: (count) => step(() => seconds(count)),
     async evening(id) {
       await push(page.locator('.evening input').nth(id - 1))
       await page.locator(`.hall [data-id="${idOf('A 1', id)}"]`).waitFor()
@@ -138,8 +200,9 @@ async function visitor(chrome, login) {
     // The clock moves only as long as these words are not there.
     async until(sentence) {
       for (let n = 0; n < 400; n += 1) {
+        await quiet()
         if ((await words()).includes(sentence)) return
-        await (n < 20 ? page.waitForTimeout(5) : page.clock.runFor(1000))
+        await seconds(1)
       }
       throw new Error(`"${sentence}" never came. There is: "${await words()}"`)
     },
@@ -162,17 +225,18 @@ const later = (seconds) => (visit) => visit.later(seconds)
 const offline = (visit) => visit.offline()
 // The evening on Monday begins, and the service does not sell it any more.
 const begins = async (visit) => {
-  visit.service.evenings = { json: evenings.slice(1) }
+  await visit.answers({ evenings: { json: evenings.slice(1) } })
   await visit.later(31)
 }
-const answers = (change) => (visit) => void Object.assign(visit.service, change)
+const answers = (change) => (visit) => visit.answers(change)
 
 const GUEST = false
 const LOGIN = true
 const NO_ANSWER = 'No answer yet. The page asks again by itself.'
 const OFFLINE = 'This device is offline. The page asks again by itself.'
 
-// seats: six of them, or one. The words are the part of a sentence that is the same for both.
+// seats: six of them, or one. The words are the part of a sentence that is the same for both, and
+// that is not there before the last step.
 function statesOf(seats) {
   const [first, last] = [seats[0], seats.at(-1)]
   const hold = seats.length === 1 ? 'Hold this seat' : 'Hold 6 seats'
@@ -193,7 +257,7 @@ function statesOf(seats) {
         return and(chosen, answers(change), ...before, push(button))
       }
       return [
-        [who, button, chosen],
+        [who, who === GUEST ? last : hold, chosen],
         [who, 'B 3 is booked. Please choose a free seat.', and(chosen, click('B 3'))],
         [who, 'Somebody else holds B 4.', and(chosen, click('B 4'))],
         ...(seats.length === 6 ? [[who, 'An order has at most 6 seats.', and(chosen, other)]] : []),
@@ -239,7 +303,7 @@ function statesOf(seats) {
     [LOGIN, `${last} go. `, and(held, push('Let go'))],
     [LOGIN, `Your two minutes are over. ${first}`, and(held, later(121))],
     [LOGIN, ' not booked.', and(held, later(20), answers({ confirm: SILENT }), push('Confirm'))],
-    [LOGIN, ' free again.', and(held, push('Log out'))],
+    [LOGIN, 'You are logged out.', and(held, push('Log out'))],
     [LOGIN, ' within two minutes.', and(held, answers({ letGo: SILENT }), push('Log out'))],
     [LOGIN, 'look at your bookings.', confirmed({ confirm: SILENT, bookings: LOGIN_ENDED })],
     [LOGIN, 'This order is', asked(no(409, 'already_paid', 'This order is booked already.'))],
@@ -333,6 +397,9 @@ export async function bar(chrome, { sets = Object.keys(SEATS), all = false } = {
     const visit = await visitor(chrome, who)
     await steps(visit)
     await visit.until(sentence)
+    if (visit.before.includes(sentence)) {
+      broken.push(`${set}: "${sentence}" was there before the last step: "${visit.before}"`)
+    }
     const hasSeats = (await visit.page.locator('.which').count()) > 0
     const shares = SIZES.map(() => 0)
     for (const elsewhere of hasSeats ? [false, true] : [false]) {

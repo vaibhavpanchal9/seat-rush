@@ -16,7 +16,7 @@ and what is tried by hand. "Entry" means an entry in the [log](decisions.md).
 | The page | A pretended browser, a pretended service and a pretended clock | [web/src](../web/src) |
 | The page and the service together | A walk in a real Chrome: several seats with one ticket, somebody who is faster with one of four, an answer that gets lost, sign up, log in, the keyboard alone, the rush, a sleeping service, and two phone sizes | [walk/walk.mjs](../walk/walk.mjs) |
 | How the page looks | The rules of entry 78, measured in the same walk at four sizes of a phone, two of a phone held sideways, and 1470 x 830: the chosen seat, the marks, the margins, the evenings, the bar, the rush box | [walk/look.mjs](../walk/look.mjs) |
-| The bar on a small screen | Rule h of entry 85: 194 states at six sizes, with a made-up service and a clock that the script moves. Alone: `./walk/run.sh bar` | [walk/bar.mjs](../walk/bar.mjs) |
+| The bar on a small screen | Rule h of entry 85: 194 states at six sizes, with a made-up service and a clock that the script moves, but only when every answer is there (entry 87). Alone: `./walk/run.sh bar` | [walk/bar.mjs](../walk/bar.mjs) |
 | The live image | CI starts it and asks `/health` and `/shows` | [ci.yml](../.github/workflows/ci.yml) |
 | The numbers in the documents | Tests compare the README, [load.md](load.md), [api.md](api.md) and this file with the result files and the code | [tests/test_readme.py](../tests/test_readme.py) |
 
@@ -90,6 +90,8 @@ A test that cannot fail shows nothing.
   tried once too. This was one commit on one day.
 - **Redis is stopped and paused** in the middle of a load run ([load.md](load.md)), and Postgres was
   stopped, paused and cut off by hand (entry 42).
+- **A busy computer.** The measuring of the bar ran ten times while the processors had other work, by
+  hand. The old script was red then, although the page was right (entry 87).
 - **Broken copies.** For a new test one line of the code is broken in a copy, and the test has to
   turn red. This is done by hand while something is built, and the repository has no script for it.
 

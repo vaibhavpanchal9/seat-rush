@@ -224,13 +224,19 @@ try {
       if (one.request().method() === 'PUT') answers.push([one.url(), one.status()])
     })
     const lost = []
+    // The second answer waits until the sentence was seen. By itself it stands there for two seconds,
+    // and a busy computer can miss that.
+    let seen = () => {}
+    const wasSeen = new Promise((resolve) => (seen = resolve))
     const wire = await guest.context().newCDPSession(guest)
-    wire.on('Fetch.requestPaused', ({ requestId, request }) => {
-      const loses = request.method === 'PUT' && lost.length === 0
-      if (loses) lost.push(request.url)
-      void (loses
-        ? wire.send('Fetch.failRequest', { requestId, errorReason: 'ConnectionReset' })
-        : wire.send('Fetch.continueRequest', { requestId }))
+    wire.on('Fetch.requestPaused', async ({ requestId, request }) => {
+      if (request.method === 'PUT' && lost.length === 0) {
+        lost.push(request.url)
+        await wire.send('Fetch.failRequest', { requestId, errorReason: 'ConnectionReset' })
+        return
+      }
+      if (request.method === 'PUT') await wasSeen
+      await wire.send('Fetch.continueRequest', { requestId })
     })
     const patterns = [{ urlPattern: `${SERVICE}orders/*`, requestStage: 'Response' }]
     await wire.send('Fetch.enable', { patterns })
@@ -238,6 +244,7 @@ try {
     for (const one of three) await seat(guest, one).click()
     await button(guest, 'Hold 3 seats').click()
     await says(guest, 'No answer yet. The page asks again by itself.')
+    seen()
     await says(guest, 'Held for')
     // The same number again, and 200 means: this order is there already. A new one gets 201.
     assert.deepEqual(answers, [[lost[0], 200]])
@@ -354,16 +361,17 @@ try {
   await part('the rush, and a second one that comes too early', async () => {
     const rush = guest.locator('.rush')
     await rushOn(guest)
+    // At once, because after ten seconds it would no longer be too early.
+    const winner = await happened(guest).textContent()
+    await start(guest).click()
+    await rush.getByText(/^The last rush has just ended\./).waitFor()
+    assert.equal(await happened(guest).textContent(), winner) // it belongs to the picture
     const all = Number((await rush.getByRole('heading').textContent()).match(/^\d+/)[0])
     assert.equal(await rush.locator('.bars .bar').count(), all)
     assert.equal(await rush.locator('.bars .won').count(), 1)
     assert.equal(await rush.locator('.bars .lost').count(), all - 1)
     await rush.getByText(`All ${all} times as text`).click()
     assert.equal(await rush.getByRole('listitem').filter({ hasText: /^Buyer/ }).count(), all)
-    const winner = await happened(guest).textContent()
-    await start(guest).click()
-    await rush.getByText(/^The last rush has just ended\./).waitFor()
-    assert.equal(await happened(guest).textContent(), winner) // it belongs to the picture
   })
 
   for (const [width, height] of [[390, 844], [320, 568]]) {

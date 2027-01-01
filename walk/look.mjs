@@ -15,6 +15,12 @@ export const BAR_AT_MOST = 25 // percent of the height
 const RUSH_AT_MOST = 620 // px at 1470 px, after a rush
 const DARK = 'rgb(18, 49, 77)' // the chosen evening
 
+// Runs inside the page.
+const isAboveBar = (seat) => {
+  const bar = document.querySelector('.stays').getBoundingClientRect()
+  return seat.getBoundingClientRect().bottom <= bar.top
+}
+
 export async function look(chrome) {
   const broken = []
   const rule = (letter, size, what, value, good) => {
@@ -199,7 +205,10 @@ export async function look(chrome) {
     })
     await page.touchscreen.tap(spot.x, spot.y)
     await page.locator('.stays').waitFor()
-    await page.waitForTimeout(700) // the seat moves up
+    await page.waitForTimeout(700) // the seat moves up, and a busy computer needs longer
+    for (let n = 0; n < 50 && !(await seat.evaluate(isAboveBar)); n += 1) {
+      await page.waitForTimeout(100)
+    }
     const where = await seat.evaluate((one) => {
       const { top, bottom } = one.getBoundingClientRect()
       const bar = document.querySelector('.stays').getBoundingClientRect().top
