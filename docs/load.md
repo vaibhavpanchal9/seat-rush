@@ -35,7 +35,9 @@ Their work is fixed in [load/work.json](../load/work.json).
 | [login.js](../load/login.js) | 50 buyers log in for 30 seconds, again and again |
 | [greedy.js](../load/greedy.js) | One buyer with 50 connections never waits, beside 20 normal buyers |
 
-The big hall has 5,000 seats and exists only for these runs.
+The big hall has 5,000 seats and exists only for these runs. In all series of this list a buyer
+holds one seat by the older address, `POST /seats/{id}/hold`. With `ORDERS=yes` every hold is an
+order with one seat.
 
 ## The series
 
@@ -51,6 +53,10 @@ connections, the copy of the seat map, and the counting in Redis. The last serie
 of it with the finished service. In between came the log, the time limits for Postgres, one shape
 for errors, `/metrics`, letting go, my bookings and the rush.
 
+**All of this is version 1.0 or older.** Version 1.1 changed only the page. Version 2.0 changed
+`app/`, and its page buys with orders. Its speed was not measured yet. The rule for these runs is
+entry 88.
+
 The table in the [README](../README.md#what-each-change-did-to-the-speed) is made from these files
 by [load/table.py](../load/table.py). How to read it:
 
@@ -65,13 +71,14 @@ by [load/table.py](../load/table.py). How to read it:
 hangs. Both times all 2,500 bookings were there, with 0 errors and a green checking script.
 
 **No index is missing.** How Postgres runs the statements that matter is in
-[explain.txt](../results/explain.txt) (entry 27).
+[explain.txt](../results/explain.txt) (entry 27). The statements of an order are not in this file.
 
 ## The rush on a tenth of a processor
 
 The live server has a tenth of a processor. So the rush was tried in Docker with a tenth of a
 processor, 20 times in a row, while a visitor asked for seat maps. The rule was there first
-(entry 60): each rush within 6 seconds, each map within 3.
+(entry 60): each rush within 6 seconds, each map within 3. All of this part was measured before
+version 2.0.
 
 | Who asks if the service is healthy | Buyers | Slowest rush | Slowest map | Rule |
 |---|---|---|---|---|
@@ -101,8 +108,9 @@ say little about a bad day ([rush_live.txt](../results/rush_live.txt), entries 6
 
 ## A small check of the live service
 
-This is no load test, and its numbers do not belong to the table. Ten buyers from one laptop in
-India used the free server for a minute: [live_check.txt](../results/live_check.txt).
+This is no load test, and its numbers do not belong to the table. It was on 30 December 2026. Ten
+buyers from one laptop in India used the free server for a minute:
+[live_check.txt](../results/live_check.txt).
 
 | | Requests | Middle time | Slowest |
 |---|---|---|---|
@@ -126,5 +134,6 @@ One load run that does not count. It shows its numbers and writes no file:
   a tenth of a processor, so it is much slower.
 - Buyers who think between two clicks. Except beside the greedy client, everybody asks again as soon
   as the answer is there, so most of the waiting time is waiting in line.
+- An order with two to six seats.
 - Many shows at the same time, or two copies of the service.
 - Which part of the later work costs how much. Only all of it together was measured.

@@ -4,8 +4,9 @@ The live service is at `https://seat-rush.onrender.com`, and in Docker at `http:
 Both have the page `/docs`, where one can try every address. "Entry" means an entry in the
 [log](decisions.md).
 
-**This is the list of version 2.0, and the live service still runs version 1.1** (31 December 2026).
-Not live yet: the three addresses with `/orders`, their errors, and `order_id` in `/me/bookings`.
+**This is the list of version 2.0.** [/docs](https://seat-rush.onrender.com/docs) shows what the live
+service has right now. Version 1.1 had no addresses with `/orders`, none of their errors, and no
+`order_id` in `/me/bookings`.
 
 The free server sleeps after 15 minutes without a request. The first request after such a pause
 takes about a minute, or gets the error 502. Then ask again.

@@ -9,20 +9,22 @@ and the order of cutting (part 9). Every decision is in `docs/decisions.md`.
 
 **Version 2.0, several seats in one order, has three parts** (end of part 6 of the plan). Part 1,
 the service, is done on the branch `orders`, with its tests, its race and its documents (entries 82
-to 84). Part 2, the page, is built there too (entries 85 and 86), and Vaibhav still has to look at
-it. Nothing of it is live. Main and the live service are still version 1.1. Open is part 3, the
-README and going live. Until then:
+to 84). Part 2, the page, is done there too (entries 85 and 86). Part 3 has two halves (SPEC.md, 3.1
+to 3.8). The first one is the last work on the branch: the bar script on a busy computer (entry 87),
+the speed (entry 88), the plan for going live (entry 89), the README and the documents (entry 90).
+The second one is going live. Nothing of version 2.0 is live. Main and the live service are still
+version 1.1. Until then:
 
 - `./check-live.sh` runs only from main. The checking script of `orders` needs the new tables, and
   the live database does not have them yet.
-- In part 3 the commit `8dc5f43`, which has only the table step, goes live alone, and the rest after
-  it. Otherwise no rollback is possible (runbook).
-- GitHub Pages can bring the new page before Render has the new service. Part 3 needs a plan for
-  these minutes (entry 86).
+- Going live takes three moves of main: `8dc5f43`, then `9bd1641`, then the newest commit of
+  `orders`. Each one only when `/health` names the one before. Going back: first the page of version
+  1.1, and only then the service. All steps are in the runbook.
 - Whoever goes back from `orders` to main in this folder needs `docker compose down --volumes`
   first. The old code does not start with the newer tables.
-- `app/` has changed, and its speed was not measured again. The speed in the README was measured
-  with the `app/` of version 1.0.
+- `app/` is frozen: version 2.0 gets exactly the one of `8a09c3d`. The speed in the README was
+  measured with the `app/` of version 1.0. Three versions of buying one seat are measured when
+  Vaibhav writes "quiet" (`./load/run.sh all`, entry 88).
 
 **Version 1.0 and 1.1.** All stages, 0 to 7, are done and live. Version 1.0 has the tag v1.0 (entry
 77). Since 27 December 2026 the service is live at https://seat-rush.onrender.com. Buyers can make
@@ -114,11 +116,11 @@ Everything runs in Docker. Nothing uses the Python of the computer.
 | The same for the page, with its build and size | `docker compose run --rm web-test` |
 | The walk through the page in a real Chrome, while `docker compose up` runs | `./walk/run.sh` |
 | Only the measured rules for the look, with every number | `./walk/run.sh look` |
-| Only the bar in every state, with every number. About a minute | `./walk/run.sh bar` |
+| Only the bar in every state, with every number. About a minute. `PORT=9336` in front for a second one at the same time | `./walk/run.sh bar` |
 | The trial of the rush with a tenth of a processor. Commit first | `./load/rush_trial.sh` |
 | Only some tests | `docker compose run --rm test pytest -k health` |
 | The races and the big runs. Each writes one file into `results/`. Commit first | `./race/run.sh simple`, `fixes`, `orders` or `big` |
-| One load run that does not count. It writes no file | `./load/run.sh try rush H` |
+| One load run that does not count. It writes no file. `order` instead of `H`: orders with one seat | `./load/run.sh try rush H` |
 | How Postgres runs the statements that matter | `COMMIT=$(git rev-parse --short HEAD) docker compose run --rm race python -m load.explain > results/explain.txt` |
 | All measured load runs. Only when Vaibhav says so, with the charger in. Commit first | `./load/run.sh all` |
 | Check the tables of the service in Docker | `docker compose run --rm app python -m app.check` |
@@ -159,6 +161,7 @@ another name, and ends with `docker compose down --volumes`.
   with ten buyers, `load/live_check.py`, three rushes, `walk/live.mjs`, and one for a picture,
   `walk/picture.mjs`. They run again only when Vaibhav says so.
 - If the Mac slept, compare its clock with the clock of the database container before a test run.
-- The README has at most 1,300 words without its tables. What is longer goes into `docs/`.
+- The README has at most 1,600 words without its tables, and 211 lines. What is longer goes into
+  `docs/`.
 - Every report says what it does not show.
 - A wrong statement is corrected openly in a new log entry. Old entries are not rewritten.

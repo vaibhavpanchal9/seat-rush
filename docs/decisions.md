@@ -2745,3 +2745,37 @@ account would have to make a new one.
 **What this does not show.** No part of it was tried on the live service. That version 1.1 goes on
 working while the new tables come, and does not start with them, was tried in Docker, once, by hand
 (entry 83).
+
+## 90. The README and the documents for version 2.0 (1 January 2027)
+
+**What is new in the README:** one sentence at the top, claim 7, the part "Several seats, all or
+none", the way of today in "How one booking goes", and "An order" in "What does not work". New tests
+hold the numbers to `results/race_orders.txt`, and the limit of 6 seats to the code.
+
+**What was no longer true**
+
+- "The buyer clicks a free seat, and the `UPDATE` above holds it." The page buys through orders now.
+  The single `UPDATE` is used by the rush and by the older addresses for one seat. The README says
+  it.
+- The table of the speed said nothing about its version. It belongs to version 1.0 and before, and the page
+  of today buys in another way. The README says it.
+- The payment runs while "the seat is locked". These are several seats now.
+
+**How long it may be.** Vaibhav allows at most 25 lines more than the 186 of version 1.1. A test
+holds it at 211. The old limit of 1,300 words without tables (entry 73) was full, so it is 1,600
+now. Cut for that: the sentence that locking the row first was just as correct, which is in
+`docs/testing.md`, and some words in "Three mistakes on the way" and "Read more".
+
+**The other documents.** `docs/load.md` says that all its series belong to version 1.0 or older, and
+that the statements of an order are not in `explain.txt`. `docs/api.md` no longer says what is live,
+because that sentence would become wrong by going live. `docs/testing.md`, `docs/safety.md`,
+`docs/runbook.md`, `SPEC.md` and `CLAUDE.md` are up to date.
+
+**The speed is not measured yet.** The script for entry 88 is ready. After that rule was committed,
+each of the three versions ran once in the rush and once in the sale, with short pauses, only to see
+that they start and that a run is valid. All six were valid. Their speed says nothing: the Mac was
+busy, and it was hot after an hour of other trials. Version 1.0 had less than half of the requests
+per second in the rush that it had in entry 71.
+
+**What is open:** the speed (entry 88), a look of somebody else at the README, and going live (entry
+89). The picture is the one of version 1.1. A new one comes after going live.
