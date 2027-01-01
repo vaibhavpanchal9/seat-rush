@@ -1,0 +1,83 @@
+The load runs: buying one seat with version 2.0 (docs/decisions.md, 88 and 91)
+
+Date:      2027-01-01 13:06 UTC to 2027-01-01 14:57 UTC
+Commit:    9e2f36c
+Machine:   Apple M4, macOS 27.3.1. Docker has 10 processors.
+           The buyers, the service and Postgres run on this one machine.
+           Low Power Mode: off.
+Software:  k6 2.4.0, Postgres 16.16, Python 3.12.16, FastAPI 0.168.5, uvicorn 0.58.0, SQLAlchemy 2.1.10, psycopg 3.3.11, redis-py 8.2.1
+Versions:  before: the service of commit c72efca, version 1.0, with single holds.
+           now: the service of commit 42dc292, version 2.0, with single holds.
+           order: the same service, and every hold is an order with one seat.
+           All with limits so high that nobody is refused.
+Busy:      how many processors a container used on average. 1.00 is one whole processor.
+Others:    how many processors the other programs of the Mac used during the run, without
+           Docker. Waited: how often the script found them too busy before the run.
+Order:     before, now, order, then now, order, before, then order, before, now.
+Times:     many buyers ask at the same time and wait in line. So the waiting time grows
+           with the number of buyers. It is not the time that one request needs alone.
+Runs:      one file for each in results/one_seat/, also with the checking script's counts.
+
+The rush: all buyers want one seat after the other
+
+version  round  requests  seconds  requests/s  bookings  errors  new connections  busy: service  Postgres    k6  others  waited  valid
+before       1     14070     21.5       653.4        70       0               14           1.34      0.20  0.09    0.25       3    yes
+now          1     14070     21.3       659.4        70       0               14           1.34      0.22  0.09    0.44     157    yes
+order        1     14070     19.9       707.9        70       0               14           1.23      0.25  0.13    0.90       0    yes
+before       2     14070     21.2       662.1        70       0               14           1.34      0.20  0.09    0.11       0    yes
+now          2     14070     21.5       654.5        70       0               14           1.35      0.20  0.09    0.18       0    yes
+order        2     14070     18.4       765.4        70       0               14           1.24      0.22  0.13    0.10       0    yes
+before       3     14070     21.5       654.3        70       0               14           1.35      0.20  0.09    0.16       3    yes
+now          3     14070     21.5       655.8        70       0               14           1.35      0.21  0.09    0.08       0    yes
+order        3     14070     18.4       763.4        70       0               14           1.24      0.22  0.12    0.18       5    yes
+
+The slowest hold in percent of its wave, middle wave: before1 100, now1 100, order1 99, before2 100, now2 100, order2 99, before3 100, now3 100, order3 100
+  order, round 1: the other programs used 0.90 processors during this run. That is a lot.
+
+The middle run (before round 3, now round 3, order round 3):
+  before  hold     middle   195.1 ms   slowest 5 percent from   297.9 ms   slowest 1 percent from   313.0 ms   70 times 201, 13930 times 409
+  before  confirm  middle     2.8 ms   slowest 5 percent from     3.4 ms   slowest 1 percent from     4.2 ms   70 times 201
+  now  hold     middle   194.2 ms   slowest 5 percent from   297.1 ms   slowest 1 percent from   311.0 ms   70 times 201, 13930 times 409
+  now  confirm  middle     2.8 ms   slowest 5 percent from     3.3 ms   slowest 1 percent from     5.4 ms   70 times 201
+  order  hold     middle   170.6 ms   slowest 5 percent from   253.3 ms   slowest 1 percent from   265.3 ms   70 times 201, 13930 times 409
+  order  confirm  middle     3.4 ms   slowest 5 percent from     4.2 ms   slowest 1 percent from     8.8 ms   70 times 201
+The middle runs: before 654.3, now 655.8 requests per second (+0.2 percent). The rule says about now: no clear difference.
+The middle runs: now 655.8, order 763.4 requests per second (+16.4 percent). The rule says about order: faster.
+Is order more than 25 percent slower in all three rounds? no.
+
+The sale: map, hold and confirm in the big hall
+
+version  round  requests  seconds  requests/s  bookings  errors  new connections  busy: service  Postgres    k6  others  waited  valid
+before       1     12500     13.5       923.4      2500       0               14           1.32      0.22  0.15    0.08       0    yes
+now          1     12500     13.5       927.9      2500       0               14           1.32      0.21  0.15    0.13       0    yes
+order        1     12500     15.5       807.1      2500       0               14           1.33      0.22  0.14    0.10       0    yes
+before       2     12500     13.5       927.0      2500       0               14           1.32      0.22  0.14    0.12       0    yes
+now          2     12500     13.5       924.4      2500       0               14           1.32      0.22  0.15    0.09       0    yes
+order        2     12500     15.5       805.6      2500       0               14           1.32      0.21  0.14    0.10       0    yes
+before       3     12500     13.4       931.5      2500       0               14           1.32      0.21  0.15    0.17       0    yes
+now          3     12500     13.5       923.1      2500       0               14           1.32      0.22  0.15    0.13       0    yes
+order        3     12500     15.5       805.3      2500       0               14           1.32      0.22  0.14    0.12       0    yes
+
+  before, round 1: 14 of 5000 maps were made anew, Redis used 0.01 processors
+  now, round 1: 13 of 5000 maps were made anew, Redis used 0.02 processors
+  order, round 1: 15 of 5000 maps were made anew, Redis used 0.01 processors
+  before, round 2: 13 of 5000 maps were made anew, Redis used 0.01 processors
+  now, round 2: 13 of 5000 maps were made anew, Redis used 0.02 processors
+  order, round 2: 15 of 5000 maps were made anew, Redis used 0.01 processors
+  before, round 3: 13 of 5000 maps were made anew, Redis used 0.01 processors
+  now, round 3: 14 of 5000 maps were made anew, Redis used 0.02 processors
+  order, round 3: 15 of 5000 maps were made anew, Redis used 0.01 processors
+
+The middle run (before round 2, now round 2, order round 2):
+  before  map      middle    27.9 ms   slowest 5 percent from    41.2 ms   slowest 1 percent from    60.6 ms   5000 times 200
+  before  hold     middle    63.7 ms   slowest 5 percent from    86.4 ms   slowest 1 percent from    97.4 ms   2500 times 201, 2500 times 409
+  before  confirm  middle    81.3 ms   slowest 5 percent from   103.1 ms   slowest 1 percent from   116.1 ms   2500 times 201
+  now  map      middle    28.0 ms   slowest 5 percent from    42.0 ms   slowest 1 percent from    57.0 ms   5000 times 200
+  now  hold     middle    64.1 ms   slowest 5 percent from    88.1 ms   slowest 1 percent from   101.1 ms   2500 times 201, 2500 times 409
+  now  confirm  middle    80.7 ms   slowest 5 percent from   103.8 ms   slowest 1 percent from   116.3 ms   2500 times 201
+  order  map      middle    31.2 ms   slowest 5 percent from    44.8 ms   slowest 1 percent from    59.4 ms   5000 times 200
+  order  hold     middle    75.8 ms   slowest 5 percent from   104.5 ms   slowest 1 percent from   117.5 ms   2500 times 201, 2500 times 409
+  order  confirm  middle    92.2 ms   slowest 5 percent from   115.5 ms   slowest 1 percent from   132.3 ms   2500 times 201
+The middle runs: before 927.0, now 924.4 requests per second (-0.3 percent). The rule says about now: no clear difference.
+The middle runs: now 924.4, order 805.6 requests per second (-12.9 percent). The rule says about order: slower.
+Is order more than 25 percent slower in all three rounds? no.

@@ -1,0 +1,85 @@
+{
+ "script": "rush",
+ "round": 2,
+ "version": "before",
+ "connections_kept": 15,
+ "connections_extra": 0,
+ "date": "2027-01-01 14:33 UTC",
+ "commit": "9e2f36c",
+ "service_commit": "c72efca",
+ "machine": "Apple M4, macOS 27.3.1",
+ "low_power_mode": "off",
+ "processors_in_docker": 10,
+ "software": {
+  "k6": "2.4.0",
+  "Postgres": "16.16",
+  "Python": "3.12.16",
+  "FastAPI": "0.168.5",
+  "uvicorn": "0.58.0",
+  "SQLAlchemy": "2.1.10",
+  "psycopg": "3.3.11",
+  "redis-py": "8.2.1"
+ },
+ "k6_exit_code": 0,
+ "other_programs_used": 0.11,
+ "waited_for_a_quiet_mac": 0,
+ "redis_pauses": 0,
+ "requests": 14070,
+ "seconds": 21.249,
+ "requests_per_second": 662.1488070026825,
+ "kinds": {
+  "hold": {
+   "requests": 14000,
+   "middle_ms": 192.95387549999998,
+   "slowest_5_percent_ms": 292.63715835,
+   "slowest_1_percent_ms": 309.57018259,
+   "slowest_ms": 323.725334,
+   "answers": {
+    "201": 70,
+    "409": 13930
+   }
+  },
+  "confirm": {
+   "requests": 70,
+   "middle_ms": 2.8596665000000003,
+   "slowest_5_percent_ms": 3.3714186,
+   "slowest_1_percent_ms": 4.123020209999999,
+   "slowest_ms": 5.177541,
+   "answers": {
+    "201": 70
+   }
+  }
+ },
+ "wrong_answers": 0,
+ "copies": 0,
+ "together_percent": 99.55434003811504,
+ "errors": {},
+ "service_log": {},
+ "redis_commands": 85665,
+ "redis_broken": null,
+ "new_connections": 14,
+ "processors_used": {
+  "service": 1.3447865131389607,
+  "postgres": 0.20155421847554772,
+  "redis": 0.015981201315800934,
+  "k6": 0.09192364623911574
+ },
+ "planned_requests": 14070,
+ "planned_bookings": 70,
+ "bookings": 70,
+ "booked_as_order": 0,
+ "check": {
+  "a seat sold twice": 0,
+  "a booking without a hold": 0,
+  "an evening with more seats sold than exist": 0,
+  "two holds of one seat at the same moment": 0,
+  "a hold that began after the hold that was booked": 0,
+  "a booking whose seat or buyer is not the one of its hold": 0,
+  "a seat whose row does not agree with holds and bookings": 0,
+  "a booking made before or after the time of its hold": 0,
+  "a hold that began after its evening had begun": 0,
+  "a hold that is longer than two minutes, or ends before it begins": 0,
+  "a stored answer that does not fit its booking": 0
+ },
+ "not_valid_because": []
+}
