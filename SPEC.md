@@ -319,9 +319,22 @@ A task that moves to another day keeps its number. So 3.3 is done on Monday, 3.9
 |---|---|
 | 1 | The service, on the branch `orders`. First the rules of the race, committed before any code. Then the table step in a commit of its own, the three addresses with their tests, the race, and the documents (entry 83). Nothing goes live. |
 | 2 | The page, on the same branch: choose several seats, and pay once. First its rules (entry 85), then the page with its tests, the walk, and the bar measured in every state (entry 86). Nothing goes live. |
-| 3 | The README, which says nothing about orders until then, and going live. The commit with only the table step has to be live before the rest, so that a rollback stays possible (runbook). |
+| 3 | The README, which says nothing about orders until then, the speed, and going live in three moves of main. Its tasks are below. |
 
-**Part 1 is done when** the way of the service is right in 100 of 100 races, the crowd is right in 100 of 100 races, and CI is green on the branch. **Part 2 is done when** the rules a to i of entry 85 are tested, the walk and the bar are green in CI on the branch, and Vaibhav has looked at the page. The tasks of part 3 are written down when it begins.
+**Part 1 is done when** the way of the service is right in 100 of 100 races, the crowd is right in 100 of 100 races, and CI is green on the branch. **Part 2 is done when** the rules a to i of entry 85 are tested, the walk and the bar are green in CI on the branch, and Vaibhav has looked at the page.
+
+| No. | Task of part 3 | |
+|---|---|---|
+| 3.1 | The measuring of the bar is never red without a reason, also on a busy computer (entry 87). | on the branch |
+| 3.2 | The plan for going live and for going back (entry 89, runbook). | on the branch |
+| 3.3 | The speed: buying one seat before and with version 2.0, and as an order with one seat. First the rule (entry 88), then 18 runs, or Vaibhav says "skip". | on the branch |
+| 3.4 | The README and the other documents for version 2.0. Somebody else reads the README before anything goes live. | on the branch |
+| 3.5 | Main moves to `8dc5f43`, which has only the table step. | live |
+| 3.6 | Main moves to `9bd1641`, the service with orders. | live |
+| 3.7 | Main moves to the newest commit of the branch, with the new page. | live |
+| 3.8 | The checking script on the live tables, a look at the page on a phone, a new picture for the README, and the tag. | live |
+
+**Part 3 is done when** `/health` names the last commit, `./check-live.sh` is green with its 15 rules, an order with several seats was booked on the live page, and every number in the README traces to a file through a test. Every step of 3.5 to 3.8 needs a yes of Vaibhav.
 
 ---
 

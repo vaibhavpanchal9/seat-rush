@@ -2705,3 +2705,43 @@ there. This is no result, and no other document names it.
 **What this will not show.** An order with two to six seats. Which part costs how much. The live
 service with its tenth of a processor. And an order sends a few more bytes than a hold: its number,
 and the list with the seat. That belongs to its price.
+
+## 89. How version 2.0 goes live, and how one goes back (1 January 2027)
+
+Entry 86 left a question open: GitHub Pages can bring the new page before Render has the new
+service, and then the page asks for orders that nobody knows. This is the plan. Nothing of it has
+been done.
+
+**Main moves three times,** always to a commit that was green on the branch, and each time only when
+`/health` names the commit before:
+
+| Move | To | What it brings | Why it stands alone |
+|---|---|---|---|
+| 1 | `8dc5f43` | only the table step. The service works like version 1.1 | Render can only go back to a version that was live before. From now on that can be this one |
+| 2 | `9bd1641` | the service with orders. The page is still the one of version 1.1. CI walked through both together on the branch, and it was green | The service must know orders before the page asks for them |
+| 3 | the newest commit of the branch | the new page. `app/` does not change any more | Now GitHub Pages may be ready first, because the live service knows orders already |
+
+**After move 1 nobody can go back to version 1.1.** It does not start with the newer tables. This is
+true as soon as the table step has run, also if the rest of this deploy fails. Then version 1.1 goes
+on working, but only until it sleeps after 15 quiet minutes. So a failed move 1 has to be repaired
+at once with a new commit.
+
+**Going back.** The new page needs orders, and `8dc5f43` has none. So first the page of version 1.1
+must be live again, and only then the service goes back. The page comes back by running CI of
+`9bd1641` on main once more. The steps are in the runbook. To go back only to `9bd1641`, the page
+can stay as it is, because this service knows orders.
+
+- Between the two steps there are twelve minutes: GitHub lets a browser keep a page for ten, and an
+  order that somebody has just made lives for two. The service of `8dc5f43` does not know orders, so
+  a buyer could confirm one seat of such an order alone (entry 83).
+- A tab that is still open with the new page cannot buy after that. It gets "not found", and nothing
+  is held.
+
+**No copy of the live database is made before the table step.** I checked the reason, and it is
+true: with an empty database the service makes its tables and its evenings at the start. CI does
+this on every push. What would be lost are the pretend bookings and the accounts. Whoever had an
+account would have to make a new one.
+
+**What this does not show.** No part of it was tried on the live service. That version 1.1 goes on
+working while the new tables come, and does not start with them, was tried in Docker, once, by hand
+(entry 83).

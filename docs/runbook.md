@@ -117,6 +117,44 @@ A commit with red CI does not go live. This is for a commit that is green and st
   The list of deployments on GitHub names the wrong commit after a rollback. In Docker, tables that
   were one step newer than the code stopped the start with the sentence above.
 
+## Version 2.0 goes live
+
+The plan of entry 89. Nobody has done it yet. Main moves three times. Each commit was green on the
+branch `orders` before, and the next move comes only when `/health` names the last one. Wait up to
+15 minutes for it.
+
+1. From main: `./check-live.sh` must be green.
+2. `git push origin 8dc5f43:main`. Only the table step. Wait until `/health` names `8dc5f43`.
+3. `git push origin 9bd1641:main`. The service with orders, still with the page of version 1.1. Wait
+   until `/health` names `9bd1641`. Then hold a seat on the live page and let it go.
+4. `git push origin orders:main`. The new page. Wait until `/health` names this commit, and open the
+   page. It is the new one if it says "Choose up to 6 free seats".
+5. From main: `./check-live.sh` must be green. It has 15 rules now, and 11 before.
+
+- **If step 2 does not go live:** look at the log in Render. If the table step has run, version 1.1
+  works only until it sleeps, because it cannot start with the newer tables. Repair it at once with
+  a new commit.
+- **If step 3 or 4 does not go live:** everything before it goes on working. There is no hurry.
+
+**Going back to the service without orders.** Only if the orders themselves are wrong. For a mistake
+of the page, or if `9bd1641` is good enough, this is not needed.
+
+1. First the page of version 1.1. GitHub, Actions, the run of `9bd1641` on main, "Re-run all jobs".
+   This is possible for 30 days. Later: a new commit with
+   `git checkout 9bd1641 -- web walk` and green CI.
+2. Open the page. It is the old one if it says "Choose a free seat. It is held for you".
+3. Wait 12 minutes: a browser may keep the new page for 10, and an order lives for 2.
+4. Render, Deploys, Rollback to `8dc5f43`. Render keeps the last 5 builds, and only for 7 days.
+   `/health` must name it.
+5. Run `./check-live.sh` with the newest code. It names an order that is booked only in part.
+6. Take the page and the orders back on main too, with `git revert`. Otherwise the next push brings
+   them again. Then switch automatic deploys on again in Render.
+
+**Never go back to version 1.1 or 1.0** after step 2. They do not start with the newer tables.
+
+- **A drill showed:** not tried on the live service. In Docker version 1.1 went on working while the
+  new tables came, and did not start with them afterwards (entry 83).
+
 ## A free limit is used up
 
 | Limit in a month | Then | A buyer sees |
