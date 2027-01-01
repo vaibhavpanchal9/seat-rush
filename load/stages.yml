@@ -1,7 +1,16 @@
-# Only for the runs that compare the service of two commits (load/run.sh, entry 70 of the log). The
-# image is built before, from the files of its commit.
+# Only for the runs that compare the service of two commits (load/run.sh, entries 70 and 88 of the
+# log). The images are built before, each from the files of its commit.
 services:
   service:
     image: ${SERVICE_IMAGE:?load/run.sh sets this}
     build: !reset null
     pull_policy: never
+
+  # Sets the tables back before a run and checks them after it. It has the app/ of the same commit,
+  # because each version knows only its own tables. load/ is the one of today.
+  race:
+    image: ${RACE_IMAGE:?load/run.sh sets this}
+    build: !reset null
+    pull_policy: never
+    volumes:
+      - ./load:/srv/load:ro

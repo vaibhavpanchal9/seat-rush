@@ -13,12 +13,15 @@ from datetime import UTC, datetime
 from importlib.metadata import version
 from pathlib import Path
 
-from sqlalchemy import func, select, text
+from sqlalchemy import Connection, func, select, text
 
 from app.check import count_cases, one_moment
 from app.db import EXTRA, KEPT, engine
-from app.tables import bookings
+from app.tables import bookings, holds
 
+# Buying one seat, entry 88: by the service of version 1.0, by the one of version 2.0, and there as
+# an order with one seat.
+ONE_SEAT = ("before", "now", "order")
 TOGETHER = 50  # percent, see entry 24 of the log
 
 WORK = json.loads((Path(__file__).parent / "work.json").read_text())
@@ -70,10 +73,14 @@ def wrong_version(run: dict) -> list[str]:
         wrong.append("Redis was asked, although there were no limits")
     if version == "H" and run["redis_commands"] < run["requests"]:
         wrong.append("Redis did not count every request")
-    if version in ("old", "new"):  # reading is counted in the memory of the service
+    if version in ("old", "new", *ONE_SEAT):  # reading is counted in the memory of the service
         kinds = (run["kinds"].get(name, {"requests": 0}) for name in ("hold", "confirm"))
         if run["redis_commands"] < sum(kind["requests"] for kind in kinds):
             wrong.append("Redis did not count every hold and confirmation")
+    if version in ONE_SEAT:
+        planned = run["bookings"] if version == "order" else 0
+        if run["booked_as_order"] != planned:
+            wrong.append(f"{run['booked_as_order']} bookings as an order instead of {planned}")
     if version in ("S", "P"):
         broken = run["redis_broken"]
         if not broken or not 0 < broken["after_bookings"] < run["planned_bookings"]:
@@ -153,11 +160,20 @@ def collect(about: dict, lines: list[str]) -> dict:
     }
 
 
+def booked_as_order(connection: Connection) -> int:
+    # The service of version 1.0 has no such column.
+    if "order_id" not in holds.c:
+        return 0
+    found = select(func.count()).select_from(bookings.join(holds, holds.c.id == bookings.c.hold_id))
+    return connection.scalar(found.where(holds.c.order_id.is_not(None)))
+
+
 def main() -> None:
     script, number, name, exit_code, others, waited, redis_pauses = sys.argv[1:]
     with one_moment(engine) as connection:
         in_tables = {
             "bookings": connection.scalar(select(func.count()).select_from(bookings)),
+            "booked_as_order": booked_as_order(connection),
             "check": count_cases(connection),
         }
         postgres = connection.scalar(text("SHOW server_version")).split()[0]

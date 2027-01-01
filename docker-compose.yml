@@ -158,6 +158,7 @@ services:
     environment:
       K6_NO_USAGE_REPORT: "true"
       GREEDY: ${GREEDY:-yes} # only for load/greedy.js
+      ORDERS: ${ORDERS:-no} # yes: every hold is an order with one seat
     volumes:
       - ./load:/load:ro
 

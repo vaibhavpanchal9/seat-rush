@@ -13,11 +13,11 @@ from sqlalchemy import create_engine, func, select
 from app.db import engine
 from app.limits import LIMITS
 from app.tables import bookings, buyers, holds, idempotency_keys, seats, shows
-from load.collect import WORK, busy, collect, planned, what_is_wrong
-from load.report import LIMIT, compare, copies_lines, decide, middle, read_runs, report
+from load.collect import WORK, booked_as_order, busy, collect, planned, what_is_wrong
+from load.report import LIMIT, compare, copies_lines, decide, middle, much_slower, read_runs, report
 from load.report_limits import drill_part, greedy_part, limits_work, price_line
 from load.reset import reset
-from tests.database import add_booking, add_buyer, add_hold, add_show
+from tests.database import add_booking, add_buyer, add_hold, add_order, add_show
 
 # --- The reset ------------------------------------------------------------------------------------
 
@@ -275,6 +275,39 @@ def test_a_run_of_the_old_or_the_new_service_must_be_with_limits():
         assert reason == "Redis did not count every hold and confirmation"
 
 
+@pytest.mark.parametrize(
+    ("version", "as_order", "reason"),
+    [
+        ("before", 0, None),
+        ("now", 0, None),
+        ("order", 5, None),
+        ("now", 5, "5 bookings as an order instead of 0"),
+        ("order", 0, "0 bookings as an order instead of 5"),
+        ("order", 4, "4 bookings as an order instead of 5"),
+    ],
+)
+def test_a_run_with_one_seat_must_measure_its_way(version, as_order, reason):
+    kinds = {"hold": {"requests": 60}, "confirm": {"requests": 30}}
+    run = GOOD | {"version": version, "kinds": kinds, "booked_as_order": as_order}
+    assert what_is_wrong(run | {"redis_commands": 90}) == ([reason] if reason else [])
+    assert "Redis did not count every hold and confirmation" in what_is_wrong(
+        run | {"redis_commands": 89}
+    )
+
+
+def test_what_was_booked_as_an_order_is_counted():
+    with engine.begin() as connection:
+        _, [alone, *together] = add_show(connection, seat_count=3)
+        buyer = add_buyer(connection, "asha")
+        add_booking(connection, alone, add_hold(connection, alone, buyer), buyer)
+        assert booked_as_order(connection) == 0
+        add_order(connection, together, buyer)
+        for seat in together:
+            hold = connection.scalar(select(seats.c.hold_id).where(seats.c.id == seat))
+            add_booking(connection, seat, hold, buyer)
+        assert booked_as_order(connection) == 2
+
+
 # --- The rule -------------------------------------------------------------------------------------
 
 
@@ -382,6 +415,18 @@ def test_the_report_of_the_stages_compares_old_and_new():
         text = "\n".join(report("stages", old + runs(*speeds, version="new", **a_whole_run)))
         assert f"The middle runs: old 111.0, new {speeds[1]}.0 requests per second" in text
         assert f"The rule says about new: {says}." in text
+
+
+@pytest.mark.parametrize(
+    ("order", "much"),
+    [
+        ((74.9, 74.9, 74.9), True),
+        ((75, 75, 75), False),  # exactly 25 percent
+        ((10, 10, 80), False),  # not in all three rounds
+    ],
+)
+def test_when_an_order_is_so_slow_that_the_reason_is_looked_for(order, much):
+    assert much_slower(runs(100, 100, 100), runs(*order, version="order")) is much
 
 
 def test_the_report_of_the_connections_still_comes_from_its_21_files():

@@ -62,8 +62,21 @@ SERIES = {
         "order": "old, new in round 1, new, old in round 2, old, new in round 3.",
         "pairs": [("old", "new")],
     },
+    "one_seat": {
+        "folder": "results/one_seat",
+        "title": "buying one seat with version 2.0 (docs/decisions.md, 88)",
+        "versions": [
+            "before: the service of commit c72efca, version 1.0, with single holds.",
+            "now: the service of commit 8a09c3d, version 2.0, with single holds.",
+            "order: the same service, and every hold is an order with one seat.",
+            "All with limits so high that nobody is refused.",
+        ],
+        "order": "before, now, order, then now, order, before, then order, before, now.",
+        "pairs": [("before", "now"), ("now", "order")],
+    },
 }
 APART = 110  # the faster middle run has at least 110 percent of the slower one
+MUCH = 25  # percent fewer in all three rounds: then the reason is looked for (entry 88)
 LIMIT = 0.5  # load/run.sh waits before a run if the other programs use more processors
 
 
@@ -89,6 +102,13 @@ def compare(a_runs: list[dict], b_runs: list[dict]) -> str:
     if all(b < a for a, b in pairs) and a * 100 >= b * APART:
         return "slower"
     return "no clear difference"
+
+
+def much_slower(a_runs: list[dict], b_runs: list[dict]) -> bool:
+    """Has B more than 25 percent fewer requests per second in all three rounds?"""
+    b_of_round = {run["round"]: run["requests_per_second"] for run in b_runs}
+    most = (100 - MUCH) / 100
+    return all(b_of_round[a["round"]] < a["requests_per_second"] * most for a in a_runs)
 
 
 def decide(runs: list[dict]) -> str:
@@ -179,7 +199,7 @@ def problems(runs: list[dict]) -> list[str]:
 def script_part(title: str, runs: list[dict], pairs: list[str]) -> list[str]:
     lines = ["", title, "", HEAD, *map(run_line, runs), *together_line(runs)]
     lines += [*copies_lines(runs), *problems(runs)]
-    names = (*"ABRMOH", "old", "new")
+    names = (*"ABRMOH", "old", "new", "before", "now", "order")
     by_version = {name: [run for run in runs if run["version"] == name] for name in names}
     by_version = {name: found for name, found in by_version.items() if found}
     if any(len(found) != 3 for found in by_version.values()):
@@ -239,6 +259,13 @@ def report(name: str, runs: list[dict]) -> list[str]:
         if found:
             found.sort(key=lambda run: (run["round"], run["version"]))
             lines += script_part(title, found, series["pairs"])
+        whole = len(found) == 9 and not any(run["not_valid_because"] for run in found)
+        if name == "one_seat" and whole:
+            now, order = (
+                [run for run in found if run["version"] == version] for version in ("now", "order")
+            )
+            word = "YES, so the reason is looked for" if much_slower(now, order) else "no"
+            lines.append(f"Is order more than {MUCH} percent slower in all three rounds? {word}.")
     if name == "seat_map" and len(runs) == 18 and not any(run["not_valid_because"] for run in runs):
         lines += ["", f"By the rule of entry 28 this version stays: {decide(runs)}"]
     return lines

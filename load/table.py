@@ -61,12 +61,14 @@ def greedy_row(limits: list[dict]) -> str:
 
 
 def table() -> str:
-    series = map(read_runs, ("connections", "seat_map", "limits", "stages"))
-    connections, seat_map, limits, stages = series
-    everything = connections + seat_map + limits + stages
+    series = map(read_runs, ("connections", "seat_map", "limits", "stages", "one_seat"))
+    connections, seat_map, limits, stages, one_seat = series
+    everything = connections + seat_map + limits + stages + one_seat
     pool = "15 kept database connections, not 5 and up to 10 extra"
     copy = "A copy of the seat map for one second"
     later = "The log, the time limits and all later parts"
+    version_2 = "Version 2.0, for a single hold by the older address"
+    order = "An order with one seat, and not a single hold"
     rows = [  # the biggest effect first
         speed_row(copy, "Browsing", *pair(seat_map, "browse", "A", "M")),
         speed_row(copy, "The sale", *pair(seat_map, "sale", "A", "M")),
@@ -75,6 +77,12 @@ def table() -> str:
         speed_row(later, "The rush", *pair(stages, "rush", "old", "new")),
         speed_row(later, "The sale", *pair(stages, "sale", "old", "new")),
         speed_row(later, "Browsing", *pair(stages, "browse", "old", "new")),
+        *(
+            speed_row(change, test, *pair(one_seat, script, *versions))
+            for change, versions in ((version_2, ("before", "now")), (order, ("now", "order")))
+            for test, script in (("The rush", "rush"), ("The sale", "sale"))
+            if one_seat  # the runs of entry 88
+        ),
         speed_row(pool, "The rush", *pair(connections, "rush", "A", "B")),
         speed_row(pool, "The sale", *pair(connections, "sale", "A", "B")),
         speed_row(pool, "Browsing", *pair(connections, "browse", "A", "B")),

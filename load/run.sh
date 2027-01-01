@@ -9,6 +9,8 @@
 #   O, H        without limits, or with limits so high that nobody is refused
 #   S, P        only for sale: like H, and in the middle Redis is stopped, or paused so that it hangs
 #   old, new    like H, with the service of the end of stage 4, or with the one of version 1.0
+#   before, now, order   like H, and only for rush and sale: single holds with the service of version
+#               1.0, single holds with the one of version 2.0, and there orders with one seat
 set -Eeuo pipefail
 # If a command fails, the script ends. This says which one it was.
 trap 'echo "run.sh ends: line $LINENO failed: $BASH_COMMAND" >&2' ERR
@@ -16,19 +18,23 @@ cd "$(dirname "$0")/.."
 
 PAUSE=${PAUSE:-60} # seconds without work before a run. This Mac has no fan
 HALF=1250 # of the 2,500 bookings of the sale
-SERIES=stages # the series before are in results/load, results/seat_map and results/limits
+SERIES=one_seat # the series before are in results/load, seat_map, limits and stages
 RESULTS=results/$SERIES
 OLD=7ac2c8a # the end of stage 4
-NEW=c72efca # live since 31 December 2026
+NEW=c72efca # version 1.0. Version 1.1 has the same app/
+ORDERS_TOO=8a09c3d # its app/ is the one of version 2.0
 LIMIT=0.5 # a run that counts begins only if the other programs use at most this many processors
 FILES=(-f docker-compose.yml)
 compose() { docker compose "${FILES[@]}" --progress quiet --profile load --profile race "$@"; }
 
-# The image of a commit is built from the files of that commit, and not from this folder.
-build_versions() {
+# The images of a commit are built from the files of that commit, and not from this folder: the
+# service, and the tools that set its tables back and check them.
+build_versions() { # commits
   local commit
-  for commit in $OLD $NEW; do
+  for commit in "$@"; do
     git archive "$commit" | docker build --quiet --target live --tag "seat-rush-of:$commit" - > /dev/null
+    git archive "$commit" |
+      docker build --quiet --target test --tag "seat-rush-tools-of:$commit" - > /dev/null
   done
 }
 temporary=$(mktemp -d)
@@ -81,27 +87,31 @@ wait_for_a_quiet_mac() {
 
 one_run() { # script, round, version, file
   local script=$1 round=$2 version=$3 file=$4 exit_code=0
-  local breaker="" redis commands
-  export LIMITS=high GREEDY=yes SERVICE_COMMIT=$COMMIT
+  local breaker="" redis commands built=no
+  export LIMITS=high GREEDY=yes ORDERS=no SERVICE_COMMIT=$COMMIT
   FILES=(-f docker-compose.yml)
   case $script-$version in
     greedy-G0) LIMITS="" GREEDY=no ;;
     greedy-G1) LIMITS=off ;;
     greedy-G2) LIMITS="" ;;
     rush-O | sale-O | browse-O | login-O) LIMITS=off ;;
-    rush-old | sale-old | browse-old) SERVICE_COMMIT=$OLD ;;
-    rush-new | sale-new | browse-new) SERVICE_COMMIT=$NEW ;;
+    rush-old | sale-old | browse-old) built=yes SERVICE_COMMIT=$OLD ;;
+    rush-new | sale-new | browse-new | rush-before | sale-before) built=yes SERVICE_COMMIT=$NEW ;;
+    rush-now | sale-now) built=yes SERVICE_COMMIT=$ORDERS_TOO ;;
+    rush-order | sale-order) built=yes SERVICE_COMMIT=$ORDERS_TOO ORDERS=yes ;;
     rush-H | sale-H | browse-H | login-H | sale-S | sale-P) ;;
     *) echo "There is no version $version of $script." >&2 && exit 1 ;;
   esac
 
-  if [ "$version" = old ] || [ "$version" = new ]; then
-    export SERVICE_IMAGE=seat-rush-of:$SERVICE_COMMIT
-    FILES+=(-f load/stages.yml)
-  fi
-
   # The tables set back, a freshly started service, a warm-up that does not count, and a pause.
   compose rm --stop --force service k6 > /dev/null 2>&1
+  if [ $built = yes ]; then
+    export SERVICE_IMAGE=seat-rush-of:$SERVICE_COMMIT RACE_IMAGE=seat-rush-tools-of:$SERVICE_COMMIT
+    FILES+=(-f load/stages.yml)
+    # An older service does not start with newer tables. So each run makes the tables of its version.
+    docker exec "$(compose ps -q postgres)" psql --quiet -U seatrush -d seatrush_test \
+      -c "SET client_min_messages = error" -c "DROP SCHEMA public CASCADE" -c "CREATE SCHEMA public"
+  fi
   compose run --rm -T race python -m load.reset
   compose up --detach --no-build --wait redis
   redis=$(compose ps -q redis)
@@ -181,7 +191,7 @@ low_power_mode() {
 case "${1:-}" in
   try)
     compose build service race
-    build_versions
+    build_versions $OLD $NEW $ORDERS_TOO
     one_run "$2" 0 "$3" "$temporary/run"
     cat "$temporary/run"
     ;;
@@ -206,10 +216,11 @@ case "${1:-}" in
       echo "Other containers are running: $others" >&2 && exit 1
     fi
     compose build race
-    build_versions
+    build_versions $NEW $ORDERS_TOO
     mkdir -p $RESULTS
-    # In turns, and the other version goes first in round 2.
-    for run in {rush,sale,browse}-{1-old,1-new,2-new,2-old,3-old,3-new}; do
+    # In turns, and every version goes first once.
+    turns="1-before 1-now 1-order 2-now 2-order 2-before 3-order 3-before 3-now"
+    for run in $(printf 'rush-%s ' $turns) $(printf 'sale-%s ' $turns); do
       IFS=- read -r script round version <<< "$run"
       file=$RESULTS/$run.json
       echo "$(date '+%H:%M:%S')  $script, round $round, version $version"
@@ -217,11 +228,13 @@ case "${1:-}" in
       # A run that is not valid is kept, and everything stops.
       if ! grep -q '"not_valid_because": \[\]' "$file"; then
         echo "This run is not valid:" >&2 && grep -A5 '"not_valid_because"' "$file" >&2
+        FILES=(-f docker-compose.yml)
         compose build race
         compose run --rm -T race python -m load.report $SERIES > $RESULTS.txt || true
         exit 1
       fi
     done
+    FILES=(-f docker-compose.yml)
     compose build race # the results are inside this image
     compose run --rm -T race python -m load.report $SERIES > $RESULTS.txt
     cat $RESULTS.txt

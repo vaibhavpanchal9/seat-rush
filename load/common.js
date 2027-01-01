@@ -5,6 +5,8 @@ import { Counter, Trend } from 'k6/metrics';
 export const work = JSON.parse(open('./work.json'));
 export const SHOW = 1; // load/reset.py makes the big hall first: show 1, with the seats 1 to 5000
 const SERVICE = 'http://service:8000';
+// With ORDERS=yes every hold is an order with one seat, as the page of version 2.0 does it (entry 88).
+const ORDERS = __ENV.ORDERS === 'yes';
 const PASSWORD = 'only-for-the-load-runs'; // of the made-up buyers in Docker, see load/reset.py
 
 // The right answers for each kind of request. Everything else is an error, also no answer at all.
@@ -37,6 +39,18 @@ export function addressOf(buyer) {
   return `10.1.${Math.floor(buyer / 250)}.${(buyer % 250) + 1}`;
 }
 
+// The request that holds one seat. The buyer of an order makes its number, by chance.
+function toHold(seat) {
+  if (!ORDERS) return { method: 'POST', path: `/seats/${seat}/hold`, body: null };
+  const path = `/orders/${crypto.randomUUID()}`;
+  return { method: 'PUT', path, body: { seat_ids: [seat] } };
+}
+
+export function hold(seat, address, token) {
+  const { method, path, body } = toHold(seat);
+  return ask('hold', method, path, address, body, token);
+}
+
 // One measured request. An error also writes a line, so that load/collect.py can count each kind.
 export function ask(kind, method, path, address, body, token, more = {}) {
   const headers = { ...more, 'CF-Connecting-IP': address };
@@ -60,7 +74,9 @@ export function allHold(seat, tokens) {
   const requests = tokens.map((token, buyer) => {
     const headers = { Authorization: `Bearer ${token}`, 'CF-Connecting-IP': addressOf(buyer) };
     const params = { headers, responseType: 'text' };
-    return ['POST', `${SERVICE}/seats/${seat}/hold`, null, params];
+    const { method, path, body } = toHold(seat);
+    if (body) headers['Content-Type'] = 'application/json';
+    return [method, SERVICE + path, body && JSON.stringify(body), params];
   });
   const begin = Date.now();
   const answers = http.batch(requests);
@@ -116,7 +132,8 @@ export function tokens(count) {
 // The winner of a seat confirms the hold.
 export function confirm(seat, held, address, token) {
   const key = { 'Idempotency-Key': `load-${seat}` };
-  ask('confirm', 'POST', `/holds/${held.json('hold_id')}/confirm`, address, null, token, key);
+  const what = ORDERS ? `/orders/${held.json('order_id')}` : `/holds/${held.json('hold_id')}`;
+  ask('confirm', 'POST', `${what}/confirm`, address, null, token, key);
 }
 
 export const shared = {
