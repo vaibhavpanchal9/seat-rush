@@ -127,8 +127,9 @@ branch `orders` before, and the next move comes only when `/health` names the la
 2. `git push origin 8dc5f43:main`. Only the table step. Wait until `/health` names `8dc5f43`.
 3. `git push origin 9bd1641:main`. The service with orders, still with the page of version 1.1. Wait
    until `/health` names `9bd1641`. Then hold a seat on the live page and let it go.
-4. `git push origin orders:main`. The new page. Wait until `/health` names this commit, and open the
-   page. It is the new one if it says "Choose up to 6 free seats".
+4. `git push origin orders:main`. The new page, and a small repair of the service (entry 91). Wait
+   until `/health` names this commit, and open the page. It is the new one if it says "Choose up to
+   6 free seats".
 5. From main: `./check-live.sh` must be green. It has 15 rules now, and 11 before.
 
 - **If step 2 does not go live:** look at the log in Render. If the table step has run, version 1.1

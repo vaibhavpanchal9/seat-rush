@@ -2789,3 +2789,43 @@ Vaibhav has decided.
 
 **What is open:** the speed (entry 88), a look of somebody else at the README, and going live (entry
 89). The picture is the one of version 1.1. A new one comes after going live.
+
+## 91. A rare error 500 is repaired, and the speed is measured with the repair (1 January 2027)
+
+No run that counts has begun before this entry, so the rule of entry 88 may still change. The code
+that is measured must be the code that goes live. So the error from entry 90 is repaired first.
+
+**The cause.** SQLAlchemy tests a connection before it lends it, in a function called `do_ping`. For
+this test it changes a setting of the connection, `autocommit`, and then sets it back. If Postgres
+closes the connection in this very moment, setting it back fails with "can't change 'autocommit'
+now". That does not sound like "the connection is gone", so SQLAlchemy does not open a new one, and
+the request gets a 500.
+
+**The repair** is a hook of SQLAlchemy in `app/db.py`, proposed by the reviewer. Every error of this
+test now means: throw the connection away and open a new one. I read how SQLAlchemy uses the hook.
+It touches only the test before lending and no error of our own queries. If Postgres is really gone,
+the new connection fails too, and the buyer gets 503 as before.
+
+**Tried by hand,** with a connection that is closed directly before it is used, 50,000 times each:
+
+| | Hit exactly this moment | Error for the request |
+|---|---|---|
+| Without the repair | 19 | 19 |
+| With it | 31 | 0 |
+
+`test_connection_that_is_closed_while_it_is_tested_does_not_hurt` shows it without luck. It was red
+once without the repair. The old test is unchanged.
+
+**Version 2.0 is now frozen with `42dc292`,** and no longer with `8a09c3d`. In entry 88 the versions
+`now` and `order` are this commit. Everything else there stays. Between the two commits only
+`app/db.py` changed in `app/`.
+
+**Move 3 of entry 89** now brings the new page and this small repair of the service. The order of
+the three moves stays right: the repair changes no address and no table.
+
+**Is the Mac fast enough? A check before the runs.** Today the Mac was hot, and version 1.0 had 284
+requests per second in the rush. On 31 December its three runs had 606 to 669 (entry 71). So the Mac
+first rests for 15 minutes. Then `before` runs once in the rush, with the usual pause of 60 seconds.
+This trial does not count. If it has less than 550 requests per second, the Mac rests 10 more
+minutes and the trial is repeated, at most three trials in all. If the third one is still slower,
+the 18 runs begin anyway, and the report says so. The results say how fast each trial was.

@@ -64,10 +64,10 @@ SERIES = {
     },
     "one_seat": {
         "folder": "results/one_seat",
-        "title": "buying one seat with version 2.0 (docs/decisions.md, 88)",
+        "title": "buying one seat with version 2.0 (docs/decisions.md, 88 and 91)",
         "versions": [
             "before: the service of commit c72efca, version 1.0, with single holds.",
-            "now: the service of commit 8a09c3d, version 2.0, with single holds.",
+            "now: the service of commit 42dc292, version 2.0, with single holds.",
             "order: the same service, and every hold is an order with one seat.",
             "All with limits so high that nobody is refused.",
         ],

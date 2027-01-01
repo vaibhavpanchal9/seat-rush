@@ -11,9 +11,9 @@ and the order of cutting (part 9). Every decision is in `docs/decisions.md`.
 the service, is done on the branch `orders`, with its tests, its race and its documents (entries 82
 to 84). Part 2, the page, is done there too (entries 85 and 86). Part 3 has two halves (SPEC.md, 3.1
 to 3.8). The first one is the last work on the branch: the bar script on a busy computer (entry 87),
-the speed (entry 88), the plan for going live (entry 89), the README and the documents (entry 90).
-The second one is going live. Nothing of version 2.0 is live. Main and the live service are still
-version 1.1. Until then:
+a rare error and the speed (entries 88 and 91), the plan for going live (entry 89), the README and
+the documents (entry 90). The second one is going live. Nothing of version 2.0 is live. Main and the
+live service are still version 1.1. Until then:
 
 - `./check-live.sh` runs only from main. The checking script of `orders` needs the new tables, and
   the live database does not have them yet.
@@ -22,7 +22,7 @@ version 1.1. Until then:
   1.1, and only then the service. All steps are in the runbook.
 - Whoever goes back from `orders` to main in this folder needs `docker compose down --volumes`
   first. The old code does not start with the newer tables.
-- `app/` is frozen: version 2.0 gets exactly the one of `8a09c3d`. The speed in the README was
+- `app/` is frozen: version 2.0 gets exactly the one of `42dc292` (entry 91). The speed in the README was
   measured with the `app/` of version 1.0. Three versions of buying one seat are measured when
   Vaibhav writes "quiet" (`./load/run.sh all`, entry 88).
 

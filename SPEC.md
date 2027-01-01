@@ -327,11 +327,11 @@ A task that moves to another day keeps its number. So 3.3 is done on Monday, 3.9
 |---|---|---|
 | 3.1 | The measuring of the bar is never red without a reason, also on a busy computer (entry 87). | on the branch |
 | 3.2 | The plan for going live and for going back (entry 89, runbook). | on the branch |
-| 3.3 | The speed: buying one seat before and with version 2.0, and as an order with one seat. First the rule (entry 88), then 18 runs, or Vaibhav says "skip". | on the branch |
+| 3.3 | The speed: buying one seat before and with version 2.0, and as an order with one seat. First the rule (entries 88 and 91), then 18 runs, or Vaibhav says "skip". | on the branch |
 | 3.4 | The README and the other documents for version 2.0. Somebody else reads the README before anything goes live. | on the branch |
 | 3.5 | Main moves to `8dc5f43`, which has only the table step. | live |
 | 3.6 | Main moves to `9bd1641`, the service with orders. | live |
-| 3.7 | Main moves to the newest commit of the branch, with the new page. | live |
+| 3.7 | Main moves to the newest commit of the branch, with the new page and a small repair of the service (entry 91). | live |
 | 3.8 | The checking script on the live tables, a look at the page on a phone, a new picture for the README, and the tag. | live |
 
 **Part 3 is done when** `/health` names the last commit, `./check-live.sh` is green with its 15 rules, an order with several seats was booked on the live page, and every number in the README traces to a file through a test. Every step of 3.5 to 3.8 needs a yes of Vaibhav.

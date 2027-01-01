@@ -22,7 +22,7 @@ SERIES=one_seat # the series before are in results/load, seat_map, limits and st
 RESULTS=results/$SERIES
 OLD=7ac2c8a # the end of stage 4
 NEW=c72efca # version 1.0. Version 1.1 has the same app/
-ORDERS_TOO=8a09c3d # its app/ is the one of version 2.0
+ORDERS_TOO=42dc292 # its app/ is the one of version 2.0
 LIMIT=0.5 # a run that counts begins only if the other programs use at most this many processors
 FILES=(-f docker-compose.yml)
 compose() { docker compose "${FILES[@]}" --progress quiet --profile load --profile race "$@"; }
